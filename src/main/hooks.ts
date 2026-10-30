@@ -1,0 +1,17 @@
+// App-level callbacks that windows and tabs call into. browser.ts fills these in at startup,
+// which keeps window.ts / tab.ts free of circular imports.
+import type { NativeImage, Session } from 'electron'
+import type { Tab } from './tab'
+import type { BrowserWin } from './window'
+
+export const hooks: {
+  onInput?: (win: BrowserWin, tab: Tab | null, input: Electron.Input) => boolean
+  onContextMenu?: (win: BrowserWin, tab: Tab, params: Electron.ContextMenuParams) => void
+  onTabClosed?: (tab: Tab) => void
+  onWindowClosing?: (win: BrowserWin) => void
+  onWindowClosed?: (win: BrowserWin) => void
+  onSession?: (ses: Session) => void
+  closeWhenEmpty?: (win: BrowserWin) => boolean
+  currentIcon?: () => NativeImage | undefined
+  reduceMotion?: () => boolean
+} = {}

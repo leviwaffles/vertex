@@ -1,0 +1,53 @@
+appId: com.vertex.browser
+productName: Vertex
+copyright: Copyright © 2026
+directories:
+  output: release/${version}
+  buildResources: build
+files:
+  - out/**
+  - package.json
+  - '!**/*.map'
+asar: true
+win:
+  icon: build/icon.ico
+  executableName: Vertex
+  target: nsis
+  # Code signing: set CSC_LINK / CSC_KEY_PASSWORD (or Azure Trusted Signing) — see README.
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Vertex
+  artifactName: Vertex-Setup-${version}-${arch}.${ext}
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  include: build/installer.nsh
+  deleteAppDataOnUninstall: false
+fileAssociations:
+  - ext: [html, htm, xhtml]
+    name: HTML document
+    role: Viewer
+  - ext: pdf
+    name: PDF document
+    role: Viewer
+  - ext: svg
+    name: SVG image
+    role: Viewer
+# Hardening: flip Electron fuses at package time.
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
+# Auto-updates: electron-updater reads this. Replace owner/repo with your GitHub repository.
+publish:
+  provider: github
+  owner: YOUR_GITHUB_USERNAME
+  repo: vertex
+  releaseType: release

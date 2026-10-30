@@ -1,0 +1,109 @@
+// The vertex:// scheme. Serves ONLY Vertex's own bundled UI files (and the user's background images
+// to internal pages). Paths are resolved and checked so "../" tricks can never reach other files.
+import { net, protocol, type Session } from 'electron'
+import path from 'node:path'
+import fs from 'node:fs'
+import { INTERNAL_PAGES } from '@shared/url'
+import { dataPath } from './store'
+
+export const SCHEME = 'vertex'
+const UI_HOSTS = new Set<string>(['chrome', 'overlay', ...INTERNAL_PAGES])
+
+/** Must run before app 'ready'. */
+export function registerSchemePrivileges(): void {
+  protocol.registerSchemesAsPrivileged([
+    { scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true, codeCache: true } }
+  ])
+}
+
+const rendererDir = () => path.join(__dirname, '../renderer')
+const devUrl = () => process.env['ELECTRON_RENDERER_URL']
+
+const htmlFor = (host: string) => (host === 'chrome' || host === 'overlay' ? `${host}/index.html` : `pages/${host}/index.html`)
+
+const CSP =
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: vertex:; " +
+  "font-src 'self'; connect-src 'self'; media-src 'self' blob:; frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+
+/** Resolve `rel` inside `root`; returns null if it would escape the root. */
+export function safeJoin(root: string, rel: string): string | null {
+  let decoded: string
+  try {
+    decoded = decodeURIComponent(rel)
+  } catch {
+    return null
+  }
+  if (decoded.includes('\0')) return null
+  const full = path.resolve(root, '.' + path.posix.normalize('/' + decoded.replace(/\\/g, '/')))
+  const rootResolved = path.resolve(root)
+  return full === rootResolved || full.startsWith(rootResolved + path.sep) ? full : null
+}
+
+const MIME: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.avif': 'image/avif',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+  '.txt': 'text/plain; charset=utf-8',
+  '.map': 'application/json'
+}
+
+/** Read a file straight from disk (not via file://, which the security filter blocks for pages). */
+async function serveFile(file: string, extra: Record<string, string> = {}): Promise<Response> {
+  const body = await fs.promises.readFile(file)
+  const type = MIME[path.extname(file).toLowerCase()] ?? 'application/octet-stream'
+  return new Response(body, { status: 200, headers: { 'content-type': type, 'x-content-type-options': 'nosniff', ...extra } })
+}
+
+const notFound = () => new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain' } })
+const forbidden = () => new Response('Forbidden', { status: 403, headers: { 'content-type': 'text/plain' } })
+
+async function handle(request: Request): Promise<Response> {
+  const url = new URL(request.url)
+  const host = url.hostname
+
+  // User background images: only internal Vertex pages may load them.
+  if (host === 'bg') {
+    const ref = request.headers.get('referer') || request.headers.get('origin') || ''
+    if (!ref.startsWith('vertex://')) return forbidden()
+    const file = safeJoin(dataPath('backgrounds'), url.pathname)
+    if (!file || !fs.existsSync(file)) return notFound()
+    return serveFile(file)
+  }
+
+  if (!UI_HOSTS.has(host)) return notFound()
+  const rel = url.pathname === '/' || url.pathname === '' ? '/' + htmlFor(host) : url.pathname
+
+  const dev = devUrl()
+  if (dev) {
+    // Development: proxy to the Vite dev server (hot reload).
+    const target = new URL(rel + url.search, dev)
+    const res = await net.fetch(target.toString())
+    return res
+  }
+
+  const file = safeJoin(rendererDir(), rel)
+  if (!file || !fs.existsSync(file) || fs.statSync(file).isDirectory()) return notFound()
+  return serveFile(file, file.endsWith('.html') ? { 'content-security-policy': CSP } : {})
+}
+
+export function handleProtocol(ses: Session): void {
+  if (!ses.protocol.isProtocolHandled(SCHEME)) {
+    ses.protocol.handle(SCHEME, (req) =>
+      handle(req).catch((err) => {
+        console.error('[vertex://] failed', req.url, err)
+        return new Response('Error', { status: 500 })
+      })
+    )
+  }
+}
