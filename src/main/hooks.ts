@@ -14,4 +14,6 @@ export const hooks: {
   closeWhenEmpty?: (win: BrowserWin) => boolean
   currentIcon?: () => NativeImage | undefined
   reduceMotion?: () => boolean
+  /** A page finished loading (or changed in place): look for sign-in forms. */
+  onPageLoaded?: (tab: Tab) => void
 } = {}

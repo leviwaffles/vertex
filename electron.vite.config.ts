@@ -7,6 +7,8 @@ const alias = { '@shared': r('src/shared') }
 export default defineConfig({
   main: {
     resolve: { alias },
+    // Build time, for the "update Electron" reminder (this build's Chromium is at least this old).
+    define: { __BUILD_TIME__: JSON.stringify(Date.now()) },
     build: {
       rollupOptions: {
         input: { index: r('src/main/index.ts') },
@@ -40,7 +42,8 @@ export default defineConfig({
           history: r('src/renderer/pages/history/index.html'),
           bookmarks: r('src/renderer/pages/bookmarks/index.html'),
           downloads: r('src/renderer/pages/downloads/index.html'),
-          about: r('src/renderer/pages/about/index.html')
+          about: r('src/renderer/pages/about/index.html'),
+          reader: r('src/renderer/pages/reader/index.html')
         }
       }
     }

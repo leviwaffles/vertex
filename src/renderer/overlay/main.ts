@@ -5,7 +5,8 @@ import { h, clear, debounce, bytes } from '../common/dom'
 import { icons } from '../common/icons'
 import { faviconEl } from '../common/favicon'
 import type { MenuItem, OverlayRequest, PaletteItem, Rect } from '@shared/ipc'
-import type { BookmarkNode, DownloadItemState, Suggestion } from '@shared/types'
+import type { BookmarkNode, DownloadItemState, Suggestion, TabSearchItem } from '@shared/types'
+import { fuzzyScore } from '@shared/fuzzy'
 import type { ResolvedTheme } from '@shared/theme'
 
 const root = document.getElementById('root')!
@@ -15,7 +16,7 @@ let current: OverlayRequest | null = null
 let keyHandler: ((e: KeyboardEvent) => void) | null = null
 let zoomCal = 1
 
-const BOUNDED = new Set(['suggestions', 'preview', 'permission'])
+const BOUNDED = new Set(['suggestions', 'preview', 'permission', 'notice'])
 const scale = () => st.settings.appearance.uiScale
 
 function calibrate(): void {
@@ -415,16 +416,26 @@ async function bookmarkView(req: OverlayRequest): Promise<void> {
 // ---------- dispatcher ----------
 let cleanup: (() => void) | null = null
 
+let fadeTimer: ReturnType<typeof setTimeout> | undefined
+
 async function show(req: OverlayRequest): Promise<void> {
   cleanup?.()
   cleanup = null
   keyHandler = null
-  clear(root)
+  clearTimeout(fadeTimer)
   const p = req.payload as { close?: boolean } | undefined
   if (p?.close) {
     current = null
+    // Fade out; main hides the layer right after.
+    root.classList.add('closing')
+    fadeTimer = setTimeout(() => {
+      clear(root)
+      root.classList.remove('closing')
+    }, 130)
     return
   }
+  root.classList.remove('closing')
+  clear(root)
   current = req
   document.body.classList.toggle('bounded', BOUNDED.has(req.kind))
   // Follow the window's workspace palette.
@@ -457,7 +468,197 @@ async function show(req: OverlayRequest): Promise<void> {
       return downloadsView(req)
     case 'bookmark':
       return bookmarkView(req)
+    case 'threat':
+      return threatView(req)
+    case 'tabsearch':
+      return tabSearch()
+    case 'passwords':
+      return passwordsView(req)
+    case 'notice':
+      return noticeView(req)
   }
+}
+
+// ---------- dangerous site warning (modal) ----------
+function threatView(req: OverlayRequest): void {
+  const p = req.payload as { url: string; host: string; kind: 'phishing' | 'malware' }
+  const answer = (v: 'back' | 'proceed') => vx.invoke('overlay.resolve', req.id!, v)
+  const what =
+    p.kind === 'phishing'
+      ? 'It’s on a public list of phishing sites: pages that pretend to be someone you trust to steal passwords, payment details or other personal information.'
+      : 'It’s on a public list of sites that spread malware: software that can damage your computer, steal data or hold files for ransom.'
+  const source = p.kind === 'phishing' ? 'Reported via OpenPhish, PhishTank and IPThreat (phishing-filter).' : 'Reported via abuse.ch URLhaus (urlhaus-filter).'
+  const more = h('div.threat-more', { hidden: true }, h('p', source), h('p', 'If you’re sure this is a mistake, you can continue. Vertex will allow this site until you restart it.'), h('button.btn.small.ghost.danger-text', { onclick: () => answer('proceed') }, `Continue to ${p.host}`))
+  const pop = h(
+    'div.pop.cardpop.centered.threat',
+    { role: 'alertdialog', 'aria-label': 'Dangerous site blocked' },
+    h('div.threat-icon', { html: icons.shieldOff }),
+    h('h3', 'Dangerous site blocked'),
+    h('p', h('b', p.host), ' was blocked to protect you. ', what),
+    h('p.threat-url', { title: p.url }, p.url),
+    more,
+    h(
+      'div.row.end',
+      h('button.btn.small.ghost', { onclick: () => ((more.hidden = !more.hidden), undefined) }, 'Details'),
+      h('div.grow'),
+      h('button.btn.primary', { onclick: () => answer('back') }, 'Go back to safety')
+    )
+  )
+  keyHandler = (e) => {
+    if (e.key === 'Enter') void answer('back')
+  }
+  root.append(backdrop(true), pop)
+  setTimeout(() => (pop.querySelector('.btn.primary') as HTMLElement)?.focus(), 30)
+}
+
+// ---------- tab search (modal) ----------
+async function tabSearch(): Promise<void> {
+  const pop = h('div.pop.palette.tabsearch', { role: 'dialog', 'aria-label': 'Search tabs' })
+  const input = h('input', { placeholder: 'Search open tabs', spellcheck: 'false', 'aria-label': 'Search open tabs' }) as HTMLInputElement
+  const list = h('div.list', { role: 'listbox' })
+  const count = h('span')
+  pop.append(h('div.head', h('span', { html: icons.search }), input), list, h('div.foot', count, h('span', '↑↓ navigate'), h('span', '↵ switch'), h('span', 'del close tab'), h('span', 'esc close')))
+  let all = await vx.invoke('tabs.search')
+  let shown: TabSearchItem[] = []
+  let sel = 0
+  const go = (t: TabSearchItem) => void vx.invoke('tab.activate', t.id).then(() => close())
+  const closeTab = async (t: TabSearchItem) => {
+    await vx.invoke('tab.close', t.id)
+    all = await vx.invoke('tabs.search')
+    filter()
+  }
+  const render = () => {
+    clear(list)
+    count.textContent = `${all.length} tab${all.length === 1 ? '' : 's'}`
+    if (!shown.length) return void list.append(h('div.empty', 'No tabs match'))
+    let lastGroup = ''
+    shown.forEach((t, i) => {
+      const group = t.windowLabel + (t.workspace ? ` · ${t.workspace}` : '')
+      if (group !== lastGroup) {
+        lastGroup = group
+        list.append(h('div.group', group))
+      }
+      const row = h(`div.row${i === sel ? '.sel' : ''}${t.active ? '.current' : ''}`, { role: 'option', 'aria-selected': String(i === sel) })
+      row.append(
+        faviconEl(t.url, t.favicon, st.settings, theme.accents.roles.siteIcons),
+        h('span.t', t.title || t.url),
+        h('span.s', t.url.replace(/^https?:\/\/(www\.)?/, '')),
+        t.audible ? h('span.ts-ic', { html: icons.volume, title: 'Playing audio' }) : '',
+        t.sleeping ? h('span.ts-tag', 'asleep') : '',
+        h('button.ts-close', { title: 'Close tab', 'aria-label': 'Close tab', html: icons.close, onclick: (e: MouseEvent) => (e.stopPropagation(), void closeTab(t)) })
+      )
+      row.addEventListener('mousemove', () => {
+        if (sel !== i) {
+          sel = i
+          render()
+        }
+      })
+      row.addEventListener('click', () => go(t))
+      list.append(row)
+    })
+    list.querySelector('.row.sel')?.scrollIntoView({ block: 'nearest' })
+  }
+  const filter = () => {
+    const q = input.value.trim()
+    shown = q
+      ? all.map((t) => ({ t, s: fuzzyScore(q, `${t.title} ${t.url}`) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).map((x) => x.t)
+      : all
+    sel = Math.min(sel, Math.max(0, shown.length - 1))
+    render()
+  }
+  input.addEventListener('input', () => {
+    sel = 0
+    filter()
+  })
+  keyHandler = (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      sel = (sel + (e.key === 'ArrowUp' ? -1 : 1) + shown.length) % Math.max(1, shown.length)
+      render()
+    } else if (e.key === 'Enter' && shown[sel]) {
+      e.preventDefault()
+      go(shown[sel])
+    } else if (e.key === 'Delete' && shown[sel]) {
+      e.preventDefault()
+      void closeTab(shown[sel])
+    }
+  }
+  root.append(backdrop(true), pop)
+  input.focus()
+  filter()
+}
+
+// ---------- passwords for this page (anchored popup) ----------
+async function passwordsView(req: OverlayRequest): Promise<void> {
+  const p = req.payload as { tabId: number }
+  const pop = h('div.pop.cardpop.pw', { role: 'dialog', 'aria-label': 'Passwords' })
+  const status = h('p.pw-status', { hidden: true })
+  const say = (text: string, ok: boolean) => {
+    status.hidden = false
+    status.textContent = text
+    status.classList.toggle('bad', !ok)
+  }
+  const draw = async () => {
+    const info = await vx.invoke('passwords.forTab', p.tabId).catch(() => null)
+    if (!info) return void pop.replaceChildren(h('p', 'This page isn’t available.'))
+    const site = info.origin.replace(/^https?:\/\//, '')
+    const rows = info.logins.map((l) =>
+      h(
+        'div.pw-login',
+        h('span.pw-ic', { html: icons.key }),
+        h('div.pw-who', h('div', l.username || '(no username)'), h('div.muted', '••••••••')),
+        h('button.btn.small', {
+          onclick: async () => {
+            const ok = await vx.invoke('passwords.fill', p.tabId, l.id)
+            if (ok) void close()
+            else say('Couldn’t find a sign-in form to fill on this page.', false)
+          }
+        }, 'Fill'),
+        h('button.icon-btn', { title: 'Copy password', 'aria-label': 'Copy password', html: icons.copy, onclick: async () => say((await vx.invoke('passwords.copy', l.id)) ? 'Password copied. The clipboard clears in 30 seconds.' : 'Couldn’t read this password.', true) })
+      )
+    )
+    pop.replaceChildren(
+      h('h3', h('span.host', site)),
+      rows.length ? h('div.pw-list', ...rows) : h('p', info.form ? 'No saved sign-ins for this site yet.' : 'No sign-in form found on this page.'),
+      info.blocked
+        ? h('p.pw-note', info.blocked)
+        : h(
+            'div.pw-actions',
+            h('button.btn.small', {
+              onclick: async () => {
+                const r = await vx.invoke('passwords.save', p.tabId)
+                say(r.message, r.ok)
+                if (r.ok) void draw().then(() => say(r.message, true))
+              }
+            }, h('span', { html: icons.download, style: 'width:13px;display:grid' }), 'Save this sign-in'),
+            h('button.btn.small', {
+              onclick: async () => {
+                const r = await vx.invoke('passwords.generate', p.tabId)
+                say(r.message, r.ok)
+                if (r.ok) void draw().then(() => say(r.message, true))
+              }
+            }, h('span', { html: icons.shuffle, style: 'width:13px;display:grid' }), 'Suggest strong password')
+          ),
+      status,
+      h('div.row', h('a', { href: '#', onclick: (e: Event) => (e.preventDefault(), void vx.invoke('action.run', 'open.passwords').then(() => close())) }, 'Manage passwords'))
+    )
+  }
+  root.append(backdrop(), pop)
+  pop.append(h('p.muted', 'Looking for sign-in fields…'))
+  place(pop, req.anchor, 'below')
+  await draw()
+  place(pop, req.anchor, 'below')
+}
+
+// ---------- notice (bounded, fades on its own) ----------
+function noticeView(req: OverlayRequest): void {
+  const p = req.payload as { text: string }
+  const pop = h('div.pop.notice', { role: 'status' }, p.text)
+  root.append(pop)
+  reportSize(pop)
+  setTimeout(() => {
+    if (current === req) void close()
+  }, 2600)
 }
 
 window.addEventListener('keydown', (e) => {

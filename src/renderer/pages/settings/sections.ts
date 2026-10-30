@@ -6,7 +6,7 @@ import { BackgroundRenderer } from '../../common/background'
 import { ctx, get, set, row, group, toggle, segmented, select, slider, textInput, colorPicker, button, toast, prompt, confirmDlg } from './controls'
 import { ACTIONS, BUILTIN_THEMES, DEFAULT_BACKGROUND, SEARCH_ENGINES } from '@shared/defaults'
 import { activeTheme, allPalettes, allThemes, findPalette, resolveTheme, activeBackground } from '@shared/theme'
-import { ACCENT_ROLES, ROLE_LABELS, type AccentIndex, type BackgroundSettings, type ColorTokens, type Palette, type PermissionKind, type ShapeStyle, type SiteSettings, type Theme, type ToolbarButton, type WidgetId } from '@shared/types'
+import { ACCENT_ROLES, ROLE_LABELS, type AccentIndex, type LoginSummary, type BackgroundSettings, type ColorTokens, type Palette, type PermissionKind, type ShapeStyle, type SiteSettings, type Theme, type ToolbarButton, type WidgetId } from '@shared/types'
 import { encodeThemeCode, decodeThemeCode } from '@shared/themecode'
 import { eventToShortcut, findConflicts, normalizeShortcut } from '@shared/shortcuts'
 import { harmoniousAccents, oklchToHex, onColor } from '@shared/color'
@@ -211,6 +211,13 @@ export function appearance(): HTMLElement {
       row('Font weight', segmented('appearance.fontWeight', [{ value: 300, label: 'Light' }, { value: 400, label: 'Regular' }, { value: 500, label: 'Medium' }]), { help: 'IBM Plex Mono is used everywhere in the browser interface.' })
     ),
     group('Motion', 'motion', row('Reduce motion', segmented('appearance.reduceMotion', [{ value: 'system', label: 'Follow Windows' }, { value: 'on', label: 'On' }, { value: 'off', label: 'Off' }]))),
+    group(
+      'Reader mode',
+      'reader',
+      row('Font', segmented('reader.font', [{ value: 'serif', label: 'Serif' }, { value: 'sans', label: 'Sans' }, { value: 'mono', label: 'Plex Mono' }]), { help: 'Reader mode (F9) shows just the article, in your theme.' }),
+      row('Text size', slider('reader.size', 14, 26, 1, (v) => `${v}px`)),
+      row('Line width', segmented('reader.width', [{ value: 'narrow', label: 'Narrow' }, { value: 'medium', label: 'Medium' }, { value: 'wide', label: 'Wide' }]))
+    ),
     group(
       'Window',
       'titlebar',
@@ -853,6 +860,99 @@ export function newtab(): HTMLElement {
 }
 
 // ---------------- Privacy ----------------
+const ago = (t: number) => {
+  if (!t) return 'never'
+  const m = Math.round((Date.now() - t) / 60000)
+  if (m < 2) return 'just now'
+  if (m < 90) return `${m} minutes ago`
+  const hrs = Math.round(m / 60)
+  return hrs < 36 ? `${hrs} hours ago` : `${Math.round(hrs / 24)} days ago`
+}
+
+function threatStatusRow(): HTMLElement {
+  const text = h('span.muted', 'Checking…')
+  const btn = button('Update now', async () => {
+    btn.setAttribute('disabled', '')
+    text.textContent = 'Downloading lists…'
+    const ok = await vx.invoke('threats.update')
+    if (!ok) toast('Couldn’t download the lists. Check your connection.')
+    await show()
+    btn.removeAttribute('disabled')
+  }, 'small')
+  const show = async () => {
+    const st = await vx.invoke('threats.status')
+    text.textContent = st.updatedAt
+      ? `${st.phishing.toLocaleString()} phishing and ${st.malware.toLocaleString()} malware sites · updated ${ago(st.updatedAt)}`
+      : st.updating
+        ? 'Downloading lists…'
+        : 'Lists not downloaded yet'
+  }
+  void show()
+  return row('Lists', h('div.inline', text, btn), { key: 'threatLists' })
+}
+
+// ---------------- Passwords ----------------
+let offPasswords: (() => void) | undefined
+export function passwords(): HTMLElement {
+  const listHost = h('div')
+  const search = h('input.input', { type: 'search', placeholder: 'Search passwords', 'aria-label': 'Search passwords', style: 'width:240px' }) as HTMLInputElement
+  let all: LoginSummary[] = []
+  const draw = () => {
+    const q = search.value.trim().toLowerCase()
+    const shown = all.filter((l) => !q || l.origin.toLowerCase().includes(q) || l.username.toLowerCase().includes(q))
+    if (!all.length) return listHost.replaceChildren(h('p.note', 'No saved passwords yet. On a sign-in page, click the key in the address bar to save or fill one.'))
+    if (!shown.length) return listHost.replaceChildren(h('p.note', 'No matches.'))
+    listHost.replaceChildren(
+      ...shown.map((l) =>
+        h(
+          'div.row.pw-row',
+          h('div.label', h('div', l.origin.replace(/^https:\/\//, '')), h('div.help', l.username || '(no username)', l.lastUsed ? ` · last used ${ago(l.lastUsed)}` : '')),
+          h(
+            'div.inline',
+            button('Copy password', async () => toast((await vx.invoke('passwords.copy', l.id)) ? 'Copied. The clipboard clears in 30 seconds.' : 'Couldn’t read this password'), 'small'),
+            h('button.icon-btn', {
+              title: 'Delete',
+              'aria-label': `Delete password for ${l.origin}`,
+              html: icons.trash,
+              onclick: async () => {
+                if (!(await confirmDlg('Delete this password?', `${l.username || 'The sign-in'} for ${l.origin} will be removed from Vertex.`, 'Delete', true))) return
+                await vx.invoke('passwords.remove', l.id)
+                toast('Password deleted')
+              }
+            })
+          )
+        )
+      )
+    )
+  }
+  search.addEventListener('input', draw)
+  const load = async () => {
+    all = await vx.invoke('passwords.list')
+    draw()
+  }
+  void load()
+  offPasswords?.()
+  offPasswords = vx.on('passwords', (l) => {
+    all = l
+    if (listHost.isConnected) draw()
+  })
+  return h(
+    'div',
+    group(
+      'Saving',
+      'offer',
+      row('Offer to save and fill passwords', toggle('privacy.passwords'), {
+        help: 'A key appears in the address bar on sign-in pages. Passwords are encrypted with your Windows account and only filled when you click Fill, on the exact site they were saved for.'
+      })
+    ),
+    group('Saved passwords', 'list', h('div.pad.inline', search, h('div', { style: 'flex:1' }), button('Delete all', async () => {
+      if (!(await confirmDlg('Delete all saved passwords?', 'Every saved sign-in will be removed from Vertex. This can’t be undone.', 'Delete all', true))) return
+      await vx.invoke('passwords.remove', 'all')
+      toast('All passwords deleted')
+    }, 'small danger')), listHost)
+  )
+}
+
 export function privacy(): HTMLElement {
   const kinds = { history: true, cookies: false, cache: true, downloads: false }
   const checks = (Object.keys(kinds) as (keyof typeof kinds)[]).map((k) => {
@@ -863,6 +963,14 @@ export function privacy(): HTMLElement {
   const range = h('select.input', h('option', { value: '3600000' }, 'Last hour'), h('option', { value: '86400000' }, 'Last 24 hours'), h('option', { value: '604800000' }, 'Last 7 days'), h('option', { value: '0' }, 'All time')) as HTMLSelectElement
   return h(
     'div',
+    group(
+      'Dangerous sites',
+      'safeBrowsing',
+      row('Block known phishing and malware sites', toggle('privacy.safeBrowsing'), {
+        help: 'Checks every site against public lists of phishing pages (OpenPhish, PhishTank, IPThreat) and malware hosts (abuse.ch URLhaus). The lists are downloaded twice a day and checked on your computer; the sites you visit are never sent anywhere.'
+      }),
+      threatStatusRow()
+    ),
     group('Ad and tracker blocking', 'adblock', row('Block ads and trackers', toggle('privacy.adblock'), { help: 'Uses Ghostery’s open-source filter lists. Turn it off for a single site from the shield in the toolbar.' })),
     group(
       'Signals and cookies',
@@ -1100,6 +1208,29 @@ export function advanced(info: SystemInfo): HTMLElement {
   )
 }
 
+/**
+ * Security fixes reach Vertex only through a newer Electron. Chrome ships them every few weeks, so a
+ * build older than ~6 weeks is probably missing some.
+ */
+export const ENGINE_STALE_DAYS = 45
+function engineAge(info: SystemInfo): HTMLElement {
+  const days = Math.floor((Date.now() - info.builtAt) / 86400000)
+  const stale = days >= ENGINE_STALE_DAYS
+  return group(
+    'Browser engine',
+    'engine',
+    row(
+      stale ? 'Time to update Electron' : 'Engine is recent',
+      h(`span.${stale ? 'badge-warn' : 'muted'}`, days <= 0 ? 'built today' : `built ${days} day${days === 1 ? '' : 's'} ago`),
+      {
+        help: stale
+          ? `This build’s Chromium ${info.versions.chrome.split('.')[0]} is over ${ENGINE_STALE_DAYS} days old and likely missing security fixes. Update Electron and rebuild (README → Update Electron).`
+          : 'Vertex gets Chromium security fixes when it’s rebuilt with a newer Electron. You’ll see a reminder here after 45 days.'
+      }
+    )
+  )
+}
+
 // ---------------- About ----------------
 export function about(info: SystemInfo): HTMLElement {
   const upd = h('div.inline')
@@ -1113,6 +1244,7 @@ export function about(info: SystemInfo): HTMLElement {
   return h(
     'div',
     group('Vertex', 'version', row('Version', h('span', info.appVersion)), row('Electron', h('span', info.versions.electron)), row('Chromium', h('span', info.versions.chrome)), row('Node.js', h('span', info.versions.node)), row('Data folder', h('span.muted.small', info.userData))),
+    engineAge(info),
     group('Updates', 'updates', h('div.pad', upd)),
     group('More', 'more', row('About page', button('Open', () => vx.invoke('action.run', 'open.about'), 'small')))
   )

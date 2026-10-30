@@ -1,6 +1,7 @@
 // Every user-facing command (shortcuts, menus, command palette) runs through runAction().
 import { app, clipboard, shell, type WebContents } from 'electron'
-import { NEWTAB_URL, resolveInput, searchUrl } from '@shared/url'
+import { NEWTAB_URL, hostOf, resolveInput, searchUrl } from '@shared/url'
+import { extractArticle, originalUrl, storeArticle } from './reader'
 import { eventToShortcut, normalizeShortcut } from '@shared/shortcuts'
 import type { MenuItem } from '@shared/ipc'
 import { settings } from './settings'
@@ -55,6 +56,28 @@ async function pictureInPicture(wc: WebContents): Promise<void> {
       true
     )
     .catch(() => {})
+}
+
+/** A short message near the top of the page that fades on its own. */
+export function notice(w: BrowserWin, text: string): void {
+  const r = w.contentRect
+  const width = Math.min(440, Math.max(200, text.length * 7.5 + 48))
+  void w.openOverlay({ kind: 'notice', anchor: { x: r.x + (r.width - width) / 2, y: r.y + 10, width: 0, height: 0 }, payload: { text, width, height: 44 } })
+}
+
+async function toggleReader(w: BrowserWin, tab: Tab): Promise<void> {
+  const wc = tab.wc
+  if (!wc) return
+  if (tab.url.startsWith('vertex://reader')) {
+    const orig = originalUrl(tab.url)
+    if (wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack()
+    else if (orig) tab.load(orig)
+    return
+  }
+  if (!/^https?:/.test(tab.url)) return notice(w, 'Reader mode works on web pages.')
+  const article = await extractArticle(wc)
+  if (!article) return notice(w, 'Reader mode isn’t available on this page.')
+  tab.load(storeArticle(article))
 }
 
 export function runAction(win: BrowserWin | null, id: string, arg?: string, tabId?: number): void {
@@ -224,6 +247,26 @@ export function runAction(win: BrowserWin | null, id: string, arg?: string, tabI
       break
     case 'page.pip':
       if (tab?.wc) void pictureInPicture(tab.wc)
+      break
+    case 'page.reader':
+      if (tab) void toggleReader(w!, tab)
+      break
+    case 'page.darkMode': {
+      const host = tab && /^https?:/.test(tab.url) ? hostOf(tab.url) : ''
+      if (!host) return notice(w!, 'Dark mode can be set for websites only.')
+      const cur = s.sites[host] ?? {}
+      settings.set('sites', { ...s.sites, [host]: { ...cur, forceDark: cur.forceDark ? undefined : true } })
+      notice(w!, cur.forceDark ? `Dark mode off for ${host}` : `Dark mode on for ${host}`)
+      break
+    }
+    case 'page.passwords':
+      w!.focusChrome('passwords')
+      break
+    case 'tab.search':
+      void w!.openOverlay({ kind: 'tabsearch' })
+      break
+    case 'open.passwords':
+      openInternal(w!, 'settings', 'passwords')
       break
     case 'view.bookmarksBar':
       settings.set('layout.bookmarksBar', !s.layout.bookmarksBar)

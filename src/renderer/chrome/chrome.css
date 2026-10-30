@@ -77,7 +77,13 @@ html, body { height: 100%; overflow: hidden; user-select: none; background: var(
 @keyframes vx-tab-out { to { flex-basis: 0; min-width: 0; width: 0; padding-left: 0; padding-right: 0; margin-right: -2px; opacity: 0; } }
 @keyframes vx-vtab-in { from { height: 0; min-height: 0; opacity: 0; transform: translateX(-6px); } }
 @keyframes vx-vtab-out { to { height: 0; min-height: 0; padding-top: 0; padding-bottom: 0; margin-top: -2px; opacity: 0; } }
-.tab.active::after { transition: opacity var(--dur); }
+/* The active tab's accent bar is one shared element that slides between tabs. */
+.tabs .tab.active::after { display: none; }
+.tab-ink { position: absolute; left: 0; top: 5px; height: 2px; width: 0; border-radius: 0 0 2px 2px; background: var(--a-activeTab); z-index: 2; pointer-events: none; opacity: 0; }
+.tab-ink.ready { transition: transform calc(var(--dur) * 1.5) var(--ease), width calc(var(--dur) * 1.5) var(--ease), opacity var(--dur); }
+.tab-search-btn { align-self: center; flex: none; margin-left: 2px; }
+.tab-search-btn svg { width: 14px; height: 14px; }
+.address .reader.on, .address .key.on { color: var(--a-links); }
 .tab .title, .tab .favicon { transition: opacity var(--dur); }
 .group-chip {
   align-self: center; display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; margin: 0 2px; border-radius: 11px;

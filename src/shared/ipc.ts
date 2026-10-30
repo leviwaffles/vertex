@@ -5,14 +5,17 @@ import type {
   ClosedTab,
   DownloadItemState,
   HistoryEntry,
+  LoginSummary,
+  ReaderArticle,
   Settings,
   SettingsSection,
   SiteSettings,
   Suggestion,
+  TabSearchItem,
   WindowState
 } from './types'
 
-export type SenderKind = 'chrome' | 'overlay' | 'newtab' | 'settings' | 'history' | 'bookmarks' | 'downloads' | 'about'
+export type SenderKind = 'chrome' | 'overlay' | 'newtab' | 'settings' | 'history' | 'bookmarks' | 'downloads' | 'about' | 'reader'
 
 export interface Rect {
   x: number
@@ -35,6 +38,10 @@ export type OverlayKind =
   | 'bookmark'
   | 'restore'
   | 'download'
+  | 'threat'
+  | 'tabsearch'
+  | 'passwords'
+  | 'notice'
 
 export interface OverlayRequest {
   kind: OverlayKind
@@ -71,6 +78,8 @@ export interface SystemInfo {
   platform: string
   userData: string
   isDefaultBrowser: boolean
+  /** When this build was made (ms). Its Chromium is at least this old, so it's the reminder to update Electron. */
+  builtAt: number
 }
 
 export interface ImportSource {
@@ -169,15 +178,44 @@ export interface Api {
   'updates.install': [[], void]
   'privacy.clear': [[kinds: ('history' | 'cookies' | 'cache' | 'downloads')[], sinceMs: number], void]
   'favicon.get': [[urls: string[]], Record<string, string>]
+
+  // dangerous sites, tab search, reader, passwords
+  'threats.status': [[], ThreatStatus]
+  'threats.update': [[], boolean]
+  'tabs.search': [[], TabSearchItem[]]
+  'reader.get': [[id: string], ReaderArticle | null]
+  'passwords.list': [[], LoginSummary[]]
+  'passwords.remove': [[id: string | 'all'], void]
+  'passwords.copy': [[id: string], boolean]
+  'passwords.forTab': [[tabId: number], PageLogins]
+  'passwords.fill': [[tabId: number, id: string], boolean]
+  'passwords.save': [[tabId: number], { ok: boolean; message: string }]
+  'passwords.generate': [[tabId: number], { ok: boolean; message: string }]
+}
+
+export interface ThreatStatus {
+  updatedAt: number
+  phishing: number
+  malware: number
+  updating: boolean
+}
+
+/** What the passwords popup shows for the current page. */
+export interface PageLogins {
+  origin: string
+  logins: LoginSummary[]
+  form: boolean
+  /** Why saving isn't possible here (private window, not HTTPS, encryption unavailable, turned off). */
+  blocked?: string
 }
 
 export type ApiMethod = keyof Api
 export type ApiArgs<M extends ApiMethod> = Api[M][0]
 export type ApiResult<M extends ApiMethod> = Api[M][1]
 
-const ALL: SenderKind[] = ['chrome', 'overlay', 'newtab', 'settings', 'history', 'bookmarks', 'downloads', 'about']
+const ALL: SenderKind[] = ['chrome', 'overlay', 'newtab', 'settings', 'history', 'bookmarks', 'downloads', 'about', 'reader']
 const UI: SenderKind[] = ['chrome', 'overlay']
-const PAGES: SenderKind[] = ['newtab', 'settings', 'history', 'bookmarks', 'downloads', 'about']
+const PAGES: SenderKind[] = ['newtab', 'settings', 'history', 'bookmarks', 'downloads', 'about', 'reader']
 
 export const PERMISSIONS: Record<ApiMethod, SenderKind[]> = {
   'settings.get': ALL,
@@ -241,7 +279,18 @@ export const PERMISSIONS: Record<ApiMethod, SenderKind[]> = {
   'updates.check': ['settings', 'about'],
   'updates.install': ['settings', 'about', 'chrome'],
   'privacy.clear': ['settings'],
-  'favicon.get': ['newtab', 'bookmarks', 'history', 'overlay', 'settings', 'chrome']
+  'favicon.get': ['newtab', 'bookmarks', 'history', 'overlay', 'settings', 'chrome'],
+  'threats.status': ['settings'],
+  'threats.update': ['settings'],
+  'tabs.search': ['overlay'],
+  'reader.get': ['reader'],
+  'passwords.list': ['settings'],
+  'passwords.remove': ['settings'],
+  'passwords.copy': ['settings', 'overlay'],
+  'passwords.forTab': ['overlay'],
+  'passwords.fill': ['overlay'],
+  'passwords.save': ['overlay'],
+  'passwords.generate': ['overlay']
 }
 
 /** Events pushed from main. */
@@ -253,8 +302,9 @@ export interface Events {
   downloads: DownloadItemState[]
   bookmarks: BookmarkNode
   find: { matches: number; active: number }
-  focus: 'address' | 'find'
+  focus: 'address' | 'find' | 'passwords'
   updates: UpdateStatus
+  passwords: LoginSummary[]
 }
 export type EventName = keyof Events
 

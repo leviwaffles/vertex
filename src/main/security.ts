@@ -1,6 +1,7 @@
 // Session hardening: permission handling, request filtering and navigation guards.
 import { app, session, shell, webContents, type Session, type WebContents } from 'electron'
 import { classifyUrl, hostOf } from '@shared/url'
+import { siteOfHost } from '@shared/safety'
 import type { PermissionKind } from '@shared/types'
 import { settings } from './settings'
 import { handleProtocol } from './protocol'
@@ -15,6 +16,13 @@ let requestFilter: RequestFilter | null = null
 /** The ad blocker plugs in here. */
 export function setRequestFilter(fn: RequestFilter | null): void {
   requestFilter = fn
+}
+
+/** Dangerous-site check (threats.ts). Returns true to block; main-frame blocks also show a warning. */
+type ThreatGate = (details: Electron.OnBeforeRequestListenerDetails) => boolean
+let threatGate: ThreatGate | null = null
+export function setThreatGate(fn: ThreatGate): void {
+  threatGate = fn
 }
 
 /** Permissions a site can ask for (each prompts the user). Everything else is denied outright. */
@@ -40,13 +48,12 @@ function originOf(wc: WebContents | null, requestingUrl?: string): string {
   return hostOf(requestingUrl || wc?.getURL() || '')
 }
 
-/** Approximate registrable domain ("eTLD+1"), good enough to tell first- from third-party. */
+/**
+ * Registrable domain ("site") from the Public Suffix List, used to tell first- from third-party.
+ * Private suffixes count too, so alice.github.io and bob.github.io are different sites.
+ */
 export function siteOf(url: string): string {
-  const host = hostOf(url)
-  if (!host || /^\d+\.\d+\.\d+\.\d+$/.test(host) || host.includes(':')) return host
-  const parts = host.split('.')
-  const twoLevel = /^(co|com|org|net|gov|edu|ac|or|ne|go)\.[a-z]{2}$/.test(parts.slice(-2).join('.'))
-  return parts.slice(twoLevel ? -3 : -2).join('.')
+  return siteOfHost(hostOf(url))
 }
 
 function isThirdParty(details: { url: string; webContentsId?: number; resourceType: string }): boolean {
@@ -100,9 +107,9 @@ export function hardenSession(ses: Session): void {
       if (u.startsWith('vertex:')) return cb({ cancel: !initiator.startsWith('vertex:') })
       return cb({ cancel: !initiator.startsWith('file:') })
     }
-    if (requestFilter && (u.startsWith('http:') || u.startsWith('https:') || u.startsWith('ws'))) {
-      return requestFilter(details, cb)
-    }
+    const web = u.startsWith('http:') || u.startsWith('https:') || u.startsWith('ws')
+    if (web && threatGate?.(details)) return cb({ cancel: true })
+    if (web && requestFilter) return requestFilter(details, cb)
     cb({})
   })
 

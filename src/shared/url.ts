@@ -2,7 +2,7 @@
 import { SEARCH_ENGINES } from './defaults'
 import type { Settings } from './types'
 
-export const INTERNAL_PAGES = ['newtab', 'settings', 'history', 'bookmarks', 'downloads', 'about'] as const
+export const INTERNAL_PAGES = ['newtab', 'settings', 'history', 'bookmarks', 'downloads', 'about', 'reader'] as const
 export type InternalPage = (typeof INTERNAL_PAGES)[number]
 
 export const NEWTAB_URL = 'vertex://newtab/'

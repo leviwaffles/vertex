@@ -25,6 +25,14 @@ const CSP =
   "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: vertex:; " +
   "font-src 'self'; connect-src 'self'; media-src 'self' blob:; frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
 
+/**
+ * Reader mode shows an article's images from the web inside a sandboxed frame (no scripts, no
+ * same-origin access), so it needs web images and a srcdoc frame; scripts stay locked to Vertex's own.
+ */
+const READER_CSP =
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http:; " +
+  "font-src 'self'; connect-src 'self'; media-src https:; frame-src 'self' about:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+
 /** Resolve `rel` inside `root`; returns null if it would escape the root. */
 export function safeJoin(root: string, rel: string): string | null {
   let decoded: string
@@ -94,7 +102,7 @@ async function handle(request: Request): Promise<Response> {
 
   const file = safeJoin(rendererDir(), rel)
   if (!file || !fs.existsSync(file) || fs.statSync(file).isDirectory()) return notFound()
-  return serveFile(file, file.endsWith('.html') ? { 'content-security-policy': CSP } : {})
+  return serveFile(file, file.endsWith('.html') ? { 'content-security-policy': host === 'reader' ? READER_CSP : CSP } : {})
 }
 
 export function handleProtocol(ses: Session): void {

@@ -47,7 +47,10 @@ const findbar = h(
 let findOpen = false
 const tabEls = new Map<number, HTMLElement>()
 
-address.append(siteBtn, addressInput, zoomChip, crashChip, starBtn)
+const readerBtn = h('button.icon-btn.reader', { title: 'Reader mode (F9)', 'aria-label': 'Reader mode', html: icons.book })
+const keyBtn = h('button.icon-btn.key', { title: 'Passwords for this site', 'aria-label': 'Passwords for this site', html: icons.key })
+
+address.append(siteBtn, addressInput, zoomChip, crashChip, keyBtn, readerBtn, starBtn)
 
 const active = (): TabState | undefined => win.tabs.find((t) => t.id === win.activeTabId)
 const groupColor = (g: TabGroup) => `var(--accent-${g.accent})`
@@ -105,6 +108,7 @@ function build(): void {
   tabEls.clear()
   leaving.clear()
   tabsRendered = false // a rebuilt strip shouldn't animate every tab in
+  tabInk.classList.remove('ready')
   app.className = ''
   app.classList.toggle('zen', win.zen)
   app.classList.toggle('fullscreen', win.fullscreen)
@@ -306,6 +310,30 @@ function tabElement(t: TabState, vertical: boolean): HTMLElement {
   return el
 }
 
+/** One accent bar that slides to the active tab (horizontal tabs). */
+const tabInk = h('div.tab-ink', { 'aria-hidden': 'true' })
+let inkTimer: ReturnType<typeof setTimeout> | undefined
+function placeInk(): void {
+  const strip = tabInk.parentElement
+  const el = strip?.querySelector<HTMLElement>('.tab.active:not(.leaving)')
+  if (!strip || !el) {
+    tabInk.style.opacity = '0'
+    return
+  }
+  const pinned = el.classList.contains('pinned')
+  const inset = pinned ? 8 : 10
+  tabInk.style.opacity = '1'
+  tabInk.style.transform = `translateX(${el.offsetLeft + inset}px)`
+  tabInk.style.width = `${Math.max(8, el.offsetWidth - inset * 2)}px`
+  if (!tabInk.classList.contains('ready')) requestAnimationFrame(() => tabInk.classList.add('ready'))
+}
+function scheduleInk(): void {
+  requestAnimationFrame(placeInk)
+  // Tabs resize with an animation when opened or closed; settle again afterwards.
+  clearTimeout(inkTimer)
+  inkTimer = setTimeout(placeInk, 260)
+}
+
 let tabsRendered = false
 /** Closing tabs still animating out -> the element they sat after. */
 const leaving = new Map<HTMLElement, HTMLElement | null>()
@@ -436,7 +464,11 @@ function renderTabs(): void {
     nodes.splice(i >= 0 ? i + 1 : Math.min(nodes.length, [...ghost.parentElement?.children ?? []].indexOf(ghost)), 0, ghost)
   }
   tabsRendered = true
-  if (!vertical) nodes.push(h('button.icon-btn.new-tab-btn', { title: 'New tab (Ctrl+T)', 'aria-label': 'New tab', html: icons.plus, onclick: () => vx.invoke('action.run', 'tab.new') }))
+  if (!vertical) {
+    nodes.push(h('button.icon-btn.new-tab-btn', { title: 'New tab (Ctrl+T)', 'aria-label': 'New tab', html: icons.plus, onclick: () => vx.invoke('action.run', 'tab.new') }))
+    nodes.push(h('button.icon-btn.tab-search-btn', { title: 'Search tabs (Ctrl+Shift+A)', 'aria-label': 'Search tabs', html: icons.chevronDown, onclick: () => vx.invoke('action.run', 'tab.search') }))
+    nodes.push(tabInk)
+  }
   host.replaceChildren(...nodes)
   if (vertical) pinnedHost.replaceChildren(...pinnedNodes)
   // Strip-level drop target (drop at end) + double-click to open a tab.
@@ -459,6 +491,7 @@ function renderTabs(): void {
     const avail = (strip.parentElement!.clientWidth - 260) / n
     const w = Math.max(44, Math.min(210, avail))
     for (const el of strip.querySelectorAll<HTMLElement>('.tab:not(.pinned)')) el.style.flexBasis = `${w}px`
+    scheduleInk()
   }
 }
 
@@ -526,6 +559,14 @@ function renderToolbarState(): void {
   zoomChip.style.display = t && Math.abs(t.zoom - 1) > 0.01 ? '' : 'none'
   zoomChip.textContent = t ? `${Math.round(t.zoom * 100)}%` : ''
   crashChip.style.display = t?.crashed ? '' : 'none'
+  const inReader = !!t && t.url.startsWith('vertex://reader')
+  readerBtn.style.display = t && (/^https?:/.test(t.url) || inReader) ? '' : 'none'
+  readerBtn.classList.toggle('on', inReader)
+  readerBtn.title = inReader ? 'Exit reader mode (F9)' : 'Reader mode (F9)'
+  const login = t?.login
+  keyBtn.style.display = st.settings.privacy.passwords && login && (login.form || login.saved > 0) ? '' : 'none'
+  keyBtn.classList.toggle('on', !!login?.saved)
+  keyBtn.title = login?.saved ? `${login.saved} saved sign-in${login.saved === 1 ? '' : 's'} for this site` : 'Save a password for this site'
   const canBookmark = !!t && /^(https?|file):/.test(t.url)
   starBtn.style.display = canBookmark ? '' : 'none'
   if (canBookmark) {
@@ -813,6 +854,16 @@ function go(newTab: boolean): void {
 
 siteBtn.addEventListener('click', () => openSiteInfo(siteBtn))
 starBtn.addEventListener('click', () => vx.invoke('action.run', 'page.bookmark'))
+readerBtn.addEventListener('click', () => vx.invoke('action.run', 'page.reader'))
+keyBtn.addEventListener('click', () => openPasswords())
+
+function openPasswords(): void {
+  const t = active()
+  if (!t || t.sleeping) return
+  // Anchor to the key when it's showing, else to the address bar.
+  const anchorEl = keyBtn.style.display === 'none' ? address : keyBtn
+  void vx.invoke('overlay.open', { kind: 'passwords', anchor: anchorOf(anchorEl), payload: { tabId: t.id } })
+}
 zoomChip.addEventListener('click', () => vx.invoke('action.run', 'page.zoomReset'))
 crashChip.addEventListener('click', () => nav('reload'))
 
@@ -935,7 +986,8 @@ async function main(): Promise<void> {
       if (win.zen) revealZen()
       addressInput.focus()
       addressInput.select()
-    } else openFind()
+    } else if (what === 'passwords') openPasswords()
+    else openFind()
   })
   const wco = (navigator as Navigator & { windowControlsOverlay?: EventTarget }).windowControlsOverlay
   wco?.addEventListener('geometrychange', () => {
