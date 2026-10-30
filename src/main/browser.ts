@@ -1,5 +1,5 @@
 // Wires everything together: IPC handlers, hooks, session save/restore, tab sleeping, theme sync.
-import { app, dialog, nativeImage, nativeTheme, session, systemPreferences, type NativeImage } from 'electron'
+import { app, dialog, nativeImage, nativeTheme, session, systemPreferences, webContents, type NativeImage } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
 import { isDark } from '@shared/theme'
@@ -7,13 +7,17 @@ import { NEWTAB_URL, hostOf, resolveInput } from '@shared/url'
 import { uid } from '@shared/random'
 import { normalizeSettings } from '@shared/settings'
 import type { MenuItem, OverlayRequest, PaletteItem } from '@shared/ipc'
-import type { SettingsSection, SiteSettings } from '@shared/types'
+import type { SettingsSection, SiteSettings, TabSearchItem, ThreatKind } from '@shared/types'
 import { handle, v, broadcast, send } from './ipc'
 import { settings } from './settings'
 import { BrowserWin, type SavedWindow } from './window'
 import { hooks } from './hooks'
 import { closedTabs } from './state'
-import { setPermissionAsker } from './security'
+import { setPermissionAsker, setThreatGate } from './security'
+import { allowHostForSession, initThreats, threatFor, threatStatus, updateThreatLists } from './threats'
+import { getArticle } from './reader'
+import { copyPassword, detectLogin, fillLogin, generateForPage, listLogins, pageLogins, removeLogin, saveFromPage } from './passwords'
+import type { Tab } from './tab'
 import { handleShortcut, setShortcutCapture, openInternal, openUrl, pageMenu, runAction, runPageMenu, currentWindow, type PageMenuContext } from './actions'
 import { paletteQuery, suggest } from './palette'
 import * as history from './history'
@@ -23,6 +27,27 @@ import { findSources, runImport } from './importer'
 import { checkForUpdates, installUpdate, updateStatus } from './updater'
 import { isDefaultBrowser, openDefaultAppsSettings } from './defaultBrowser'
 import { readJson, writeFileAtomic, dataPath } from './store'
+
+async function warnThreat(wcId: number, url: string, kind: ThreatKind): Promise<void> {
+  const wc = webContents.fromId(wcId)
+  const win = wc && BrowserWin.fromWebContents(wc)
+  if (!wc || !win) return
+  const tab = win.tabs.find((t) => t.wc === wc)
+  const host = hostOf(url)
+  if (tab && tab !== win.active) win.activate(tab.id)
+  const choice = await win.ask({ kind: 'threat', payload: { url: url.slice(0, 2000), host, kind } })
+  if (wc.isDestroyed()) return
+  if (choice === 'proceed') {
+    allowHostForSession(host)
+    if (tab) tab.load(url)
+    else void wc.loadURL(url)
+    return
+  }
+  // Leave the blocked page: back to where you were, or a new tab page if there's nowhere to go.
+  if (wc.getURL() !== url) return
+  if (wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack()
+  else if (tab) tab.load(NEWTAB_URL)
+}
 
 let quitting = false
 let currentIcon: NativeImage | undefined
@@ -128,6 +153,22 @@ export function initBrowser(): void {
     }
     return res.allow
   })
+
+  // Dangerous sites: block the request, then explain and offer a way back (or through).
+  const warning = new Set<string>()
+  setThreatGate((d) => {
+    const kind = threatFor(d.url)
+    if (!kind) return false
+    if (d.resourceType === 'mainFrame' && d.webContentsId) {
+      const key = `${d.webContentsId} ${d.url}`
+      if (!warning.has(key)) {
+        warning.add(key)
+        setTimeout(() => void warnThreat(d.webContentsId!, d.url, kind).finally(() => warning.delete(key)), 0)
+      }
+    }
+    return true
+  })
+  initThreats()
 
   const downloadWin = (wc: Electron.WebContents | null) => (wc && BrowserWin.fromWebContents(wc)) || currentWindow()
   setDownloadAsker(
@@ -239,7 +280,8 @@ function registerHandlers(): void {
     versions: { electron: process.versions.electron, chrome: process.versions.chrome, node: process.versions.node, v8: process.versions.v8 },
     platform: `${process.platform} ${process.arch}`,
     userData: app.getPath('userData'),
-    isDefaultBrowser: await isDefaultBrowser()
+    isDefaultBrowser: await isDefaultBrowser(),
+    builtAt: __BUILD_TIME__
   }))
   handle('action.run', (c, id, arg) => runAction(BrowserWin.fromWebContents(c.sender) ?? null, v.str(id, 80), arg === undefined ? undefined : v.str(arg, 2000)))
   handle('tab.open', (c, url, opts) => {
@@ -550,9 +592,76 @@ function registerHandlers(): void {
     }
     return out
   })
+
+  // ---- dangerous sites ----
+  handle('threats.status', () => threatStatus())
+  handle('threats.update', () => updateThreatLists())
+
+  // ---- tab search: every tab in every window (private windows only show their own) ----
+  handle('tabs.search', (c) => {
+    const me = winFor(c.sender)
+    const wins = [...BrowserWin.all].filter((w) => !w.isPrivate || w === me)
+    const items: TabSearchItem[] = []
+    wins.forEach((w, i) => {
+      const label = w === me ? 'This window' : w.isPrivate ? 'Private window' : `Window ${i + 1}`
+      for (const t of w.tabs) {
+        items.push({
+          id: t.id,
+          title: t.title,
+          url: t.url,
+          favicon: t.favicon,
+          active: w === me && t.id === w.activeId,
+          windowLabel: label,
+          workspace: settings.value.workspaces.length > 1 ? settings.value.workspaces.find((x) => x.id === t.workspaceId)?.name : undefined,
+          audible: t.audible,
+          sleeping: t.sleeping
+        })
+      }
+    })
+    return items
+  })
+
+  // ---- reader ----
+  handle('reader.get', (_c, id) => getArticle(v.str(id, 100)))
+
+  // ---- passwords ----
+  const tabWc = (id: unknown) => {
+    const f = BrowserWin.findTab(v.int(id))
+    if (!f?.tab.wc) throw new Error('No such tab')
+    return { wc: f.tab.wc, win: f.win, tab: f.tab }
+  }
+  const refreshLogin = async (tab: Tab) => {
+    if (!tab.wc) return
+    tab.login = await detectLogin(tab.wc)
+    BrowserWin.findTab(tab.id)?.win.pushState()
+  }
+  hooks.onPageLoaded = (tab) => void refreshLogin(tab)
+  handle('passwords.list', () => listLogins())
+  handle('passwords.remove', (_c, id) => {
+    removeLogin(id === 'all' ? 'all' : v.str(id, 100))
+    for (const w of BrowserWin.all) for (const t of w.tabs) if (t.login) void refreshLogin(t)
+  })
+  handle('passwords.copy', (_c, id) => copyPassword(v.str(id, 100)))
+  handle('passwords.forTab', (_c, id) => {
+    const { wc, win } = tabWc(id)
+    return pageLogins(wc, win.isPrivate)
+  })
+  handle('passwords.fill', (_c, id, loginId) => fillLogin(tabWc(id).wc, v.str(loginId, 100)))
+  handle('passwords.save', async (_c, id) => {
+    const { wc, win, tab } = tabWc(id)
+    const r = await saveFromPage(wc, win.isPrivate)
+    void refreshLogin(tab)
+    return r
+  })
+  handle('passwords.generate', async (_c, id) => {
+    const { wc, win, tab } = tabWc(id)
+    const r = await generateForPage(wc, win.isPrivate)
+    void refreshLogin(tab)
+    return r
+  })
 }
 
-export function sendToChrome(win: BrowserWin, name: 'focus', what: 'address' | 'find'): void {
+export function sendToChrome(win: BrowserWin, name: 'focus', what: 'address' | 'find' | 'passwords'): void {
   send(win.win.webContents, name, what)
 }
 

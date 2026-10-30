@@ -5,6 +5,7 @@ import { classifyUrl, hostOf, isInternalUrl, NEWTAB_URL } from '@shared/url'
 import type { TabState } from '@shared/types'
 import { guardNavigation, openExternalSafely, webPrefs } from './security'
 import { settings } from './settings'
+import { hooks } from './hooks'
 
 let nextId = 1
 
@@ -49,6 +50,8 @@ export class Tab {
   lastActive = Date.now()
   thumbnail?: string
   workspaceId: string
+  login?: { form: boolean; saved: number }
+  private loginTimer?: ReturnType<typeof setTimeout>
   readonly ses: Session
   private savedHistory?: { entries: NavigationEntry[]; index: number }
   private cssKeys: string[] = []
@@ -165,9 +168,14 @@ export class Tab {
       this.progress = 1
       changed()
     })
+    wc.on('did-finish-load', () => hooks.onPageLoaded?.(this))
     wc.on('did-navigate', (_e, url) => this.onNavigated(url))
     wc.on('did-navigate-in-page', (_e, url, isMainFrame) => {
-      if (isMainFrame) this.onNavigated(url, true)
+      if (!isMainFrame) return
+      this.onNavigated(url, true)
+      // Single-page apps swap in sign-in forms without a load; look again once it settles.
+      clearTimeout(this.loginTimer)
+      this.loginTimer = setTimeout(() => hooks.onPageLoaded?.(this), 900)
     })
     wc.on('page-title-updated', (_e, title) => {
       if (this.error) return
@@ -293,6 +301,7 @@ export class Tab {
     if (!inPage) {
       this.favicon = undefined
       this.blocked = 0
+      this.login = undefined
       if (wc) {
         const z = settings.value.sites[hostOf(url)]?.zoom
         wc.setZoomFactor(z ?? 1)
@@ -417,7 +426,8 @@ export class Tab {
       secure: this.secureState(),
       error: this.error,
       crashed: this.crashed,
-      workspaceId: this.workspaceId
+      workspaceId: this.workspaceId,
+      login: this.login
     }
   }
 }

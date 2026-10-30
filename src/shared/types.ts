@@ -129,6 +129,8 @@ export interface SiteSettings {
   permissions?: Partial<Record<PermissionKind, 'allow' | 'deny' | 'ask'>>
 }
 
+export type ThreatKind = 'phishing' | 'malware'
+
 export type PermissionKind = 'media' | 'geolocation' | 'notifications' | 'clipboard-read' | 'display-capture'
 
 export type SearchEngineId = 'google' | 'duckduckgo' | 'bing' | 'brave' | 'custom'
@@ -204,6 +206,13 @@ export interface Settings {
     tabSleepMinutes: number // 0 = never
     askWhereToSave: boolean
     approveDownloads: boolean // show details and ask before any download starts saving
+    safeBrowsing: boolean // block known phishing and malware sites (lists checked locally)
+    passwords: boolean // offer to save and fill sign-ins
+  }
+  reader: {
+    font: 'mono' | 'serif' | 'sans'
+    size: number // px, 14..26
+    width: 'narrow' | 'medium' | 'wide'
   }
   shortcuts: Record<string, string>
   sites: Record<string, SiteSettings>
@@ -240,6 +249,39 @@ export interface TabState {
   error?: string
   crashed?: boolean
   workspaceId: string
+  /** Sign-in help for this page: a password field was found, and how many logins are saved for it. */
+  login?: { form: boolean; saved: number }
+}
+
+/** A saved sign-in, without its password. */
+export interface LoginSummary {
+  id: string
+  origin: string
+  username: string
+  createdAt: number
+  lastUsed?: number
+}
+
+/** An article pulled out of a page for reader mode. */
+export interface ReaderArticle {
+  title: string
+  byline?: string
+  siteName?: string
+  url: string
+  html: string // sanitized again in the reader page and shown in a sandboxed frame
+  minutes: number
+}
+
+export interface TabSearchItem {
+  id: number
+  title: string
+  url: string
+  favicon?: string
+  active: boolean
+  windowLabel: string
+  workspace?: string
+  audible: boolean
+  sleeping: boolean
 }
 
 export interface TabGroup {

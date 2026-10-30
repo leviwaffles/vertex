@@ -6,6 +6,7 @@ import { initIpc } from './ipc'
 import { initHistory, closeHistory } from './history'
 import { initBookmarks, flushBookmarks } from './bookmarks'
 import { initDownloads, flushDownloads } from './downloads'
+import { initPasswords, flushPasswords } from './passwords'
 import { hardenDefaultSessions } from './security'
 import { initBrowser, restoreOrOpen } from './browser'
 import { initAdblock } from './adblock'
@@ -41,6 +42,7 @@ if (!app.requestSingleInstanceLock()) {
     initHistory()
     initBookmarks()
     initDownloads(() => {})
+    initPasswords()
     initIpc()
     hardenDefaultSessions()
     initBrowser()
@@ -61,6 +63,7 @@ if (!app.requestSingleInstanceLock()) {
     flushBookmarks()
     L('bookmarks')
     flushDownloads()
+    flushPasswords()
     L('downloads')
     closeHistory()
     L('history')

@@ -24,6 +24,8 @@ interface Shape {
   vr: number
   sweep: number
   phase: number
+  /** Arcs only: how many concentric bands. */
+  rings: number
 }
 
 interface Scene {
@@ -156,7 +158,8 @@ export function generate(s: BackgroundSettings, w: number, h: number, colors: Bg
     return scene
   }
 
-  const minDist = s.style === 'vertices' ? lerp(150, 46, s.density) * (0.6 + s.spacing * 0.8) : lerp(260, 60, s.density) * (0.6 + s.spacing * 0.8)
+  const spread = 0.6 + s.spacing * 0.8
+  const minDist = (s.style === 'vertices' ? lerp(150, 46, s.density) : s.style === 'arcs' ? lerp(340, 130, s.density) : lerp(260, 60, s.density)) * spread
   const pts = poisson(w + 80, h + 80, Math.max(18, minDist), rand)
   const kinds: Record<Exclude<ShapeStyle, 'dots' | 'topo'>, Kind[]> = {
     vertices: ['point'],
@@ -174,20 +177,24 @@ export function generate(s: BackgroundSettings, w: number, h: number, colors: Bg
     const kind = pool[Math.floor(rand() * pool.length)]
     const speed = kind === 'point' ? 0.12 : 0.05
     const a = rand() * Math.PI * 2
+    // Arcs are concentric bands at tidy quarter-turn angles (a little jitter from the rotation
+    // setting), so they read as a deliberate pattern rather than scattered squiggles.
+    const isArc = kind === 'arc'
     scene.shapes.push({
       kind,
       x: x - 40,
       y: y - 40,
-      size: kind === 'point' ? Math.max(1.2, size() / 12) : kind === 'blob' ? size() * 3 : size(),
-      rot: rot(),
+      size: kind === 'point' ? Math.max(1.2, size() / 12) : kind === 'blob' ? size() * 3 : isArc ? size() * (s.style === 'arcs' ? 2.4 : 1.4) : size(),
+      rot: isArc ? Math.floor(rand() * 4) * (Math.PI / 2) + rot() * 0.15 : rot(),
       color: pickColor(),
       alpha: alpha(),
       filled: rand() < 0.45,
       vx: Math.cos(a) * speed * (0.4 + rand()),
       vy: Math.sin(a) * speed * (0.4 + rand()),
-      vr: (rand() - 0.5) * 0.002,
-      sweep: Math.PI * (0.5 + rand() * 0.9),
-      phase: rand() * Math.PI * 2
+      vr: isArc ? 0 : (rand() - 0.5) * 0.002,
+      sweep: rand() < 0.65 ? Math.PI : Math.PI / 2,
+      phase: rand() * Math.PI * 2,
+      rings: s.style === 'arcs' ? 3 + Math.floor(rand() * 3) : 1 + Math.floor(rand() * 2)
     })
   }
   return scene
@@ -207,6 +214,118 @@ function polygon(ctx: CanvasRenderingContext2D, sides: number, r: number): void 
     else ctx.moveTo(x, y)
   }
   ctx.closePath()
+}
+
+/**
+ * Topographic contours: marching squares over smooth noise, then the little segments are joined into
+ * continuous lines and drawn as curves (through segment midpoints), so contours flow instead of
+ * looking faceted.
+ */
+function drawTopo(ctx: CanvasRenderingContext2D, scene: Scene, s: BackgroundSettings, time: number, lw: number): void {
+  const { w, h } = scene
+  const { noise, levels } = scene.topo!
+  // Finer sampling for a still image; a little coarser while animating to keep frames cheap.
+  const step = time ? 11 : 8
+  const sc = lerp(0.0035, 0.0012, s.spacing) * (s.sizeMax / 60)
+  const z = time / 40000
+  const cols = Math.ceil(w / step) + 2, rows = Math.ceil(h / step) + 2
+  const field = new Float32Array(cols * rows)
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) field[j * cols + i] = noise.noise(i * step * sc, j * step * sc, z) * 1.4
+
+  // Edge ids: 2 per grid point. Even = horizontal edge to the right, odd = vertical edge below.
+  const nEdges = cols * rows * 2
+  const px = new Float32Array(nEdges), py = new Float32Array(nEdges)
+  const segA: number[] = [], segB: number[] = []
+  const slot0 = new Int32Array(nEdges), slot1 = new Int32Array(nEdges)
+  const used = new Uint8Array(cols * rows * 2) // segments per level never exceed 2 per cell
+
+  ctx.lineWidth = lw
+  ctx.lineJoin = 'round'
+  ctx.lineCap = 'round'
+  for (const lv of levels) {
+    segA.length = 0
+    segB.length = 0
+    slot0.fill(-1)
+    slot1.fill(-1)
+    const link = (e: number, seg: number) => {
+      if (slot0[e] < 0) slot0[e] = seg
+      else slot1[e] = seg
+    }
+    const addSeg = (e1: number, e2: number) => {
+      const k = segA.length
+      segA.push(e1)
+      segB.push(e2)
+      link(e1, k)
+      link(e2, k)
+    }
+    for (let j = 0; j < rows - 1; j++) {
+      for (let i = 0; i < cols - 1; i++) {
+        const g = j * cols + i
+        const a = field[g] - lv.value, b = field[g + 1] - lv.value
+        const c = field[g + cols + 1] - lv.value, d = field[g + cols] - lv.value
+        const idx = (a > 0 ? 8 : 0) | (b > 0 ? 4 : 0) | (c > 0 ? 2 : 0) | (d > 0 ? 1 : 0)
+        if (idx === 0 || idx === 15) continue
+        const x = i * step, y = j * step
+        const T = g * 2, R = (g + 1) * 2 + 1, B = (g + cols) * 2, L = g * 2 + 1
+        const t = (p: number, q: number) => p / (p - q)
+        px[T] = x + step * t(a, b); py[T] = y
+        px[R] = x + step; py[R] = y + step * t(b, c)
+        px[B] = x + step * t(d, c); py[B] = y + step
+        px[L] = x; py[L] = y + step * t(a, d)
+        switch (idx) {
+          case 1: case 14: addSeg(L, B); break
+          case 2: case 13: addSeg(B, R); break
+          case 3: case 12: addSeg(L, R); break
+          case 4: case 11: addSeg(T, R); break
+          case 5: addSeg(L, T); addSeg(B, R); break
+          case 6: case 9: addSeg(T, B); break
+          case 7: case 8: addSeg(L, T); break
+          case 10: addSeg(L, B); addSeg(T, R); break
+        }
+      }
+    }
+    // Walk segments into chains of edge points.
+    used.fill(0, 0, segA.length)
+    ctx.strokeStyle = hexA(lv.color, lv.alpha)
+    ctx.beginPath()
+    const next = (e: number, from: number) => (slot0[e] === from ? slot1[e] : slot0[e])
+    for (let k = 0; k < segA.length; k++) {
+      if (used[k]) continue
+      used[k] = 1
+      const chain = [segA[k], segB[k]]
+      // forward
+      for (let e = segB[k], cur = k; ; ) {
+        const n = next(e, cur)
+        if (n < 0 || used[n]) break
+        used[n] = 1
+        e = segA[n] === e ? segB[n] : segA[n]
+        cur = n
+        chain.push(e)
+      }
+      // backward
+      for (let e = segA[k], cur = k; ; ) {
+        const n = next(e, cur)
+        if (n < 0 || used[n]) break
+        used[n] = 1
+        e = segA[n] === e ? segB[n] : segA[n]
+        cur = n
+        chain.unshift(e)
+      }
+      const closed = chain.length > 3 && chain[0] === chain[chain.length - 1]
+      const n = chain.length
+      const X = (m: number) => px[chain[m]], Y = (m: number) => py[chain[m]]
+      if (closed) {
+        ctx.moveTo((X(0) + X(1)) / 2, (Y(0) + Y(1)) / 2)
+        for (let m = 1; m < n - 1; m++) ctx.quadraticCurveTo(X(m), Y(m), (X(m) + X(m + 1)) / 2, (Y(m) + Y(m + 1)) / 2)
+        ctx.quadraticCurveTo(X(0), Y(0), (X(0) + X(1)) / 2, (Y(0) + Y(1)) / 2)
+      } else {
+        ctx.moveTo(X(0), Y(0))
+        for (let m = 1; m < n - 1; m++) ctx.quadraticCurveTo(X(m), Y(m), (X(m) + X(m + 1)) / 2, (Y(m) + Y(m + 1)) / 2)
+        ctx.lineTo(X(n - 1), Y(n - 1))
+      }
+    }
+    ctx.stroke()
+  }
 }
 
 export function draw(ctx: CanvasRenderingContext2D, scene: Scene, s: BackgroundSettings, time: number): void {
@@ -234,47 +353,7 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, s: BackgroundS
   }
 
   if (scene.topo) {
-    const { noise, levels } = scene.topo
-    const step = 14
-    const sc = lerp(0.0035, 0.0012, s.spacing) * (s.sizeMax / 60)
-    const z = time / 40000
-    const cols = Math.ceil(w / step) + 1, rows = Math.ceil(h / step) + 1
-    const field = new Float32Array(cols * rows)
-    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) field[j * cols + i] = noise.noise(i * step * sc, j * step * sc, z) * 1.4
-    ctx.lineWidth = lw
-    for (const lv of levels) {
-      ctx.strokeStyle = hexA(lv.color, lv.alpha)
-      ctx.beginPath()
-      for (let j = 0; j < rows - 1; j++) {
-        for (let i = 0; i < cols - 1; i++) {
-          const a = field[j * cols + i] - lv.value, b = field[j * cols + i + 1] - lv.value
-          const c = field[(j + 1) * cols + i + 1] - lv.value, d = field[(j + 1) * cols + i] - lv.value
-          const idx = (a > 0 ? 8 : 0) | (b > 0 ? 4 : 0) | (c > 0 ? 2 : 0) | (d > 0 ? 1 : 0)
-          if (idx === 0 || idx === 15) continue
-          const x = i * step, y = j * step
-          const t = (p: number, q: number) => p / (p - q)
-          const top: [number, number] = [x + step * t(a, b), y]
-          const right: [number, number] = [x + step, y + step * t(b, c)]
-          const bottom: [number, number] = [x + step * t(d, c), y + step]
-          const left: [number, number] = [x, y + step * t(a, d)]
-          const seg = (p: [number, number], q: [number, number]) => {
-            ctx.moveTo(p[0], p[1])
-            ctx.lineTo(q[0], q[1])
-          }
-          switch (idx) {
-            case 1: case 14: seg(left, bottom); break
-            case 2: case 13: seg(bottom, right); break
-            case 3: case 12: seg(left, right); break
-            case 4: case 11: seg(top, right); break
-            case 5: seg(left, top); seg(bottom, right); break
-            case 6: case 9: seg(top, bottom); break
-            case 7: case 8: seg(left, top); break
-            case 10: seg(left, bottom); seg(top, right); break
-          }
-        }
-      }
-      ctx.stroke()
-    }
+    drawTopo(ctx, scene, s, time, lw)
     return
   }
 
@@ -364,11 +443,20 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, s: BackgroundS
         ctx.lineTo(r * 1.4, 0)
         ctx.stroke()
         break
-      case 'arc':
+      case 'arc': {
+        // Concentric bands, outermost first, evenly spaced and stopping short of the centre.
+        const gap = Math.max(ctx.lineWidth * 3.2, r / (sh.rings + 1.5))
+        ctx.lineCap = 'round'
         ctx.beginPath()
-        ctx.arc(0, 0, r, 0, sh.sweep)
+        for (let k = 0; k < sh.rings; k++) {
+          const rr = r - k * gap
+          if (rr < gap * 0.8) break
+          ctx.moveTo(rr, 0)
+          ctx.arc(0, 0, rr, 0, sh.sweep)
+        }
         ctx.stroke()
         break
+      }
       case 'blob': {
         const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r)
         g.addColorStop(0, hexA(sh.color, sh.alpha))

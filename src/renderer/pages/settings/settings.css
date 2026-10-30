@@ -218,3 +218,7 @@ dialog.dlg p { margin: 0; font-size: 12.5px; }
 .gen-extras { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; }
 .gen-chip { width: 26px; height: 26px; border-radius: 6px; border: 1px solid var(--border); cursor: pointer; padding: 0; transition: transform var(--dur); }
 .gen-chip:hover { transform: scale(1.12); }
+
+.badge-warn { font-size: 12px; padding: 3px 9px; border-radius: 10px; background: color-mix(in srgb, #B3261E 12%, transparent); color: #8C1D18; }
+:root[data-dark] .badge-warn { background: color-mix(in srgb, #F2B8B5 14%, transparent); color: #F2B8B5; }
+.pw-row .label > div:first-child { font-weight: var(--font-weight-strong); }

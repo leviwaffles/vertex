@@ -1,6 +1,6 @@
 // A browser window: the chrome UI (its own webContents), tab views, and an overlay view on top for
 // menus, suggestions, the command palette and prompts.
-import { BrowserWindow, nativeImage, nativeTheme, screen, session, WebContentsView, type NavigationEntry, type Session, type WebContents } from 'electron'
+import { BrowserWindow, nativeImage, nativeTheme, screen, session, View, WebContentsView, type NavigationEntry, type Session, type WebContents } from 'electron'
 import path from 'node:path'
 import type { OverlayRequest, Rect } from '@shared/ipc'
 import type { TabGroup, WindowState } from '@shared/types'
@@ -16,7 +16,7 @@ import { wireDownloads } from './downloads'
 import { hooks } from './hooks'
 
 const chromePreload = () => path.join(__dirname, '../preload/chrome.js')
-const BOUNDED = new Set(['suggestions', 'preview', 'permission'])
+const BOUNDED = new Set(['suggestions', 'preview', 'permission', 'notice'])
 const OVERLAY_MARGIN = 16
 
 export interface SavedTab {
@@ -58,6 +58,9 @@ export class BrowserWin implements TabHost {
   titleBarHeight = 40
   private overlayVisible = false
   private overlayBounded = false
+  private overlayHideTimer?: ReturnType<typeof setTimeout>
+  private veil?: View
+  private veilTimer?: ReturnType<typeof setInterval>
   private overlayReady: Promise<void>
   private markOverlayReady!: () => void
   private overlayNext = 1
@@ -300,6 +303,7 @@ export class BrowserWin implements TabHost {
     if (tab.sleeping) tab.wake()
     if (this.split && this.split.leftId !== id && this.split.rightId !== id) this.split = null
     this.layout()
+    if (prev && prev !== tab && !this.split) this.fadeInContent()
     this.pushState()
     if (!this.overlayVisible || this.overlayBounded) {
       if (tab.url === NEWTAB_URL) this.focusChrome('address')
@@ -432,6 +436,40 @@ export class BrowserWin implements TabHost {
     }
   }
 
+  /**
+   * Tab switch transition. Pages are native layers that can't fade, so a layer in the theme's
+   * background color covers the new page and fades away (~160ms). Nothing is captured, so it's instant.
+   */
+  private fadeInContent(): void {
+    if (this.htmlFull || this.win.isDestroyed() || this.theme().vars['--dur'] === '0ms') return
+    const r = this.contentRect
+    if (!r || r.width <= 0 || r.height <= 0) return
+    const rgb = this.backgroundColor().replace('#', '').slice(0, 6)
+    if (!this.veil) {
+      this.veil = new View()
+      this.win.contentView.addChildView(this.veil)
+    }
+    const veil = this.veil
+    veil.setBounds({ x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) })
+    veil.setBorderRadius(settings.value.layout.radius)
+    // Above the pages, below any open popup.
+    this.win.contentView.addChildView(veil)
+    if (this.overlayVisible) this.win.contentView.addChildView(this.overlay)
+    clearInterval(this.veilTimer)
+    const start = Date.now()
+    const DURATION = 160
+    const frame = () => {
+      const t = Math.min(1, (Date.now() - start) / DURATION)
+      const alpha = Math.round(255 * (1 - t) * (1 - t) * 0.9) // ease-out from 90% cover
+      if (this.win.isDestroyed()) return clearInterval(this.veilTimer)
+      veil.setBackgroundColor(`#${alpha.toString(16).padStart(2, '0')}${rgb}`)
+      veil.setVisible(t < 1)
+      if (t >= 1) clearInterval(this.veilTimer)
+    }
+    frame()
+    this.veilTimer = setInterval(frame, 16)
+  }
+
   // ---------- overlay ----------
   overlayIsReady(): void {
     this.markOverlayReady()
@@ -452,6 +490,7 @@ export class BrowserWin implements TabHost {
     } else {
       this.overlay.setBounds(this.fullBounds())
     }
+    clearTimeout(this.overlayHideTimer)
     this.win.contentView.addChildView(this.overlay) // move to top
     this.overlay.setVisible(true)
     this.overlayVisible = true
@@ -507,7 +546,14 @@ export class BrowserWin implements TabHost {
   closeOverlay(): void {
     if (!this.overlayVisible) return
     this.overlayVisible = false
-    this.overlay.setVisible(false)
+    // Full-window popups fade out first (the overlay page animates on the close message);
+    // suggestions and other small ones vanish at once since they close while you type.
+    clearTimeout(this.overlayHideTimer)
+    if (this.overlayBounded) this.overlay.setVisible(false)
+    else
+      this.overlayHideTimer = setTimeout(() => {
+        if (!this.overlayVisible && !this.win.isDestroyed()) this.overlay.setVisible(false)
+      }, 120)
     this.resolveAll()
     send(this.overlay.webContents, 'overlay', { kind: 'menu', payload: { close: true } })
     const t = this.active
@@ -521,7 +567,7 @@ export class BrowserWin implements TabHost {
     return this.overlayVisible
   }
 
-  focusChrome(what: 'address' | 'find'): void {
+  focusChrome(what: 'address' | 'find' | 'passwords'): void {
     this.win.webContents.focus()
     send(this.win.webContents, 'focus', what)
   }
@@ -650,6 +696,8 @@ export class BrowserWin implements TabHost {
   }
 
   private onClosed(): void {
+    clearInterval(this.veilTimer)
+    clearTimeout(this.overlayHideTimer)
     BrowserWin.all.delete(this)
     if (BrowserWin.lastFocused === this) BrowserWin.lastFocused = [...BrowserWin.all].pop() ?? null
     this.resolveAll()

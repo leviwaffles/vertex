@@ -219,6 +219,10 @@ export const ACTIONS: ActionDef[] = [
   { id: 'page.devtools2', label: 'Developer tools (Ctrl+Shift+I)', shortcut: 'Ctrl+Shift+I', category: 'Page' },
   { id: 'page.bookmark', label: 'Bookmark this page', shortcut: 'Ctrl+D', category: 'Page' },
   { id: 'page.pip', label: 'Picture-in-picture', shortcut: 'Alt+Shift+V', category: 'Page' },
+  { id: 'page.reader', label: 'Reader mode', shortcut: 'F9', category: 'Page' },
+  { id: 'page.darkMode', label: 'Dark mode for this site', shortcut: 'Ctrl+Alt+D', category: 'Page' },
+  { id: 'page.passwords', label: 'Passwords for this site', shortcut: 'Ctrl+Alt+K', category: 'Page' },
+  { id: 'tab.search', label: 'Search tabs', shortcut: 'Ctrl+Shift+A', category: 'Tabs' },
   { id: 'view.bookmarksBar', label: 'Toggle bookmarks bar', shortcut: 'Ctrl+Shift+B', category: 'View' },
   { id: 'view.fullscreen', label: 'Full screen', shortcut: 'F11', category: 'View' },
   { id: 'view.zen', label: 'Zen mode', shortcut: 'Ctrl+Alt+Z', category: 'View' },
@@ -228,6 +232,7 @@ export const ACTIONS: ActionDef[] = [
   { id: 'open.downloads', label: 'Downloads', shortcut: 'Ctrl+J', category: 'Browser' },
   { id: 'open.bookmarks', label: 'Bookmarks manager', shortcut: 'Ctrl+Shift+O', category: 'Browser' },
   { id: 'open.settings', label: 'Settings', shortcut: 'Ctrl+,', category: 'Browser' },
+  { id: 'open.passwords', label: 'Saved passwords', shortcut: '', category: 'Browser' },
   { id: 'open.about', label: 'About Vertex', shortcut: '', category: 'Browser' }
 ]
 
@@ -305,8 +310,11 @@ export function defaultSettings(): Settings {
       sessionRestore: 'last',
       tabSleepMinutes: 30,
       askWhereToSave: false,
-      approveDownloads: false
+      approveDownloads: false,
+      safeBrowsing: true,
+      passwords: true
     },
+    reader: { font: 'serif', size: 18, width: 'medium' },
     shortcuts: { ...DEFAULT_SHORTCUTS },
     sites: {},
     icons: { themed: false },

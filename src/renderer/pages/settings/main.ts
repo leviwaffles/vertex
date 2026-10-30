@@ -90,6 +90,8 @@ function build(): HTMLElement {
       return S.newtab()
     case 'privacy':
       return S.privacy()
+    case 'passwords':
+      return S.passwords()
     case 'search':
       return S.search()
     case 'shortcuts':

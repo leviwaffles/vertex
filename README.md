@@ -6,6 +6,9 @@ A minimal, deeply customizable desktop browser for Windows, built on Electron. *
 - **Geometric backgrounds**: seeded, procedural new-tab backgrounds (Vertices by default, plus circles, triangles, hexagons, squares, lines, arcs, blobs, dot grid, topographic, mixed) with drift animation, favorites, daily reshuffle, or your own image with accent tint / duotone.
 - **Everything is live**: themes, tokens, layout (tabs top/left/right/hidden, address bar top/bottom/merged), density, radius, elevation, toolbar editor, UI scale and weight, custom CSS, shortcuts — no restart.
 - **Everyday browser**: tabs with groups, pinning, muting, sleeping, hover previews and drag-to-reorder/tear-off; private windows; split view; command palette (Ctrl+K); bookmarks, history, downloads; find, zoom, print, PDF, spellcheck, picture-in-picture; ad and tracker blocking; session restore; zen mode; import from Chrome/Edge.
+- **Reading and finding**: reader mode (F9) with font, size and width controls; tab search across all windows (Ctrl+Shift+A, Del closes a tab); per-site dark mode (Ctrl+Alt+D).
+- **Passwords**: save and fill sign-ins from the key in the address bar (Ctrl+Alt+K), suggest strong passwords, manage them in Settings → Passwords.
+- **Protection**: dangerous-site warnings from public phishing and malware lists, optional approval for each download.
 
 UI typeface: IBM Plex Mono (bundled, SIL OFL 1.1).
 
@@ -114,6 +117,11 @@ Vertex pins exact versions so upgrades are deliberate.
 - `window.open` becomes a tab (keeping `window.opener` for sign-in flows); real popups get the same locked-down preferences.
 - Camera, microphone, location, notifications, clipboard read and screen sharing prompt per site (HTTPS only) and can be remembered or reset.
 - Ad blocking is network-level (Ghostery engine) — no script is injected into pages.
+- **Dangerous sites** (Settings → Privacy, on by default): before any request is sent, the host and its parent domains are checked against the [malware-filter](https://gitlab.com/malware-filter) phishing list (OpenPhish, PhishTank, IPThreat; CC BY-SA 4.0) and URLhaus malware list (CC0). Lists are downloaded every 12 hours and cached in `threat-lists.json`; lookups happen locally, so no browsing data leaves your computer. A blocked page shows a warning with *Go back to safety*; *Continue* allows that site until Vertex restarts. Blocked subresources are silently dropped. This is a lighter version of Chrome's Safe Browsing, so it catches less.
+- **Third-party cookies**: first- vs third-party is decided with the Public Suffix List (`tldts`), so `bbc.co.uk` and `alice.github.io`/`bob.github.io` are told apart correctly.
+- **Passwords** are encrypted with Windows DPAPI (Electron `safeStorage`) in `logins.json`, so another Windows account can't read them. Filling only happens when you click Fill, only on a page whose origin exactly matches the saved one, and only over HTTPS (or localhost); nothing fills on page load or in frames, and private windows never save. Field scripts run in an isolated world, so the page can't see Vertex's code. Copied passwords are cleared from the clipboard after 30 seconds. Saving is manual: type your sign-in, then key → *Save this sign-in*.
+- **Reader mode** extracts the article with Mozilla Readability in an isolated world, sanitizes it with DOMPurify, and shows it in a sandboxed frame with no scripts, under a strict CSP.
+- **Engine age**: Settings → About shows when this build was made and warns once it's 45+ days old, a reminder to update Electron (and its Chromium security fixes).
 - **Approve each download** (Settings → Privacy, off by default): every download is held in a temporary folder and a prompt shows its name, size, type, source and connection, warning about program files, names that hide their real type (`invoice.pdf.exe`) and unencrypted downloads. Nothing reaches Downloads until you choose Save; Cancel deletes it.
 
 ## Project structure
@@ -130,19 +138,22 @@ src/
     actions.ts     every command (shortcuts, menus, palette) + context menu
     security.ts    permissions, request filtering, navigation guards
     protocol.ts    vertex:// scheme
+    threats.ts     dangerous-site lists (download, cache, lookup)
+    passwords.ts   encrypted saved sign-ins, fill/save/generate
+    reader.ts      Readability extraction for reader mode
     history.ts bookmarks.ts downloads.ts adblock.ts importer.ts updater.ts defaultBrowser.ts palette.ts
   preload/       chrome.ts (UI), internal.ts (tabs, vertex:// pages only), bridge.ts
   renderer/
     chrome/        title bar, tabs, toolbar, address bar, bookmarks bar, find bar
     overlay/       menus, suggestions, command palette, prompts, site info, previews, downloads
-    pages/         newtab, settings, history, bookmarks, downloads, about
+    pages/         newtab, settings, history, bookmarks, downloads, about, reader
     common/        base CSS, theming, background generator, icons, favicons, DOM helpers
 scripts/         make-fonts.mjs (TTF → woff2), make-icon.mjs (logo → .ico)
 build/           icon.ico, installer.nsh
 tests/           unit (Vitest), e2e (Playwright)
 ```
 
-Data lives in `%APPDATA%\Vertex`: `settings.json`, `bookmarks.json`, `session.json`, `downloads.json`, `history.sqlite`, `backgrounds/`.
+Data lives in `%APPDATA%\Vertex`: `settings.json`, `bookmarks.json`, `session.json`, `downloads.json`, `history.sqlite`, `logins.json` (encrypted), `threat-lists.json`, `backgrounds/`.
 
 ### Adding things
 
