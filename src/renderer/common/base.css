@@ -1,0 +1,135 @@
+/* Vertex base styles shared by every browser surface. Colors come from CSS variables set by theme.ts. */
+@font-face { font-family: 'IBM Plex Mono'; font-weight: 300; font-style: normal; font-display: block; src: url('/fonts/IBMPlexMono-Light.woff2') format('woff2'); }
+@font-face { font-family: 'IBM Plex Mono'; font-weight: 400; font-style: normal; font-display: block; src: url('/fonts/IBMPlexMono-Regular.woff2') format('woff2'); }
+@font-face { font-family: 'IBM Plex Mono'; font-weight: 400; font-style: italic; font-display: block; src: url('/fonts/IBMPlexMono-Italic.woff2') format('woff2'); }
+@font-face { font-family: 'IBM Plex Mono'; font-weight: 500; font-style: normal; font-display: block; src: url('/fonts/IBMPlexMono-Medium.woff2') format('woff2'); }
+@font-face { font-family: 'IBM Plex Mono'; font-weight: 600; font-style: normal; font-display: block; src: url('/fonts/IBMPlexMono-SemiBold.woff2') format('woff2'); }
+@font-face { font-family: 'IBM Plex Mono'; font-weight: 700; font-style: normal; font-display: block; src: url('/fonts/IBMPlexMono-Bold.woff2') format('woff2'); }
+
+:root {
+  --bg: #FCFBF4; --surface: #FFFFFF; --surface-2: #FDFDFA; --text: #000000; --text-2: #5F5E58; --border: #E7E4D8;
+  --hover: rgba(0,0,0,.05); --active: rgba(0,0,0,.09); --scrim: rgba(20,20,10,.18);
+  --accent-1: #051436; --accent-2: #6C8EBF; --accent-3: #D9826B;
+  --radius: 8px; --radius-sm: 5px; --shadow: 0 1px 3px rgba(0,0,0,.06), 0 4px 14px rgba(0,0,0,.06);
+  --tab-h: 36px; --bar-h: 40px; --pad: 10px; --gap: 6px;
+  --font-weight: 400; --font-weight-strong: 500; --ui-scale: 1;
+  --dur: 170ms; --ease: cubic-bezier(0.2, 0, 0, 1);
+  color-scheme: light;
+}
+:root[data-dark] { color-scheme: dark; }
+
+* { box-sizing: border-box; }
+html { zoom: var(--ui-scale); }
+html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); }
+body {
+  font-family: 'IBM Plex Mono', monospace;
+  font-weight: var(--font-weight);
+  font-size: 13px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+button, input, textarea, select { font: inherit; color: inherit; }
+::selection { background: var(--selection, rgba(108,142,191,.3)); }
+a { color: var(--a-links); text-decoration: none; }
+a:hover { text-decoration: underline; }
+h1, h2, h3, h4 { font-weight: var(--font-weight-strong); margin: 0; }
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--a-focus); outline-offset: 2px; border-radius: var(--radius-sm); }
+@media (prefers-reduced-motion: reduce) { :root { --dur: 0ms; } }
+* { transition-timing-function: var(--ease); }
+/* Theme switches cross-fade (theme.ts adds this class briefly). */
+html.vx-theming, html.vx-theming *, html.vx-theming *::before, html.vx-theming *::after {
+  transition: background-color 360ms var(--ease), color 360ms var(--ease), border-color 360ms var(--ease), fill 360ms var(--ease), stroke 360ms var(--ease), box-shadow 360ms var(--ease) !important;
+}
+@keyframes vx-rise { from { opacity: 0; transform: translateY(6px); } }
+@keyframes vx-fade-in { from { opacity: 0; } }
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; border: 3px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--text-2); }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* ---- controls ---- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 32px; padding: 0 14px; border-radius: var(--radius-sm); border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); cursor: pointer; white-space: nowrap;
+  transition: background var(--dur), border-color var(--dur), transform var(--dur), color var(--dur);
+}
+.btn:hover { background: var(--hover); }
+.btn:active { transform: translateY(1px); }
+.btn.primary { background: var(--a-primaryButtons); color: var(--on-a-primaryButtons); border-color: transparent; }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.danger { color: #B3261E; }
+:root[data-dark] .btn.danger { color: #F2B8B5; }
+.btn.ghost { border-color: transparent; background: transparent; }
+.btn.ghost:hover { background: var(--hover); }
+.btn.small { height: 26px; padding: 0 10px; font-size: 12px; }
+.btn:disabled { opacity: .45; pointer-events: none; }
+.icon-btn {
+  width: 30px; height: 30px; display: inline-grid; place-items: center; border-radius: var(--radius-sm);
+  background: transparent; border: 0; color: var(--text); cursor: pointer; padding: 0;
+  transition: background var(--dur), color var(--dur);
+}
+.icon-btn:hover { background: var(--hover); }
+.icon-btn:active { background: var(--active); }
+.icon-btn:disabled { opacity: .35; pointer-events: none; }
+.icon-btn svg { width: 16px; height: 16px; }
+
+.input {
+  height: 32px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--surface); color: var(--text); min-width: 0; transition: border-color var(--dur), box-shadow var(--dur);
+}
+.input:focus { border-color: var(--a-focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--a-focus) 22%, transparent); }
+textarea.input { height: auto; padding: 8px 10px; resize: vertical; }
+select.input { padding-right: 24px; cursor: pointer; }
+
+/* toggle switch */
+.toggle { position: relative; width: 36px; height: 20px; flex: none; display: inline-block; }
+.toggle input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
+.toggle span { position: absolute; inset: 0; border-radius: 20px; background: var(--border); transition: background var(--dur); }
+.toggle span::after {
+  content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--surface); box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: transform var(--dur);
+}
+.toggle input:checked + span { background: var(--a-controls); }
+.toggle input:checked + span::after { transform: translateX(16px); }
+.toggle input:focus-visible + span { outline: 2px solid var(--a-focus); outline-offset: 2px; }
+
+/* range slider */
+input[type=range] { -webkit-appearance: none; appearance: none; background: transparent; height: 20px; width: 100%; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track {
+  height: 4px; border-radius: 4px;
+  background: linear-gradient(to right, var(--a-controls) 0 var(--fill, 50%), var(--border) var(--fill, 50%) 100%);
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%;
+  background: var(--surface); border: 2px solid var(--a-controls); transition: transform var(--dur);
+}
+input[type=range]:active::-webkit-slider-thumb { transform: scale(1.15); }
+
+input[type=checkbox].check {
+  -webkit-appearance: none; appearance: none; width: 16px; height: 16px; border: 1.5px solid var(--text-2); border-radius: 4px;
+  display: inline-grid; place-items: center; cursor: pointer; margin: 0; transition: background var(--dur), border-color var(--dur);
+}
+input[type=checkbox].check:checked { background: var(--a-controls); border-color: var(--a-controls); }
+input[type=checkbox].check:checked::after { content: ''; width: 8px; height: 4px; border: 2px solid var(--on-a-controls); border-top: 0; border-right: 0; transform: rotate(-45deg) translate(1px, -1px); }
+
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.muted { color: var(--text-2); }
+.badge {
+  display: inline-grid; place-items: center; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px;
+  background: var(--a-badges); color: var(--on-a-badges); font-size: 10px; font-weight: var(--font-weight-strong);
+}
+.kbd { font-size: 11px; color: var(--text-2); border: 1px solid var(--border); border-radius: 4px; padding: 0 5px; white-space: nowrap; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+.favicon { width: 16px; height: 16px; flex: none; border-radius: 3px; display: inline-grid; place-items: center; font-size: 10px; overflow: hidden; }
+.favicon img { width: 16px; height: 16px; display: block; }
+.favicon.letter { background: var(--hover); color: var(--text-2); font-weight: var(--font-weight-strong); }
+
+@media (forced-colors: active) {
+  .btn, .input, .card, .toggle span { border: 1px solid CanvasText; }
+  .toggle input:checked + span { background: Highlight; }
+}

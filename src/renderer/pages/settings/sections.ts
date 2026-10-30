@@ -1,0 +1,1134 @@
+// Every settings section. Each returns a fresh element built from the current settings.
+import { vx } from '../../common/vx'
+import { h, clear, debounce } from '../../common/dom'
+import { icons } from '../../common/icons'
+import { BackgroundRenderer } from '../../common/background'
+import { ctx, get, set, row, group, toggle, segmented, select, slider, textInput, colorPicker, button, toast, prompt, confirmDlg } from './controls'
+import { ACTIONS, BUILTIN_THEMES, DEFAULT_BACKGROUND, SEARCH_ENGINES } from '@shared/defaults'
+import { activeTheme, allPalettes, allThemes, findPalette, resolveTheme, activeBackground } from '@shared/theme'
+import { ACCENT_ROLES, ROLE_LABELS, type AccentIndex, type BackgroundSettings, type ColorTokens, type Palette, type PermissionKind, type ShapeStyle, type SiteSettings, type Theme, type ToolbarButton, type WidgetId } from '@shared/types'
+import { encodeThemeCode, decodeThemeCode } from '@shared/themecode'
+import { eventToShortcut, findConflicts, normalizeShortcut } from '@shared/shortcuts'
+import { harmoniousAccents, oklchToHex, onColor } from '@shared/color'
+import { HARMONIES, coolorsLink, generatePalette, parseColorList, type Harmony } from '@shared/palettegen'
+import { mulberry32, uid } from '@shared/random'
+import { cleanPalette, cleanTheme } from '@shared/settings'
+import type { ImportSource, SystemInfo, UpdateStatus } from '@shared/ipc'
+
+export type Rerender = () => void
+let rerender: Rerender = () => {}
+export const setRerender = (fn: Rerender) => (rerender = fn)
+
+// ---------------- helpers for forking built-ins ----------------
+function globalPalette(): Palette {
+  return findPalette(ctx.settings, ctx.settings.accents.activePaletteId)
+}
+
+async function editPalette(mut: (p: Palette) => Palette): Promise<void> {
+  const s = ctx.settings
+  const p = globalPalette()
+  if (p.builtIn || !s.palettes.some((x) => x.id === p.id)) {
+    const copy = mut({ ...p, id: uid('pal'), name: `${p.name} (custom)`, builtIn: undefined, roles: { ...p.roles }, accents: [...p.accents] as Palette['accents'], bgMix: [...p.bgMix] as Palette['bgMix'] })
+    await set('palettes', [...s.palettes, copy])
+    await set('accents.activePaletteId', copy.id)
+  } else {
+    await set('palettes', s.palettes.map((x) => (x.id === p.id ? mut({ ...x, roles: { ...x.roles }, accents: [...x.accents] as Palette['accents'], bgMix: [...x.bgMix] as Palette['bgMix'] }) : x)))
+  }
+}
+
+async function editTheme(mut: (t: Theme) => Theme): Promise<void> {
+  const s = ctx.settings
+  const t = activeTheme(s)
+  if (t.builtIn || !s.themes.some((x) => x.id === t.id)) {
+    const copy = mut({ ...t, id: uid('th'), name: `${t.name} (custom)`, builtIn: undefined, light: { ...t.light }, dark: { ...t.dark } })
+    await set('themes', [...s.themes, copy])
+    await set('appearance.themeId', copy.id)
+  } else {
+    await set('themes', s.themes.map((x) => (x.id === t.id ? mut({ ...x, light: { ...x.light }, dark: { ...x.dark } }) : x)))
+  }
+}
+
+function swatches(colors: string[], size = 14): HTMLElement {
+  return h('span.mini-sw', ...colors.map((c) => h('i', { style: `background:${c};width:${size}px;height:${size}px` })))
+}
+
+function themeCard(t: Theme, activeId: string, dark: boolean): HTMLElement {
+  const tok = dark ? t.dark : t.light
+  const pal = findPalette(ctx.settings, t.paletteId)
+  const card = h(
+    `button.theme-card${t.id === activeId ? '.on' : ''}`,
+    { title: `Apply ${t.name}`, onclick: () => vx.invoke('action.run', 'theme.apply', t.id) },
+    h(
+      'div.tc-prev',
+      { style: `background:${tok.background};border-color:${tok.border}` },
+      h('div.tc-bar', { style: `background:${tok.surface};border-color:${tok.border}` }, h('i', { style: `background:${pal.accents[0]}` })),
+      h('div.tc-lines', h('i', { style: `background:${tok.text}` }), h('i', { style: `background:${tok.textSecondary};width:60%` })),
+      h('div.tc-acc', ...pal.accents.map((c) => h('i', { style: `background:${c}` })))
+    ),
+    h('span.tc-name', t.name)
+  )
+  if (!t.builtIn) {
+    card.append(
+      h('span.tc-del', {
+        title: 'Delete theme',
+        html: icons.close,
+        onclick: async (e: MouseEvent) => {
+          e.stopPropagation()
+          if (!(await confirmDlg('Delete theme?', `“${t.name}” will be removed.`, 'Delete', true))) return
+          await set('themes', ctx.settings.themes.filter((x) => x.id !== t.id))
+          if (ctx.settings.appearance.themeId === t.id) await set('appearance.themeId', 'paper')
+        }
+      })
+    )
+  }
+  return card
+}
+
+function surpriseTheme(): void {
+  const rand = mulberry32(Date.now() % 1e9)
+  const hue = rand() * 360
+  const accents = harmoniousAccents(rand)
+  const L = (l: number, c: number, hh = hue) => oklchToHex({ l, c, h: hh })
+  const light: ColorTokens = { background: L(0.985, 0.012), surface: L(0.998, 0.004), text: L(0.18, 0.02), textSecondary: L(0.48, 0.02), border: L(0.91, 0.015) }
+  const dark: ColorTokens = { background: L(0.17, 0.012), surface: L(0.21, 0.014), text: L(0.93, 0.012), textSecondary: L(0.7, 0.015), border: L(0.29, 0.015) }
+  const n = ctx.settings.themes.filter((t) => t.name.startsWith('Surprise')).length + 1
+  const palette: Palette = { id: uid('pal'), name: `Surprise ${n}`, accents, mode: 'three', roles: { ...globalPalette().roles }, bgMix: [0.5, 0.3, 0.2] }
+  const styles: ShapeStyle[] = ['vertices', 'circles', 'triangles', 'hexagons', 'arcs', 'blobs', 'dots', 'topo', 'mixed']
+  const theme: Theme = { id: uid('th'), name: `Surprise ${n}`, light, dark, paletteId: palette.id, background: { style: styles[Math.floor(rand() * styles.length)], seed: Math.floor(rand() * 1e6) } }
+  void (async () => {
+    await set('palettes', [...ctx.settings.palettes, palette])
+    await set('themes', [...ctx.settings.themes, theme])
+    await vx.invoke('action.run', 'theme.apply', theme.id)
+    toast(`Applied “${theme.name}” — saved in your themes`)
+  })()
+}
+
+// ---------------- Appearance ----------------
+export function appearance(): HTMLElement {
+  const s = ctx.settings
+  const t = activeTheme(s)
+  const themesWrap = h('div.theme-grid', ...allThemes(s).map((x) => themeCard(x, s.appearance.themeId, resolveTheme(s, false).dark)))
+  const tokenEditor = (mode: 'light' | 'dark') => {
+    const tok = t[mode]
+    const labels: [keyof ColorTokens, string][] = [['background', 'Background'], ['surface', 'Surface (cards, toolbar)'], ['text', 'Text'], ['textSecondary', 'Secondary text'], ['border', 'Borders']]
+    return h(
+      'div.tokens',
+      h('h4', mode === 'light' ? 'Light' : 'Dark'),
+      ...labels.map(([k, label]) =>
+        row(label, colorPicker(tok[k], (c) => void editTheme((th) => ({ ...th, [mode]: { ...th[mode], [k]: c } })), { swatches: false }))
+      )
+    )
+  }
+  const codeOut = h('input.input', { readonly: true, placeholder: 'Click “Copy code” to generate', style: 'flex:1' }) as HTMLInputElement
+  const codeIn = h('input.input', { placeholder: 'Paste a theme code (VX1-…)', style: 'flex:1' }) as HTMLInputElement
+  return h(
+    'div',
+    group(
+      'Mode',
+      'mode',
+      row('Light or dark', segmented('appearance.mode', [{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }, { value: 'auto', label: 'Auto' }, { value: 'scheduled', label: 'Scheduled' }]), { help: 'Auto follows Windows. Scheduled switches at the times below.' }),
+      s.appearance.mode === 'scheduled'
+        ? row('Dark from / light from', h('div.inline', h('input.input', { type: 'time', value: s.appearance.darkFrom, onchange: (e: Event) => set('appearance.darkFrom', (e.target as HTMLInputElement).value) }), h('span.muted', 'to'), h('input.input', { type: 'time', value: s.appearance.lightFrom, onchange: (e: Event) => set('appearance.lightFrom', (e.target as HTMLInputElement).value) })))
+        : null
+    ),
+    group(
+      'Themes',
+      'themes',
+      h('div.pad', themesWrap),
+      row(
+        'Make it yours',
+        h(
+          'div.inline',
+          button('Surprise me', surpriseTheme),
+          button('Save current as theme', async () => {
+            const name = await prompt('Name this theme', `${t.name} copy`)
+            if (!name) return
+            const copy: Theme = { ...t, id: uid('th'), name, builtIn: undefined, paletteId: s.accents.activePaletteId, background: { ...s.background } }
+            await set('themes', [...ctx.settings.themes, copy])
+            await set('appearance.themeId', copy.id)
+            toast('Theme saved')
+          }),
+          button('Export JSON', async () => {
+            const json = JSON.stringify({ vertexTheme: 1, theme: t, palette: globalPalette(), background: s.background }, null, 2)
+            if (await vx.invoke('file.saveJson', `${t.name}.vertex-theme.json`, json)) toast('Theme exported')
+          }),
+          button('Import JSON', async () => {
+            const text = await vx.invoke('file.openJson')
+            if (!text) return
+            try {
+              const raw = JSON.parse(text)
+              const th = cleanTheme(raw.theme)
+              const pal = raw.palette ? cleanPalette(raw.palette) : null
+              if (!th) throw new Error()
+              await importBundle(th, pal, raw.background)
+            } catch {
+              toast('That file isn’t a Vertex theme')
+            }
+          })
+        ),
+        { key: 'surprise' }
+      )
+    ),
+    group('Theme colors', 'tokens', h('p.note', t.builtIn ? `Editing a built-in theme saves your changes as a new custom theme.` : `Editing “${t.name}”.`), h('div.token-cols', tokenEditor('light'), tokenEditor('dark'))),
+    group(
+      'Share',
+      'themecode',
+      row(
+        'Theme code',
+        h(
+          'div.inline.grow',
+          codeOut,
+          button('Copy code', async () => {
+            const code = await encodeThemeCode({ theme: t, palette: globalPalette(), background: s.background })
+            codeOut.value = code
+            await navigator.clipboard.writeText(code).catch(() => {})
+            toast('Theme code copied')
+          })
+        ),
+        { help: 'A short string with your colors, accents and background. Anyone can paste it into Vertex.' }
+      ),
+      row(
+        'Load a code',
+        h(
+          'div.inline.grow',
+          codeIn,
+          button('Load', async () => {
+            try {
+              const b = await decodeThemeCode(codeIn.value)
+              await importBundle(b.theme, b.palette, b.background)
+              codeIn.value = ''
+            } catch (e) {
+              toast((e as Error).message)
+            }
+          })
+        )
+      )
+    ),
+    group(
+      'Text',
+      'font',
+      row('UI scale', slider('appearance.uiScale', 0.8, 1.5, 0.05, (v) => `${Math.round(v * 100)}%`, { onRelease: true }), { help: 'Scales tabs, toolbars, menus and Vertex pages. Applies when you let go.' }),
+      row('Font weight', segmented('appearance.fontWeight', [{ value: 300, label: 'Light' }, { value: 400, label: 'Regular' }, { value: 500, label: 'Medium' }]), { help: 'IBM Plex Mono is used everywhere in the browser interface.' })
+    ),
+    group('Motion', 'motion', row('Reduce motion', segmented('appearance.reduceMotion', [{ value: 'system', label: 'Follow Windows' }, { value: 'on', label: 'On' }, { value: 'off', label: 'Off' }]))),
+    group(
+      'Window',
+      'titlebar',
+      row('Title bar buttons', segmented('appearance.titleBarButtons', [{ value: 'native', label: 'Native (snap layouts)' }, { value: 'custom', label: 'Custom' }]), {
+        help: 'Native buttons are recolored to match your theme and keep the Windows 11 snap layout menu on hover. Custom buttons are fully Vertex-styled; use Win+Z for snap layouts.'
+      })
+    ),
+    group('Custom CSS', 'customcss', h('div.pad', cssEditor()))
+  )
+}
+
+async function importBundle(theme: Theme, palette: Palette | null, background?: Partial<BackgroundSettings>): Promise<void> {
+  const s = ctx.settings
+  const pal = palette ? { ...palette, id: uid('pal'), builtIn: undefined } : null
+  const th: Theme = { ...theme, id: uid('th'), builtIn: undefined, paletteId: pal?.id ?? theme.paletteId, background: background ?? theme.background }
+  if (pal) await set('palettes', [...s.palettes, pal])
+  await set('themes', [...ctx.settings.themes, th])
+  await vx.invoke('action.run', 'theme.apply', th.id)
+  toast(`Loaded “${th.name}”`)
+}
+
+function cssEditor(): HTMLElement {
+  const host = h('div.css-editor')
+  const status = h('span.muted', { style: 'font-size:12px' }, 'Applies live to tabs, toolbars, menus and Vertex pages.')
+  const save = debounce((v: string) => set('appearance.customCss', v), 300)
+  void Promise.all([import('codemirror'), import('@codemirror/lang-css'), import('@codemirror/view')]).then(([cm, css, view]) => {
+    const ed = new cm.EditorView({
+      doc: get<string>('appearance.customCss'),
+      extensions: [
+        cm.basicSetup,
+        css.css(),
+        view.EditorView.updateListener.of((u) => u.docChanged && save(u.state.doc.toString())),
+        view.EditorView.theme({ '&': { fontFamily: 'IBM Plex Mono', fontSize: '12.5px', background: 'var(--surface)', color: 'var(--text)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)' }, '.cm-gutters': { background: 'var(--bg)', color: 'var(--text-2)', border: '0' }, '.cm-content': { caretColor: 'var(--text)', minHeight: '160px' }, '.cm-activeLine': { background: 'var(--hover)' }, '.cm-activeLineGutter': { background: 'var(--hover)' } })
+      ],
+      parent: host
+    })
+    host.append(
+      h(
+        'div.inline',
+        { style: 'margin-top:8px' },
+        status,
+        h('div', { style: 'flex:1' }),
+        button('Reset CSS', () => {
+          ed.dispatch({ changes: { from: 0, to: ed.state.doc.length, insert: '' } })
+          void set('appearance.customCss', '')
+        })
+      )
+    )
+  })
+  return host
+}
+
+// ---------------- Accents ----------------
+export function accents(): HTMLElement {
+  const s = ctx.settings
+  const p = globalPalette()
+  const single = p.mode === 'single'
+  const accentRow = (i: 0 | 1 | 2) =>
+    row(`Accent ${i + 1}`, colorPicker(p.accents[i], (c) => void editPalette((x) => ({ ...x, accents: x.accents.map((a, k) => (k === i ? c : a)) as Palette['accents'] }))), { stack: true })
+  const roleRows = ACCENT_ROLES.map((r) =>
+    row(
+      ROLE_LABELS[r],
+      h(
+        'div.role-pick',
+        ...([1, 2, 3] as AccentIndex[]).map((n) =>
+          h(`button.role-sw${p.roles[r] === n && !single ? '.on' : ''}`, {
+            style: `--c:${p.accents[n - 1]}`,
+            disabled: single && n !== 1,
+            title: `Accent ${n}`,
+            'aria-label': `${ROLE_LABELS[r]}: accent ${n}`,
+            onclick: () => editPalette((x) => ({ ...x, roles: { ...x.roles, [r]: n } }))
+          }, String(n))
+        )
+      )
+    )
+  )
+  const mixRow = (i: 0 | 1 | 2) => {
+    const input = h('input', { type: 'range', min: '0', max: '1', step: '0.05', value: String(p.bgMix[i]) }) as HTMLInputElement
+    const out = h('span.val', `${Math.round(p.bgMix[i] * 100)}%`)
+    input.style.setProperty('--fill', `${p.bgMix[i] * 100}%`)
+    input.addEventListener('input', () => {
+      input.style.setProperty('--fill', `${Number(input.value) * 100}%`)
+      out.textContent = `${Math.round(Number(input.value) * 100)}%`
+    })
+    input.addEventListener('change', () => editPalette((x) => ({ ...x, bgMix: x.bgMix.map((m, k) => (k === i ? Number(input.value) : m)) as Palette['bgMix'] })))
+    return row(`Accent ${i + 1} in shapes`, h('div.slider', h('span.dotc', { style: `background:${p.accents[i]}` }), input, out))
+  }
+  const preset = (label: string, mix: [number, number, number]) => button(label, () => editPalette((x) => ({ ...x, bgMix: mix })), 'small')
+  return h(
+    'div',
+    group(
+      'Accent mode',
+      'mode',
+      row('Accents', h('div.seg', ...(['single', 'three'] as const).map((m) => h(`button${p.mode === m ? '.on' : ''}`, { onclick: () => editPalette((x) => ({ ...x, mode: m })) }, m === 'single' ? 'Single accent' : 'Three accents'))), {
+        help: 'Single: Accent 1 is used everywhere. Three: assign an accent to each role below.'
+      }),
+      row('Palette in use', h('span', h('b', p.name), ' ', swatches(p.accents)))
+    ),
+    group(
+      'Palette generator',
+      'generator',
+      h('p.note', 'Press Space for new colors that go together. Lock the ones you like, then Apply. You can also paste a coolors.co link.'),
+      h('div.pad', paletteGenerator(p))
+    ),
+    group('Accent colors', 'colors', accentRow(0), single ? null : accentRow(1), single ? null : accentRow(2)),
+    group('Accent roles', 'roles', single ? h('p.note', 'Switch to “Three accents” to assign accents to roles.') : null, ...roleRows),
+    group(
+      'Geometric background shapes',
+      'shapes',
+      h('p.note', 'How much of each accent appears in the new tab background.'),
+      mixRow(0),
+      single ? null : mixRow(1),
+      single ? null : mixRow(2),
+      single ? null : row('Presets', h('div.inline', preset('1 only', [1, 0, 0]), preset('2 only', [0, 1, 0]), preset('3 only', [0, 0, 1]), preset('Even mix', [1, 1, 1])))
+    ),
+    group(
+      'Palettes',
+      'palettes',
+      h('div.pal-list', ...allPalettes(s).map((x) => paletteRow(x, x.id === s.accents.activePaletteId))),
+      row(
+        'Manage',
+        h(
+          'div.inline',
+          button('Save current as palette', async () => {
+            const name = await prompt('Name this palette', `${p.name} copy`)
+            if (!name) return
+            const copy = { ...p, id: uid('pal'), name, builtIn: undefined }
+            await set('palettes', [...ctx.settings.palettes, copy])
+            await set('accents.activePaletteId', copy.id)
+          }),
+          button('Export', async () => {
+            if (await vx.invoke('file.saveJson', `${p.name}.vertex-palette.json`, JSON.stringify({ vertexPalette: 1, palette: p }, null, 2))) toast('Palette exported')
+          }),
+          button('Import', async () => {
+            const text = await vx.invoke('file.openJson')
+            if (!text) return
+            try {
+              const pal = cleanPalette(JSON.parse(text).palette ?? JSON.parse(text))
+              if (!pal) throw new Error()
+              const copy = { ...pal, id: uid('pal'), builtIn: undefined }
+              await set('palettes', [...ctx.settings.palettes, copy])
+              await set('accents.activePaletteId', copy.id)
+              toast(`Imported “${copy.name}”`)
+            } catch {
+              toast('That file isn’t a Vertex palette')
+            }
+          })
+        )
+      )
+    ),
+    group('Dark mode', 'contrast', row('Adjust accents for contrast in dark mode', toggle('accents.adjustDarkContrast'), { help: 'Lightens very dark accents (like navy) just enough to stay readable on dark backgrounds.' }))
+  )
+}
+
+// ---------------- Palette generator ----------------
+// Kept outside the section so it survives the re-render that follows every settings change.
+const gen = {
+  colors: [] as string[],
+  locked: [false, false, false],
+  harmony: 'auto' as Harmony,
+  history: [] as string[][],
+  selected: 0,
+  extras: [] as string[],
+  fromPalette: '' // palette id the colors were loaded from
+}
+let genHost: HTMLElement | null = null
+let genDraw: (() => void) | null = null
+
+function generateNow(): void {
+  gen.history.push([...gen.colors])
+  if (gen.history.length > 50) gen.history.shift()
+  gen.colors = generatePalette(Math.random, gen.harmony, gen.colors, gen.locked)
+  genDraw?.()
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.code !== 'Space' || e.ctrlKey || e.altKey || e.metaKey || !genHost?.isConnected) return
+  if ((e.target as Element).closest('input, textarea, select, [contenteditable]')) return
+  e.preventDefault() // also stops a focused button from clicking a second time
+  if (!e.repeat) generateNow()
+})
+
+function paletteGenerator(p: Palette): HTMLElement {
+  if (gen.fromPalette !== p.id || gen.colors.length !== 3) {
+    gen.colors = [...p.accents]
+    gen.fromPalette = p.id
+    gen.history = []
+  }
+  const host = h('div.gen')
+  genHost = host
+  const draw = () => {
+    const changed = gen.colors.some((c, i) => c.toUpperCase() !== p.accents[i].toUpperCase())
+    const cols = h(
+      'div.gen-cols',
+      ...gen.colors.map((c, i) => {
+        const fg = onColor(c)
+        const picker = h('input', { type: 'color', value: c.length === 7 ? c.toLowerCase() : '#000000', 'aria-label': `Pick accent ${i + 1}` }) as HTMLInputElement
+        picker.addEventListener('input', () => {
+          gen.colors[i] = picker.value.toUpperCase()
+          col.style.background = gen.colors[i]
+          hex.textContent = gen.colors[i]
+        })
+        picker.addEventListener('change', () => draw())
+        const hex = h('label.gen-hex', { title: 'Pick a color' }, c.toUpperCase(), picker)
+        const col = h(
+          `div.gen-col${gen.selected === i ? '.sel' : ''}${gen.locked[i] ? '.locked' : ''}`,
+          { style: `background:${c};color:${fg}`, onclick: (e: MouseEvent) => {
+            if ((e.target as Element).closest('button, label')) return
+            gen.selected = i
+            draw()
+          } },
+          h('span.gen-label', `Accent ${i + 1}`),
+          hex,
+          h(
+            'div.gen-acts',
+            h('button.gen-btn', {
+              title: gen.locked[i] ? 'Unlock: let Generate change this color' : 'Lock: keep this color when generating',
+              'aria-pressed': String(gen.locked[i]),
+              html: gen.locked[i] ? icons.lock : icons.unlock,
+              onclick: () => {
+                gen.locked[i] = !gen.locked[i]
+                draw()
+              }
+            }),
+            h('button.gen-btn', {
+              title: 'Copy hex',
+              html: icons.copy,
+              onclick: async () => {
+                await navigator.clipboard.writeText(gen.colors[i]).catch(() => {})
+                toast(`Copied ${gen.colors[i]}`)
+              }
+            })
+          )
+        )
+        return col
+      })
+    )
+    const harmony = h('select.input', { 'aria-label': 'Color harmony', onchange: (e: Event) => (gen.harmony = (e.target as HTMLSelectElement).value as Harmony) }, ...HARMONIES.map((x) => h('option', { value: x.id, selected: x.id === gen.harmony }, x.label))) as HTMLSelectElement
+    const paste = h('input.input', { placeholder: 'Paste a coolors.co link or hex codes', 'aria-label': 'Paste colors' }) as HTMLInputElement
+    const takePaste = () => {
+      const found = parseColorList(paste.value)
+      if (!found.length) {
+        if (paste.value.trim()) toast('No colors found in that text')
+        return
+      }
+      gen.history.push([...gen.colors])
+      // Fill unlocked slots in order; anything left over becomes a chip you can swap in.
+      const queue = [...found]
+      gen.colors = gen.colors.map((c, i) => (gen.locked[i] ? c : queue.shift() ?? c))
+      gen.extras = found
+      paste.value = ''
+      draw()
+    }
+    paste.addEventListener('paste', () => setTimeout(takePaste, 0))
+    paste.addEventListener('keydown', (e) => e.key === 'Enter' && takePaste())
+    host.replaceChildren(
+      cols,
+      h(
+        'div.gen-bar',
+        h('button.btn.primary', { onclick: generateNow, title: 'Generate (Space)' }, h('span', { html: icons.shuffle, style: 'width:14px;display:grid' }), 'Generate'),
+        h('span.gen-hint', 'or press Space'),
+        harmony,
+        h('button.icon-btn', {
+          title: 'Undo',
+          'aria-label': 'Undo',
+          html: icons.undo,
+          disabled: !gen.history.length,
+          onclick: () => {
+            const last = gen.history.pop()
+            if (last) gen.colors = last
+            draw()
+          }
+        }),
+        h('div', { style: 'flex:1' }),
+        changed ? h('button.btn.small.ghost', { onclick: () => ((gen.history.push([...gen.colors]), (gen.colors = [...p.accents])), draw()) }, 'Reset') : null,
+        h('button.btn.small', {
+          onclick: async () => {
+            const name = await prompt('Name this palette', 'Generated')
+            if (!name) return
+            const copy: Palette = { ...p, id: uid('pal'), name, builtIn: undefined, roles: { ...p.roles }, bgMix: [...p.bgMix] as Palette['bgMix'], accents: [...gen.colors] as Palette['accents'] }
+            await set('palettes', [...ctx.settings.palettes, copy])
+            gen.fromPalette = copy.id
+            await set('accents.activePaletteId', copy.id)
+            toast(`Saved “${name}”`)
+          }
+        }, 'Save as new'),
+        h('button.btn.small.primary', {
+          disabled: !changed,
+          onclick: async () => {
+            const colors = [...gen.colors] as Palette['accents']
+            await editPalette((x) => ({ ...x, accents: colors }))
+            // editPalette may have forked a starter palette into a new one; follow it.
+            gen.fromPalette = ctx.settings.accents.activePaletteId
+            toast('Accents applied')
+          }
+        }, 'Apply')
+      ),
+      h(
+        'div.gen-paste',
+        paste,
+        h('button.btn.small', { onclick: takePaste }, 'Use'),
+        h('a', { href: coolorsLink(gen.colors), target: '_blank', title: 'Open these colors on coolors.co' }, 'Open on coolors.co')
+      ),
+      gen.extras.length
+        ? h(
+            'div.gen-extras',
+            h('span.muted', `Pasted colors: click one to put it in Accent ${gen.selected + 1}`),
+            ...gen.extras.map((c) =>
+              h('button.gen-chip', {
+                style: `background:${c}`,
+                title: c,
+                'aria-label': `Use ${c}`,
+                onclick: () => {
+                  gen.history.push([...gen.colors])
+                  gen.colors[gen.selected] = c
+                  gen.selected = (gen.selected + 1) % 3
+                  draw()
+                }
+              })
+            ),
+            h('button.btn.small.ghost', { onclick: () => ((gen.extras = []), draw()) }, 'Clear')
+          )
+        : ''
+    )
+  }
+  genDraw = draw
+  draw()
+  return host
+}
+
+function paletteRow(p: Palette, on: boolean): HTMLElement {
+  const el = h(`div.pal-row${on ? '.on' : ''}`, swatches(p.accents, 18), h('span.pal-name', p.name, p.builtIn ? h('span.muted', ' · starter') : null), h('div', { style: 'flex:1' }))
+  if (!on) el.append(button('Use', () => set('accents.activePaletteId', p.id), 'small'))
+  else el.append(h('span.badge-on', 'In use'))
+  if (!p.builtIn) {
+    el.append(
+      h('button.icon-btn', {
+        title: 'Rename',
+        html: icons.settings,
+        onclick: async () => {
+          const name = await prompt('Rename palette', p.name)
+          if (name) await set('palettes', ctx.settings.palettes.map((x) => (x.id === p.id ? { ...x, name } : x)))
+        }
+      }),
+      h('button.icon-btn', {
+        title: 'Delete',
+        html: icons.trash,
+        onclick: async () => {
+          if (!(await confirmDlg('Delete palette?', `“${p.name}” will be removed.`, 'Delete', true))) return
+          if (on) await set('accents.activePaletteId', 'vertex')
+          await set('palettes', ctx.settings.palettes.filter((x) => x.id !== p.id))
+        }
+      })
+    )
+  }
+  return el
+}
+
+// ---------------- Background ----------------
+const STYLES: { id: ShapeStyle; label: string }[] = [
+  { id: 'vertices', label: 'Vertices' },
+  { id: 'circles', label: 'Circles' },
+  { id: 'triangles', label: 'Triangles' },
+  { id: 'hexagons', label: 'Hexagons' },
+  { id: 'squares', label: 'Squares' },
+  { id: 'lines', label: 'Lines' },
+  { id: 'arcs', label: 'Arcs' },
+  { id: 'blobs', label: 'Soft blobs' },
+  { id: 'dots', label: 'Dot grid' },
+  { id: 'topo', label: 'Topographic' },
+  { id: 'mixed', label: 'Mixed' }
+]
+
+const thumbRenderers: BackgroundRenderer[] = []
+
+/** The new tab page fills the same tab area as this page, so this is its size. */
+export function newTabSize(): { w: number; h: number } {
+  return { w: Math.max(640, window.innerWidth), h: Math.max(400, window.innerHeight) }
+}
+
+function bgThumb(bg: BackgroundSettings): HTMLCanvasElement {
+  const c = h('canvas.thumb') as HTMLCanvasElement
+  const r = new BackgroundRenderer(c)
+  // A miniature of your real new tab page in this style (same size and seed, scaled down).
+  r.virtualSize = newTabSize()
+  r.reduceMotion = true
+  const theme = resolveTheme(ctx.settings, matchMedia('(prefers-color-scheme: dark)').matches)
+  requestAnimationFrame(() => r.update({ ...bg, animate: false }, { accents: theme.accents.accents, mix: theme.accents.bgMix, dark: theme.dark }))
+  thumbRenderers.push(r)
+  return c
+}
+
+export function background(): HTMLElement {
+  thumbRenderers.splice(0).forEach((r) => r.destroy())
+  const s = ctx.settings
+  const bg = s.background
+  const b = (k: keyof BackgroundSettings) => `background.${k}`
+  const pct = (v: number) => `${Math.round(v * 100)}%`
+  const px = (v: number) => `${v}px`
+  const styleGrid = h(
+    'div.style-grid',
+    ...STYLES.map((st) =>
+      h(`button.style-card${bg.style === st.id && bg.kind === 'generated' ? '.on' : ''}`, { onclick: async () => {
+        await set('background', { ...ctx.settings.background, style: st.id, kind: 'generated' })
+      } }, bgThumb({ ...bg, style: st.id, kind: 'generated' }), h('span', st.label))
+    )
+  )
+  const seedInput = h('input.input', { type: 'number', value: String(bg.seed), style: 'width:120px' }) as HTMLInputElement
+  seedInput.addEventListener('change', () => set('background.seed', Math.max(0, Math.floor(Number(seedInput.value) || 0))))
+  const favs = h(
+    'div.fav-grid',
+    ...s.backgroundFavorites.map((f) =>
+      h(
+        'div.fav',
+        h('button.fav-apply', { title: `Apply ${f.name}`, onclick: () => set('background', { ...f.settings }) }, bgThumb(f.settings), h('span', f.name)),
+        h('button.icon-btn.fav-del', { title: 'Remove', html: icons.close, onclick: () => set('backgroundFavorites', ctx.settings.backgroundFavorites.filter((x) => x.id !== f.id)) })
+      )
+    )
+  )
+  return h(
+    'div',
+    group('Style', 'style', h('div.pad', styleGrid), row('Shape color', segmented('background.colorMode', [{ value: 'accents', label: 'My accents' }, { value: 'white', label: 'White' }]), { help: 'Which accents and how much of each is set under Accents → Geometric background shapes.' })),
+    group(
+      'Shape',
+      'sliders',
+      row('Density', slider(b('density'), 0, 1, 0.01, pct)),
+      row('Smallest size', slider(b('sizeMin'), 4, 120, 1, px)),
+      row('Largest size', slider(b('sizeMax'), 4, 240, 1, px)),
+      row('Rotation', slider(b('rotation'), 0, 180, 1, (v) => `±${v}°`)),
+      row('Faintest', slider(b('intensityMin'), 0.05, 1, 0.01, pct)),
+      row('Strongest', slider(b('intensityMax'), 0.05, 1, 0.01, pct)),
+      row('Blur', slider(b('blur'), 0, 24, 1, px)),
+      row('Spacing', slider(b('spacing'), 0, 1, 0.01, pct)),
+      bg.style === 'vertices' ? row('Connection distance', slider(b('connectDistance'), 40, 320, 1, px)) : null,
+      row('Line thickness', slider(b('lineWidth'), 0.5, 4, 0.1, (v) => `${v.toFixed(1)}px`)),
+      row('Reset shape', button('Defaults', () => set('background', { ...DEFAULT_BACKGROUND, style: bg.style, seed: bg.seed, imagePath: bg.imagePath, kind: bg.kind }), 'small'))
+    ),
+    group(
+      'Seed',
+      'seed',
+      row('Seed', h('div.inline', seedInput, button('Reshuffle', () => set('background.seed', Math.floor(Math.random() * 1_000_000))), button('♥ Save to favorites', async () => {
+        const name = await prompt('Name this background', `${STYLES.find((x) => x.id === bg.style)?.label} ${bg.seed}`)
+        if (name) await set('backgroundFavorites', [...ctx.settings.backgroundFavorites, { id: uid('fav'), name, settings: { ...ctx.settings.background } }])
+      })), { help: 'The same seed always draws the same picture.' }),
+      row('New background every day', toggle('background.daily'))
+    ),
+    s.backgroundFavorites.length ? group('Favorites', 'favorites', h('div.pad', favs)) : null,
+    group('Motion', 'animate', row('Slow drift animation', toggle('background.animate'), { help: 'Vertices drift gently; connections form and fade as they move. Paused when reduce motion is on.' })),
+    group(
+      'Your own image',
+      'image',
+      row(
+        'Image',
+        h(
+          'div.inline',
+          button('Upload image…', async () => {
+            try {
+              const name = await vx.invoke('background.pickImage')
+              if (name) await set('background', { ...ctx.settings.background, kind: 'image', imagePath: name })
+            } catch (e) {
+              toast((e as Error).message)
+            }
+          }),
+          bg.kind === 'image' ? button('Use generated background', () => set('background.kind', 'generated')) : null,
+          bg.imagePath && bg.kind !== 'image' ? button('Use uploaded image', () => set('background.kind', 'image')) : null
+        )
+      ),
+      row('Filter', segmented('background.imageFilter', [{ value: 'none', label: 'None' }, { value: 'tint', label: 'Accent tint' }, { value: 'duotone', label: 'Duotone' }])),
+      row('Filter strength', slider(b('imageFilterStrength'), 0, 1, 0.01, pct))
+    )
+  )
+}
+
+// ---------------- Layout ----------------
+const TOOLBAR_LABELS: Record<ToolbarButton, string> = {
+  back: 'Back', forward: 'Forward', reload: 'Reload', home: 'Home', address: 'Address bar', bookmark: 'Bookmarks', downloads: 'Downloads', adblock: 'Ad blocker', split: 'Split view', workspaces: 'Workspaces', zen: 'Zen mode', settings: 'Settings', menu: 'Menu'
+}
+
+function toolbarEditor(): HTMLElement {
+  const cur = [...ctx.settings.layout.toolbar]
+  const all = Object.keys(TOOLBAR_LABELS) as ToolbarButton[]
+  const used = h('div.tb-list', { 'aria-label': 'In the toolbar' })
+  const avail = h('div.tb-list.avail', { 'aria-label': 'Available' })
+  let drag: ToolbarButton | null = null
+  const save = (list: ToolbarButton[]) => set('layout.toolbar', list.includes('address') ? list : [...list, 'address'])
+  const chip = (b: ToolbarButton, inUse: boolean) => {
+    const el = h(`div.tb-chip${b === 'address' ? '.wide' : ''}`, { draggable: 'true', title: inUse ? 'Drag to reorder · double-click to remove' : 'Drag into the toolbar · double-click to add' }, h('span', { html: icons.drag, style: 'width:14px;display:grid;opacity:.5' }), TOOLBAR_LABELS[b])
+    el.addEventListener('dragstart', (e) => {
+      drag = b
+      e.dataTransfer!.effectAllowed = 'move'
+    })
+    el.addEventListener('dblclick', () => {
+      if (b === 'address') return
+      save(inUse ? cur.filter((x) => x !== b) : [...cur, b])
+    })
+    if (inUse) {
+      el.addEventListener('dragover', (e) => {
+        e.preventDefault()
+        el.classList.add('drop')
+      })
+      el.addEventListener('dragleave', () => el.classList.remove('drop'))
+      el.addEventListener('drop', (e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        if (!drag) return
+        const list = cur.filter((x) => x !== drag)
+        list.splice(list.indexOf(b), 0, drag)
+        save(list)
+      })
+    }
+    return el
+  }
+  cur.forEach((b) => used.append(chip(b, true)))
+  all.filter((b) => !cur.includes(b)).forEach((b) => avail.append(chip(b, false)))
+  used.addEventListener('dragover', (e) => e.preventDefault())
+  used.addEventListener('drop', (e) => {
+    e.preventDefault()
+    if (drag && !cur.includes(drag)) save([...cur, drag])
+  })
+  avail.addEventListener('dragover', (e) => e.preventDefault())
+  avail.addEventListener('drop', (e) => {
+    e.preventDefault()
+    if (drag && drag !== 'address') save(cur.filter((x) => x !== drag))
+  })
+  return h('div.tb-editor', h('div.muted.small', 'In the toolbar'), used, h('div.muted.small', 'Available'), avail)
+}
+
+export function layout(): HTMLElement {
+  return h(
+    'div',
+    group(
+      'Tabs',
+      'tabs',
+      row('Tab position', segmented('layout.tabPosition', [{ value: 'top', label: 'Top' }, { value: 'left', label: 'Left sidebar' }, { value: 'right', label: 'Right sidebar' }, { value: 'hidden', label: 'Hidden' }]), { help: 'Hidden shows the tabs when you hover over the title bar.' }),
+      row('Hover previews', toggle('advanced.hoverPreviews'))
+    ),
+    group('Address bar', 'address', row('Address bar position', segmented('layout.addressBar', [{ value: 'top', label: 'Top' }, { value: 'bottom', label: 'Bottom' }, { value: 'merged', label: 'Merged with tabs' }]))),
+    group(
+      'Shape',
+      'shape',
+      row('Density', segmented('layout.density', [{ value: 'compact', label: 'Compact' }, { value: 'comfortable', label: 'Comfortable' }, { value: 'spacious', label: 'Spacious' }]), { key: 'density' }),
+      row('Corner radius', slider('layout.radius', 0, 20, 1, (v) => `${v}px`)),
+      row('Elevation', slider('layout.elevation', 0, 4, 1, (v) => ['None', 'Subtle', 'Soft', 'Medium', 'Strong'][v]))
+    ),
+    group('Toolbar', 'toolbar', h('div.pad', toolbarEditor()), row('Bookmarks bar', toggle('layout.bookmarksBar'), { key: 'bookmarksbar' })),
+    group('Site icons', 'icons', row('Themed site icons', toggle('icons.themed'), { help: 'Redraws site icons as monochrome glyphs in your “Themed site icons” accent, like themed app icons. Keep a site’s original icon under Advanced → Site settings.' }))
+  )
+}
+
+// ---------------- Workspaces ----------------
+export function workspaces(): HTMLElement {
+  const s = ctx.settings
+  const pals = [{ value: '', label: 'Use global palette' }, ...allPalettes(s).map((p) => ({ value: p.id, label: p.name }))]
+  const list = s.workspaces.map((w, i) => {
+    const name = h('input.input', { value: w.name, style: 'width:180px' }) as HTMLInputElement
+    name.addEventListener('change', () => set('workspaces', ctx.settings.workspaces.map((x) => (x.id === w.id ? { ...x, name: name.value.trim() || x.name } : x))))
+    const pal = h('select.input', ...pals.map((o) => h('option', { value: o.value }, o.label))) as HTMLSelectElement
+    pal.value = w.paletteId ?? ''
+    pal.addEventListener('change', () => set('workspaces', ctx.settings.workspaces.map((x) => (x.id === w.id ? { ...x, paletteId: pal.value || undefined } : x))))
+    const bgSel = h('select.input', h('option', { value: '' }, 'Use global background'), ...STYLES.map((st) => h('option', { value: st.id }, st.label))) as HTMLSelectElement
+    bgSel.value = w.background?.style ?? ''
+    bgSel.addEventListener('change', () =>
+      set('workspaces', ctx.settings.workspaces.map((x) => (x.id === w.id ? { ...x, background: bgSel.value ? { style: bgSel.value as ShapeStyle, seed: x.background?.seed ?? Math.floor(Math.random() * 1e6) } : undefined } : x)))
+    )
+    const iso = h('input', { type: 'checkbox', checked: w.isolated }) as HTMLInputElement
+    iso.addEventListener('change', () => set('workspaces', ctx.settings.workspaces.map((x) => (x.id === w.id ? { ...x, isolated: iso.checked } : x))))
+    return h(
+      'div.ws-card.card',
+      h('div.ws-head', h('span.ws-num', String(i + 1)), name, h('span.muted.small', `Ctrl+Alt+${i + 1}`), h('div', { style: 'flex:1' }), w.id === s.activeWorkspaceId ? h('span.badge-on', 'Active') : button('Switch', () => vx.invoke('action.run', 'workspace.switch', w.id), 'small'), s.workspaces.length > 1 ? h('button.icon-btn', { title: 'Delete workspace', html: icons.trash, onclick: async () => {
+        if (!(await confirmDlg('Delete workspace?', `“${w.name}” and its pinned sites will be removed. Open tabs move to the remaining workspace when you switch.`, 'Delete', true))) return
+        const rest = ctx.settings.workspaces.filter((x) => x.id !== w.id)
+        if (ctx.settings.activeWorkspaceId === w.id) await vx.invoke('action.run', 'workspace.switch', rest[0].id)
+        await set('workspaces', rest)
+      } }) : null),
+      h('div.ws-grid', h('label', 'Palette', pal), h('label', 'Background', bgSel), h('label.ws-iso', h('span.toggle', iso, h('span')), h('span', 'Isolated (own cookies and logins)'))),
+      h('div.muted.small', `${w.pinned.length} pinned site${w.pinned.length === 1 ? '' : 's'} — edit them on the new tab page or under New Tab.`)
+    )
+  })
+  return h(
+    'div',
+    group(
+      'Workspaces',
+      'list',
+      h('p.note', 'Each workspace keeps its own tabs, palette, background and pinned sites. Switch from the title bar, the sidebar, Ctrl+Alt+1–9 or the command palette (Ctrl+K).'),
+      h('div.pad.ws-list', ...list),
+      row('Add', button('New workspace', async () => {
+        const name = await prompt('Workspace name', ['School', 'Projects', 'Work', 'Reading'][ctx.settings.workspaces.length % 4])
+        if (name) await set('workspaces', [...ctx.settings.workspaces, { id: uid('ws'), name, pinned: [], isolated: false }])
+      }, 'primary'))
+    )
+  )
+}
+
+// ---------------- New tab ----------------
+const WIDGET_LABELS: Record<WidgetId, string> = { search: 'Search bar', pinned: 'Pinned sites', clock: 'Clock and date', notes: 'Quick notes', recent: 'Recently closed tabs', greeting: 'Greeting', logo: 'Vertex logo' }
+
+export function newtab(): HTMLElement {
+  const s = ctx.settings
+  const ws = s.workspaces.find((w) => w.id === s.activeWorkspaceId) ?? s.workspaces[0]
+  const pinnedList = h(
+    'div.list.pins',
+    ...ws.pinned.map((p) =>
+      h('div.li', h('div.main', h('div.t', p.title), h('div.s', p.url)), h('button.icon-btn', { title: 'Remove', html: icons.trash, onclick: () => set('workspaces', ctx.settings.workspaces.map((x) => (x.id === ws.id ? { ...x, pinned: x.pinned.filter((y) => y.id !== p.id) } : x))) }))
+    )
+  )
+  const nu = h('input.input', { placeholder: 'https://example.com', style: 'flex:1' }) as HTMLInputElement
+  return h(
+    'div',
+    group(
+      'Widgets',
+      'widgets',
+      h('p.note', 'Drag widgets to arrange and resize them: open a new tab and click the grid button in the bottom-right corner.'),
+      ...s.newTab.widgets.map((w) => {
+        const i = h('input', { type: 'checkbox', checked: w.enabled }) as HTMLInputElement
+        i.addEventListener('change', () => set('newTab.widgets', ctx.settings.newTab.widgets.map((x) => (x.id === w.id ? { ...x, enabled: i.checked } : x))))
+        return row(WIDGET_LABELS[w.id], h('label.toggle', i, h('span')))
+      }),
+      row('Reset layout', button('Reset', () => import('@shared/defaults').then(({ DEFAULT_WIDGETS }) => set('newTab.widgets', DEFAULT_WIDGETS)), 'small'))
+    ),
+    group('Clean mode', 'clean', row('Only the background and search bar', toggle('newTab.clean'))),
+    group('Clock', 'clock', row('Style', segmented('newTab.clockStyle', [{ value: 'minimal', label: 'Minimal' }, { value: 'stacked', label: 'Stacked' }, { value: 'analog', label: 'Analog' }])), row('24-hour time', toggle('newTab.hour24'))),
+    group('Greeting', 'greeting', row('Text', textInput('newTab.greeting', { live: true, width: '240px' })), row('Greet by time of day', toggle('newTab.greetingByTime'), { help: '“Good morning”, “Good evening”… followed by your text.' })),
+    group(
+      `Pinned sites — ${ws.name}`,
+      'pinned',
+      h('div.pad', pinnedList),
+      row('Add site', h('div.inline.grow', nu, button('Add', () => {
+        let u = nu.value.trim()
+        if (!u) return
+        if (!/^[a-z]+:\/\//i.test(u)) u = 'https://' + u
+        try {
+          const url = new URL(u)
+          void set('workspaces', ctx.settings.workspaces.map((x) => (x.id === ws.id ? { ...x, pinned: [...x.pinned, { id: uid('p'), title: url.hostname.replace(/^www\./, ''), url: url.href }] } : x)))
+        } catch {
+          toast('That doesn’t look like a web address')
+        }
+      })))
+    )
+  )
+}
+
+// ---------------- Privacy ----------------
+export function privacy(): HTMLElement {
+  const kinds = { history: true, cookies: false, cache: true, downloads: false }
+  const checks = (Object.keys(kinds) as (keyof typeof kinds)[]).map((k) => {
+    const c = h('input.check', { type: 'checkbox', checked: kinds[k] }) as HTMLInputElement
+    c.addEventListener('change', () => (kinds[k] = c.checked))
+    return h('label.inline', c, { history: 'Browsing history', cookies: 'Cookies and site data (signs you out)', cache: 'Cached images and files', downloads: 'Download list' }[k])
+  })
+  const range = h('select.input', h('option', { value: '3600000' }, 'Last hour'), h('option', { value: '86400000' }, 'Last 24 hours'), h('option', { value: '604800000' }, 'Last 7 days'), h('option', { value: '0' }, 'All time')) as HTMLSelectElement
+  return h(
+    'div',
+    group('Ad and tracker blocking', 'adblock', row('Block ads and trackers', toggle('privacy.adblock'), { help: 'Uses Ghostery’s open-source filter lists. Turn it off for a single site from the shield in the toolbar.' })),
+    group(
+      'Signals and cookies',
+      'signals',
+      row('Send Global Privacy Control', toggle('privacy.globalPrivacyControl')),
+      row('Send Do Not Track', toggle('privacy.doNotTrack')),
+      row('Block third-party cookies', toggle('privacy.blockThirdPartyCookies'), { key: 'cookies', help: 'Can break sign-in on some sites.' })
+    ),
+    group(
+      'Startup and memory',
+      'session',
+      row('On startup', select('privacy.sessionRestore', [{ value: 'last', label: 'Restore last session' }, { value: 'ask', label: 'Ask me' }, { value: 'off', label: 'Open a new tab' }])),
+      row('Put inactive tabs to sleep after', select('privacy.tabSleepMinutes' as never, [{ value: '0', label: 'Never' }, { value: '10', label: '10 minutes' }, { value: '30', label: '30 minutes' }, { value: '60', label: '1 hour' }, { value: '240', label: '4 hours' }] as never, (v) => set('privacy.tabSleepMinutes', Number(v))), { key: 'sleep', help: 'Sleeping tabs free their memory and reload when you open them.' }),
+      row('Ask where to save each download', toggle('privacy.askWhereToSave'), { key: 'downloads' }),
+      row('Approve each download', toggle('privacy.approveDownloads'), {
+        key: 'approveDownloads',
+        help: 'Before a download saves anything, see its name, size, type and where it comes from, with a warning for files that can run programs. Then save or cancel.'
+      })
+    ),
+    group(
+      'Clear browsing data',
+      'clear',
+      h('div.pad.clear-grid', ...checks),
+      row('Time range', h('div.inline', range, button('Clear data', async () => {
+        const list = (Object.keys(kinds) as (keyof typeof kinds)[]).filter((k) => kinds[k])
+        if (!list.length) return
+        if (!(await confirmDlg('Clear browsing data?', `This removes ${list.join(', ')} from ${range.selectedOptions[0].text.toLowerCase()}.`, 'Clear', true))) return
+        await vx.invoke('privacy.clear', list, range.value === '0' ? 0 : Date.now() - Number(range.value))
+        toast('Browsing data cleared')
+      }, 'danger')))
+    )
+  )
+}
+
+// ---------------- Search ----------------
+export function search(): HTMLElement {
+  const s = ctx.settings
+  const opts = [...Object.entries(SEARCH_ENGINES).map(([k, v]) => ({ value: k, label: v.name })), { value: 'custom', label: 'Custom' }]
+  return h(
+    'div',
+    group(
+      'Search engine',
+      'engine',
+      row('Default engine', segmented('search.engine', opts as { value: string; label: string }[])),
+      s.search.engine === 'custom' ? row('Custom search URL', textInput('search.customUrl', { placeholder: 'https://example.com/search?q=%s', width: '360px', validate: (v) => v.includes('%s') && /^https?:\/\//.test(v) }), { help: 'Use %s where the search words go.' }) : null
+    )
+  )
+}
+
+// ---------------- Shortcuts ----------------
+export function shortcuts(): HTMLElement {
+  const s = ctx.settings
+  const conflicts = findConflicts(s.shortcuts)
+  const conflictIds = new Set(Object.values(conflicts).flat())
+  const cats = [...new Set(ACTIONS.map((a) => a.category))]
+  return h(
+    'div',
+    h('div.inline', { style: 'margin-bottom:12px' }, h('p.note', { style: 'margin:0;flex:1' }, 'Click a shortcut, then press the new keys. Backspace clears it, Esc cancels.'), button('Reset all', () => set('shortcuts', Object.fromEntries(ACTIONS.map((a) => [a.id, a.shortcut]))), 'small')),
+    ...cats.map((cat) =>
+      group(
+        cat,
+        cat.toLowerCase(),
+        ...ACTIONS.filter((a) => a.category === cat).map((a) => {
+          const cur = s.shortcuts[a.id] ?? ''
+          const btn = h(`button.kbd-btn${conflictIds.has(a.id) ? '.conflict' : ''}`, { title: conflictIds.has(a.id) ? 'This shortcut is used more than once' : 'Click to change' }, cur || '—')
+          btn.addEventListener('click', () => capture(btn, a.id))
+          return row(a.label, h('div.inline', btn, cur !== a.shortcut ? h('button.icon-btn', { title: `Reset to ${a.shortcut || 'none'}`, html: icons.reload, onclick: () => set(`shortcuts.${a.id}`, a.shortcut) }) : null))
+        })
+      )
+    )
+  )
+}
+
+function capture(btn: HTMLElement, id: string): void {
+  btn.textContent = 'Press keys…'
+  btn.classList.add('capturing')
+  void vx.invoke('shortcuts.capture', true)
+  const done = () => {
+    window.removeEventListener('keydown', onKey, true)
+    void vx.invoke('shortcuts.capture', false)
+    btn.classList.remove('capturing')
+  }
+  const onKey = (e: KeyboardEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (e.key === 'Escape') {
+      done()
+      rerender()
+      return
+    }
+    if (e.key === 'Backspace' || e.key === 'Delete') {
+      done()
+      void set(`shortcuts.${id}`, '')
+      return
+    }
+    const sc = eventToShortcut(e)
+    if (!sc || ['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return
+    done()
+    void set(`shortcuts.${id}`, normalizeShortcut(sc))
+  }
+  window.addEventListener('keydown', onKey, true)
+  btn.addEventListener('blur', () => {
+    if (btn.classList.contains('capturing')) {
+      done()
+      rerender()
+    }
+  }, { once: true })
+}
+
+// ---------------- Advanced ----------------
+const PERMS: { kind: PermissionKind; label: string }[] = [
+  { kind: 'media', label: 'Camera & mic' },
+  { kind: 'geolocation', label: 'Location' },
+  { kind: 'notifications', label: 'Notifications' },
+  { kind: 'clipboard-read', label: 'Clipboard' },
+  { kind: 'display-capture', label: 'Screen sharing' }
+]
+
+function siteEditor(host: string, site: SiteSettings): HTMLElement {
+  const upd = (patch: Partial<SiteSettings>) => vx.invoke('site.set', host, { ...ctx.settings.sites[host], ...patch })
+  const chk = (key: 'forceDark' | 'blocked' | 'originalIcon', label: string) => {
+    const i = h('input.check', { type: 'checkbox', checked: !!site[key] }) as HTMLInputElement
+    i.addEventListener('change', () => upd({ [key]: i.checked || undefined }))
+    return h('label.inline', i, label)
+  }
+  const ad = h('input.check', { type: 'checkbox', checked: site.adblock !== false }) as HTMLInputElement
+  ad.addEventListener('change', () => upd({ adblock: ad.checked ? undefined : false }))
+  const zoom = h('select.input', ...[0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2].map((z) => h('option', { value: String(z) }, `${Math.round(z * 100)}%`))) as HTMLSelectElement
+  zoom.value = String(site.zoom ?? 1)
+  zoom.addEventListener('change', () => upd({ zoom: Number(zoom.value) === 1 ? undefined : Number(zoom.value) }))
+  const css = h('textarea.input', { rows: '3', placeholder: '/* CSS injected into this site */', spellcheck: 'false', style: 'width:100%;font-size:12px' }) as HTMLTextAreaElement
+  css.value = site.css ?? ''
+  css.addEventListener('change', () => upd({ css: css.value || undefined }))
+  const perms = h(
+    'div.perm-grid',
+    ...PERMS.map((p) => {
+      const s = h('select.input', h('option', { value: 'ask' }, 'Ask'), h('option', { value: 'allow' }, 'Allow'), h('option', { value: 'deny' }, 'Block')) as HTMLSelectElement
+      s.value = site.permissions?.[p.kind] ?? 'ask'
+      s.addEventListener('change', () => upd({ permissions: { ...ctx.settings.sites[host]?.permissions, [p.kind]: s.value as 'allow' | 'deny' | 'ask' } }))
+      return h('label', p.label, s)
+    })
+  )
+  return h(
+    'details.site.card',
+    h('summary', h('b', host), h('span.muted.small', describeSite(site))),
+    h('div.site-body', h('div.inline.wrap', h('label.inline', 'Zoom', zoom), h('label.inline', ad, 'Block ads'), chk('forceDark', 'Force dark mode'), chk('originalIcon', 'Keep original icon'), chk('blocked', 'Block this site')), perms, css, h('div.inline', h('div', { style: 'flex:1' }), button('Remove site settings', () => vx.invoke('site.set', host, null), 'small danger')))
+  )
+}
+
+function describeSite(s: SiteSettings): string {
+  const parts: string[] = []
+  if (s.blocked) parts.push('blocked')
+  if (s.zoom) parts.push(`${Math.round(s.zoom * 100)}%`)
+  if (s.forceDark) parts.push('dark')
+  if (s.adblock === false) parts.push('ads allowed')
+  if (s.css) parts.push('custom CSS')
+  if (s.originalIcon) parts.push('original icon')
+  const p = Object.entries(s.permissions ?? {}).filter(([, v]) => v !== 'ask')
+  if (p.length) parts.push(p.map(([k, v]) => `${k}: ${v}`).join(', '))
+  return parts.length ? ' · ' + parts.join(' · ') : ''
+}
+
+export function advanced(info: SystemInfo): HTMLElement {
+  const s = ctx.settings
+  const hostIn = h('input.input', { placeholder: 'example.com', style: 'flex:1' }) as HTMLInputElement
+  const importBox = h('div.pad')
+  void vx.invoke('import.sources').then((sources: ImportSource[]) => {
+    if (!sources.length) {
+      importBox.append(h('p.note', 'No Chrome or Edge profiles were found on this PC.'))
+      return
+    }
+    const sel = h('select.input', ...sources.map((x, i) => h('option', { value: String(i) }, x.label))) as HTMLSelectElement
+    const bm = h('input.check', { type: 'checkbox', checked: true }) as HTMLInputElement
+    const hi = h('input.check', { type: 'checkbox', checked: true }) as HTMLInputElement
+    const out = h('span.muted.small')
+    importBox.append(
+      h('div.inline.wrap', sel, h('label.inline', bm, 'Bookmarks'), h('label.inline', hi, 'History'), button('Import', async () => {
+        out.textContent = 'Importing…'
+        try {
+          const r = await vx.invoke('import.run', sources[Number(sel.value)], { bookmarks: bm.checked, history: hi.checked })
+          out.textContent = `Imported ${r.bookmarks} bookmarks and ${r.history} history entries.`
+        } catch (e) {
+          out.textContent = `Import failed: ${(e as Error).message}`
+        }
+      }, 'primary')),
+      out
+    )
+  })
+  const langs = h('input.input', { value: s.advanced.spellcheckLanguages.join(', '), style: 'width:220px' }) as HTMLInputElement
+  langs.addEventListener('change', () => set('advanced.spellcheckLanguages', langs.value.split(/[\s,]+/).filter(Boolean)))
+  return h(
+    'div',
+    group(
+      'Site settings',
+      'sites',
+      h('div.pad.sites', ...Object.entries(s.sites).sort(([a], [b]) => a.localeCompare(b)).map(([host, site]) => siteEditor(host, site)), Object.keys(s.sites).length ? null : h('p.note', 'No site-specific settings yet. Zoom, permissions and toggles you change for a site appear here.')),
+      row('Add a site', h('div.inline.grow', hostIn, button('Add', () => {
+        const host = hostIn.value.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^www\./, '')
+        if (host) void vx.invoke('site.set', host, ctx.settings.sites[host] ?? {})
+        hostIn.value = ''
+      })))
+    ),
+    group('Import', 'import', h('p.note', 'Bring bookmarks and history over from Chrome or Edge. Passwords and cookies are not imported.'), importBox),
+    group('Default browser', 'default', row(info.isDefaultBrowser ? 'Vertex is your default browser' : 'Vertex is not your default browser', info.isDefaultBrowser ? h('span.badge-on', 'Default') : button('Make default…', () => vx.invoke('defaultBrowser.open'), 'primary'), { help: 'Windows asks you to confirm this in Settings → Default apps. Pick Vertex for web browser there.' })),
+    group(
+      'Backup',
+      'backup',
+      row('Everything (themes, palettes, workspaces, shortcuts, site settings, new tab)', h('div.inline', button('Export all…', async () => {
+        if (await vx.invoke('settings.export')) toast('Backup saved')
+      }), button('Import all…', async () => {
+        try {
+          const r = await vx.invoke('settings.importPick')
+          if (!r) return
+          if (!(await confirmDlg('Import this backup?', `It will replace: ${r.sections.join(', ')}.`, 'Import'))) return
+          await vx.invoke('settings.importApply', r.token)
+          toast('Backup imported')
+        } catch (e) {
+          toast((e as Error).message)
+        }
+      })))
+    ),
+    group(
+      'Browsing',
+      'browsing',
+      row('Home page', textInput('advanced.homePage', { width: '280px', placeholder: 'vertex://newtab' }), { key: 'home' }),
+      row('Spellcheck languages', langs, { key: 'spellcheck', help: 'Comma-separated, e.g. en-US, es' }),
+      row('Check for updates automatically', toggle('advanced.checkUpdates'))
+    ),
+    group('Reset', 'reset', row('Reset everything', button('Reset all settings…', async () => {
+      if (await confirmDlg('Reset everything?', 'All settings, themes, palettes and workspaces return to their defaults. Bookmarks and history are kept.', 'Reset everything', true)) {
+        await vx.invoke('settings.reset', 'all')
+        toast('All settings reset')
+      }
+    }, 'danger')))
+  )
+}
+
+// ---------------- About ----------------
+export function about(info: SystemInfo): HTMLElement {
+  const upd = h('div.inline')
+  const render = (u: UpdateStatus) =>
+    upd.replaceChildren(
+      h('span.muted', { style: 'flex:1' }, u.state === 'disabled' ? u.message ?? '' : u.state === 'checking' ? 'Checking…' : u.state === 'downloading' ? `Downloading ${u.version ?? ''}…` : u.state === 'ready' ? `Version ${u.version} is ready` : u.state === 'none' ? 'Up to date' : u.state === 'error' ? `Error: ${u.message}` : ''),
+      u.state === 'ready' ? button('Restart to update', () => vx.invoke('updates.install'), 'primary small') : button('Check now', () => vx.invoke('updates.check'), 'small')
+    )
+  void vx.invoke('updates.status').then(render)
+  vx.on('updates', render)
+  return h(
+    'div',
+    group('Vertex', 'version', row('Version', h('span', info.appVersion)), row('Electron', h('span', info.versions.electron)), row('Chromium', h('span', info.versions.chrome)), row('Node.js', h('span', info.versions.node)), row('Data folder', h('span.muted.small', info.userData))),
+    group('Updates', 'updates', h('div.pad', upd)),
+    group('More', 'more', row('About page', button('Open', () => vx.invoke('action.run', 'open.about'), 'small')))
+  )
+}
+
+export const SECTION_RESET: Record<string, string[]> = {
+  appearance: ['appearance', 'themes'],
+  accents: ['accents', 'palettes'],
+  background: ['background', 'backgroundFavorites'],
+  layout: ['layout', 'icons'],
+  workspaces: ['workspaces', 'activeWorkspaceId'],
+  newtab: ['newTab'],
+  privacy: ['privacy'],
+  search: ['search'],
+  shortcuts: ['shortcuts'],
+  advanced: ['sites', 'advanced']
+}
+
+export { BUILTIN_THEMES, activeBackground, clear }

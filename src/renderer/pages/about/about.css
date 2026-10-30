@@ -1,0 +1,9 @@
+.about { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding-top: 72px; max-width: 520px; }
+.about .big-logo svg { display: block; }
+.about h1 { font-size: 28px; font-weight: var(--font-weight-strong); margin-top: 8px; }
+.about .tag { margin: 0 0 18px; }
+.about .versions { width: 100%; padding: 6px 18px; text-align: left; }
+.about .kv { display: flex; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--border); font-size: 12.5px; }
+.about .kv:first-child { border-top: 0; }
+.about .upd { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; margin: 10px 0 20px; font-size: 12.5px; }
+.about .small { font-size: 11.5px; margin: 4px 0; }

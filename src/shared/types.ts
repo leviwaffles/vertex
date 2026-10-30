@@ -1,0 +1,304 @@
+// Core data types shared by main, preloads and renderers.
+
+export type AccentIndex = 1 | 2 | 3
+
+export const ACCENT_ROLES = [
+  'primaryButtons',
+  'activeTab',
+  'progress',
+  'focus',
+  'controls',
+  'links',
+  'badges',
+  'commandPalette',
+  'siteIcons',
+  'widgets'
+] as const
+export type AccentRole = (typeof ACCENT_ROLES)[number]
+
+export const ROLE_LABELS: Record<AccentRole, string> = {
+  primaryButtons: 'Primary buttons',
+  activeTab: 'Active tab indicator',
+  progress: 'Loading / progress bar',
+  focus: 'Focus rings and text selection',
+  controls: 'Toggles, sliders and checkboxes',
+  links: 'Links and highlights',
+  badges: 'Badges and counters',
+  commandPalette: 'Command palette highlight',
+  siteIcons: 'Themed site icons',
+  widgets: 'New tab widgets'
+}
+
+export interface Palette {
+  id: string
+  name: string
+  builtIn?: boolean
+  accents: [string, string, string]
+  mode: 'single' | 'three'
+  roles: Record<AccentRole, AccentIndex>
+  /** Weight of each accent in geometric background shapes (0..1 each). */
+  bgMix: [number, number, number]
+}
+
+export interface ColorTokens {
+  background: string
+  surface: string
+  text: string
+  textSecondary: string
+  border: string
+}
+
+export type ShapeStyle =
+  | 'vertices'
+  | 'circles'
+  | 'triangles'
+  | 'hexagons'
+  | 'squares'
+  | 'lines'
+  | 'arcs'
+  | 'blobs'
+  | 'dots'
+  | 'topo'
+  | 'mixed'
+
+export interface BackgroundSettings {
+  kind: 'generated' | 'image'
+  style: ShapeStyle
+  seed: number
+  colorMode: 'accents' | 'white'
+  density: number // 0..1
+  sizeMin: number // px
+  sizeMax: number // px
+  rotation: number // 0..180 degrees of random rotation
+  intensityMin: number // 0.05..1
+  intensityMax: number
+  blur: number // px
+  spacing: number // 0..1
+  connectDistance: number // px (vertices)
+  lineWidth: number // px (vertices / lines)
+  animate: boolean
+  daily: boolean
+  imagePath?: string // file name inside userData/backgrounds
+  imageFilter: 'none' | 'tint' | 'duotone'
+  imageFilterStrength: number
+}
+
+export interface Theme {
+  id: string
+  name: string
+  builtIn?: boolean
+  light: ColorTokens
+  dark: ColorTokens
+  paletteId?: string
+  background?: Partial<BackgroundSettings>
+}
+
+export type WidgetId = 'search' | 'pinned' | 'clock' | 'notes' | 'recent' | 'greeting' | 'logo'
+
+export interface WidgetLayout {
+  id: WidgetId
+  enabled: boolean
+  x: number // grid columns (0..11)
+  y: number // grid rows
+  w: number
+  h: number
+}
+
+export interface PinnedSite {
+  id: string
+  title: string
+  url: string
+}
+
+export interface Workspace {
+  id: string
+  name: string
+  paletteId?: string // overrides active palette
+  background?: Partial<BackgroundSettings>
+  pinned: PinnedSite[]
+  isolated: boolean
+}
+
+export interface SiteSettings {
+  zoom?: number
+  forceDark?: boolean
+  css?: string
+  blocked?: boolean
+  adblock?: boolean
+  originalIcon?: boolean
+  permissions?: Partial<Record<PermissionKind, 'allow' | 'deny' | 'ask'>>
+}
+
+export type PermissionKind = 'media' | 'geolocation' | 'notifications' | 'clipboard-read' | 'display-capture'
+
+export type SearchEngineId = 'google' | 'duckduckgo' | 'bing' | 'brave' | 'custom'
+
+export type ToolbarButton =
+  | 'back'
+  | 'forward'
+  | 'reload'
+  | 'home'
+  | 'address'
+  | 'bookmark'
+  | 'downloads'
+  | 'adblock'
+  | 'split'
+  | 'workspaces'
+  | 'zen'
+  | 'settings'
+  | 'menu'
+
+export interface Settings {
+  version: number
+  appearance: {
+    mode: 'light' | 'dark' | 'auto' | 'scheduled'
+    darkFrom: string // "HH:MM"
+    lightFrom: string
+    themeId: string
+    uiScale: number // 0.8..1.5
+    fontWeight: 300 | 400 | 500
+    reduceMotion: 'system' | 'on' | 'off'
+    titleBarButtons: 'native' | 'custom'
+    customCss: string
+  }
+  accents: {
+    activePaletteId: string
+    adjustDarkContrast: boolean
+  }
+  palettes: Palette[] // custom palettes (built-ins come from defaults)
+  themes: Theme[] // custom themes
+  background: BackgroundSettings
+  backgroundFavorites: { id: string; name: string; settings: BackgroundSettings }[]
+  layout: {
+    tabPosition: 'top' | 'left' | 'right' | 'hidden'
+    addressBar: 'top' | 'bottom' | 'merged'
+    density: 'compact' | 'comfortable' | 'spacious'
+    radius: number
+    elevation: number // 0..4
+    toolbar: ToolbarButton[]
+    bookmarksBar: boolean
+    sidebarWidth: number
+  }
+  workspaces: Workspace[]
+  activeWorkspaceId: string
+  newTab: {
+    widgets: WidgetLayout[]
+    clean: boolean
+    clockStyle: 'minimal' | 'stacked' | 'analog'
+    hour24: boolean
+    greeting: string
+    greetingByTime: boolean
+    notes: string
+  }
+  search: {
+    engine: SearchEngineId
+    customUrl: string
+    suggestions: boolean
+  }
+  privacy: {
+    adblock: boolean
+    doNotTrack: boolean
+    globalPrivacyControl: boolean
+    blockThirdPartyCookies: boolean
+    sessionRestore: 'off' | 'last' | 'ask'
+    tabSleepMinutes: number // 0 = never
+    askWhereToSave: boolean
+    approveDownloads: boolean // show details and ask before any download starts saving
+  }
+  shortcuts: Record<string, string>
+  sites: Record<string, SiteSettings>
+  icons: { themed: boolean }
+  advanced: {
+    spellcheckLanguages: string[]
+    hoverPreviews: boolean
+    checkUpdates: boolean
+    homePage: string
+  }
+}
+
+export type SettingsSection = keyof Omit<Settings, 'version'>
+
+// ---- Runtime state shared with the chrome UI ----
+
+export interface TabState {
+  id: number
+  title: string
+  url: string
+  favicon?: string
+  loading: boolean
+  progress: number // 0..1
+  canGoBack: boolean
+  canGoForward: boolean
+  pinned: boolean
+  muted: boolean
+  audible: boolean
+  sleeping: boolean
+  groupId?: string
+  blocked: number
+  zoom: number
+  secure: 'secure' | 'insecure' | 'internal' | 'file'
+  error?: string
+  crashed?: boolean
+  workspaceId: string
+}
+
+export interface TabGroup {
+  id: string
+  name: string
+  accent: AccentIndex
+  collapsed: boolean
+}
+
+export interface WindowState {
+  windowId: number
+  private: boolean
+  tabs: TabState[]
+  groups: TabGroup[]
+  activeTabId: number | null
+  split: { leftId: number; rightId: number; ratio: number } | null
+  zen: boolean
+  maximized: boolean
+  fullscreen: boolean
+  findOpen: boolean
+}
+
+export interface HistoryEntry {
+  id: number
+  url: string
+  title: string
+  visitedAt: number
+}
+
+export interface BookmarkNode {
+  id: string
+  type: 'folder' | 'bookmark'
+  title: string
+  url?: string
+  children?: BookmarkNode[]
+  createdAt: number
+}
+
+export interface DownloadItemState {
+  id: string
+  filename: string
+  path: string
+  url: string
+  totalBytes: number
+  receivedBytes: number
+  state: 'progressing' | 'paused' | 'completed' | 'cancelled' | 'interrupted'
+  startedAt: number
+}
+
+export interface Suggestion {
+  kind: 'history' | 'bookmark' | 'tab' | 'search' | 'url'
+  title: string
+  url: string
+  tabId?: number
+}
+
+export interface ClosedTab {
+  url: string
+  title: string
+  closedAt: number
+  favicon?: string
+}

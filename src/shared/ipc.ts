@@ -1,0 +1,262 @@
+// The typed IPC contract between main and every trusted surface.
+// Each method lists which senders may call it; main rejects everything else.
+import type {
+  BookmarkNode,
+  ClosedTab,
+  DownloadItemState,
+  HistoryEntry,
+  Settings,
+  SettingsSection,
+  SiteSettings,
+  Suggestion,
+  WindowState
+} from './types'
+
+export type SenderKind = 'chrome' | 'overlay' | 'newtab' | 'settings' | 'history' | 'bookmarks' | 'downloads' | 'about'
+
+export interface Rect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export type OverlayKind =
+  | 'menu'
+  | 'suggestions'
+  | 'palette'
+  | 'permission'
+  | 'confirm'
+  | 'siteinfo'
+  | 'preview'
+  | 'tabmenu'
+  | 'workspaces'
+  | 'downloads'
+  | 'bookmark'
+  | 'restore'
+  | 'download'
+
+export interface OverlayRequest {
+  kind: OverlayKind
+  anchor?: Rect // in window coordinates
+  payload?: unknown
+  id?: number
+}
+
+export interface MenuItem {
+  id: string
+  label: string
+  shortcut?: string
+  checked?: boolean
+  disabled?: boolean
+  danger?: boolean
+  separator?: boolean
+}
+
+export interface PaletteItem {
+  id: string
+  group: string
+  title: string
+  subtitle?: string
+  icon?: string
+  /** What happens when picked; executed in main. */
+  run: { type: 'action'; action: string; arg?: string } | { type: 'url'; url: string } | { type: 'tab'; tabId: number } | { type: 'setting'; section: string; key?: string }
+}
+
+export interface SystemInfo {
+  systemDark: boolean
+  reduceMotion: boolean
+  appVersion: string
+  versions: { electron: string; chrome: string; node: string; v8: string }
+  platform: string
+  userData: string
+  isDefaultBrowser: boolean
+}
+
+export interface ImportSource {
+  browser: 'chrome' | 'edge'
+  profile: string
+  label: string
+  path: string
+}
+
+export interface UpdateStatus {
+  state: 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'none' | 'error' | 'disabled'
+  version?: string
+  progress?: number
+  message?: string
+}
+
+export interface NewTabData {
+  recentlyClosed: ClosedTab[]
+  favicons: Record<string, string>
+}
+
+export interface PermissionPrompt {
+  host: string
+  permission: string
+  label: string
+}
+
+/** method name -> [args tuple, result] */
+export interface Api {
+  // settings & system
+  'settings.get': [[], Settings]
+  'settings.set': [[path: string, value: unknown], void]
+  'settings.reset': [[section: SettingsSection | 'all'], void]
+  'settings.export': [[], boolean]
+  'settings.importPick': [[], { token: string; sections: string[] } | null]
+  'settings.importApply': [[token: string], boolean]
+  'system.info': [[], SystemInfo]
+  'action.run': [[id: string, arg?: string], void]
+  'tab.open': [[url: string, opts?: { background?: boolean; window?: 'new' | 'private' }], void]
+  'site.set': [[host: string, value: SiteSettings | null], void]
+  'file.saveJson': [[name: string, json: string], boolean]
+  'file.openJson': [[], string | null]
+  'shortcuts.capture': [[on: boolean], void]
+
+  // window chrome
+  'window.control': [[op: 'minimize' | 'maximize' | 'close'], void]
+  'window.state': [[], WindowState]
+  'layout.content': [[rect: Rect, chromeVisible: boolean, titleBarHeight: number], void]
+  'page.context': [[], { workspaceId: string; private: boolean }]
+  'tab.activate': [[id: number], void]
+  'tab.close': [[id: number], void]
+  'tab.move': [[id: number, toIndex: number], void]
+  'tab.toNewWindow': [[id: number], void]
+  'tab.navigate': [[id: number, input: string], void]
+  'tab.nav': [[id: number, op: 'back' | 'forward' | 'reload' | 'stop' | 'hardReload'], void]
+  'tab.set': [[id: number, patch: { pinned?: boolean; muted?: boolean; groupId?: string | null }], void]
+  'tab.preview': [[id: number], string | null]
+  'group.create': [[tabIds: number[]], string]
+  'group.update': [[id: string, patch: { name?: string; accent?: 1 | 2 | 3; collapsed?: boolean }], void]
+  'group.remove': [[id: string, closeTabs: boolean], void]
+  'split.set': [[patch: { ratio?: number; swap?: boolean; close?: 'left' | 'right' }], void]
+  'address.suggest': [[text: string], Suggestion[]]
+  'find.run': [[text: string, opts: { forward?: boolean; findNext?: boolean }], void]
+  'find.stop': [[], void]
+  'icon.set': [[pngDataUrl: string], void]
+  'overlay.open': [[req: OverlayRequest], void]
+
+  // overlay
+  'overlay.close': [[], void]
+  'overlay.ready': [[], void]
+  'overlay.size': [[width: number, height: number], void]
+  'overlay.resolve': [[id: number, value: unknown], void]
+  'palette.query': [[text: string], PaletteItem[]]
+  'palette.run': [[item: PaletteItem], void]
+  'menu.pick': [[menu: string, itemId: string, context?: unknown], void]
+
+  // internal pages
+  'history.query': [[text: string, before?: number], HistoryEntry[]]
+  'history.delete': [[ids: number[]], void]
+  'history.clear': [[sinceMs: number], void]
+  'bookmarks.tree': [[], BookmarkNode]
+  'bookmarks.add': [[parentId: string, node: { title: string; url?: string; type: 'folder' | 'bookmark' }], string]
+  'bookmarks.update': [[id: string, patch: { title?: string; url?: string }], void]
+  'bookmarks.remove': [[id: string], void]
+  'bookmarks.move': [[id: string, parentId: string, index: number], void]
+  'bookmarks.isBookmarked': [[url: string], string | null]
+  'downloads.list': [[], DownloadItemState[]]
+  'downloads.act': [[id: string, op: 'pause' | 'resume' | 'cancel' | 'open' | 'show' | 'remove' | 'clear'], void]
+  'newtab.data': [[], NewTabData]
+  'background.pickImage': [[], string | null]
+  'import.sources': [[], ImportSource[]]
+  'import.run': [[source: ImportSource, what: { bookmarks: boolean; history: boolean }], { bookmarks: number; history: number }]
+  'defaultBrowser.open': [[], void]
+  'updates.status': [[], UpdateStatus]
+  'updates.check': [[], void]
+  'updates.install': [[], void]
+  'privacy.clear': [[kinds: ('history' | 'cookies' | 'cache' | 'downloads')[], sinceMs: number], void]
+  'favicon.get': [[urls: string[]], Record<string, string>]
+}
+
+export type ApiMethod = keyof Api
+export type ApiArgs<M extends ApiMethod> = Api[M][0]
+export type ApiResult<M extends ApiMethod> = Api[M][1]
+
+const ALL: SenderKind[] = ['chrome', 'overlay', 'newtab', 'settings', 'history', 'bookmarks', 'downloads', 'about']
+const UI: SenderKind[] = ['chrome', 'overlay']
+const PAGES: SenderKind[] = ['newtab', 'settings', 'history', 'bookmarks', 'downloads', 'about']
+
+export const PERMISSIONS: Record<ApiMethod, SenderKind[]> = {
+  'settings.get': ALL,
+  'settings.set': ALL,
+  'settings.reset': ['settings'],
+  'settings.export': ['settings'],
+  'settings.importPick': ['settings'],
+  'settings.importApply': ['settings'],
+  'system.info': ALL,
+  'action.run': ALL,
+  'tab.open': ALL,
+  'site.set': ['settings', 'overlay', 'chrome'],
+  'file.saveJson': ['settings'],
+  'file.openJson': ['settings'],
+  'shortcuts.capture': ['settings'],
+  'window.control': ['chrome'],
+  'window.state': UI,
+  'layout.content': ['chrome'],
+  'tab.activate': UI,
+  'tab.close': UI,
+  'tab.move': ['chrome'],
+  'tab.toNewWindow': UI,
+  'tab.navigate': UI,
+  'tab.nav': UI,
+  'tab.set': UI,
+  'tab.preview': UI,
+  'group.create': UI,
+  'group.update': UI,
+  'group.remove': UI,
+  'split.set': ['chrome'],
+  'address.suggest': UI,
+  'find.run': ['chrome'],
+  'find.stop': ['chrome'],
+  'icon.set': ['chrome'],
+  'overlay.open': ['chrome'],
+  'overlay.close': UI,
+  'overlay.ready': ['overlay'],
+  'overlay.size': ['overlay'],
+  'page.context': [...PAGES, 'chrome', 'overlay'],
+  'overlay.resolve': ['overlay'],
+  'palette.query': ['overlay'],
+  'palette.run': ['overlay'],
+  'menu.pick': ['overlay'],
+  'history.query': [...PAGES, 'overlay'],
+  'history.delete': ['history'],
+  'history.clear': ['history', 'settings'],
+  'bookmarks.tree': [...PAGES, 'chrome', 'overlay'],
+  'bookmarks.add': ['bookmarks', 'overlay', 'chrome'],
+  'bookmarks.update': ['bookmarks', 'overlay'],
+  'bookmarks.remove': ['bookmarks', 'overlay', 'chrome'],
+  'bookmarks.move': ['bookmarks', 'chrome', 'overlay'],
+  'bookmarks.isBookmarked': UI,
+  'downloads.list': ['downloads', 'overlay', 'chrome'],
+  'downloads.act': ['downloads', 'overlay'],
+  'newtab.data': ['newtab'],
+  'background.pickImage': ['settings'],
+  'import.sources': ['settings'],
+  'import.run': ['settings'],
+  'defaultBrowser.open': ['settings', 'about'],
+  'updates.status': ['settings', 'about'],
+  'updates.check': ['settings', 'about'],
+  'updates.install': ['settings', 'about', 'chrome'],
+  'privacy.clear': ['settings'],
+  'favicon.get': ['newtab', 'bookmarks', 'history', 'overlay', 'settings', 'chrome']
+}
+
+/** Events pushed from main. */
+export interface Events {
+  settings: Settings
+  system: { systemDark: boolean; reduceMotion: boolean }
+  window: WindowState
+  overlay: OverlayRequest
+  downloads: DownloadItemState[]
+  bookmarks: BookmarkNode
+  find: { matches: number; active: number }
+  focus: 'address' | 'find'
+  updates: UpdateStatus
+}
+export type EventName = keyof Events
+
+export const INVOKE_CHANNEL = 'vx:invoke'
+export const EVENT_CHANNEL = 'vx:event'
