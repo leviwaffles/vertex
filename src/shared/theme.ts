@@ -66,6 +66,8 @@ export interface ResolvedTheme {
   tokens: ColorTokens
   accents: ResolvedAccents
   vars: Record<string, string>
+  /** Color behind the tabs and toolbar (the page floats on it). */
+  frame: string
 }
 
 const DENSITY = {
@@ -125,7 +127,14 @@ export function resolveTheme(s: Settings, systemDark: boolean, workspaceId?: str
     vars[`--on-a-${r}`] = onColor(acc.roles[r])
   }
   vars['--selection'] = rgba(acc.roles.focus, dark ? 0.45 : 0.25)
-  return { dark, tokens, accents: acc, vars }
+  // The frame the browser UI sits on: a shade deeper than the page background, so the page reads as a
+  // card floating on it.
+  const frame = dark ? mix(tokens.background, '#000000', 0.32) : mix(tokens.background, tokens.text, 0.055)
+  vars['--frame'] = frame
+  vars['--frame-hover'] = rgba(tokens.text, dark ? 0.07 : 0.05)
+  vars['--frame-active'] = rgba(tokens.text, dark ? 0.11 : 0.08)
+  vars['--card-shadow'] = dark ? '0 0 0 1px rgba(255,255,255,0.05), 0 2px 8px rgba(0,0,0,0.45), 0 12px 32px rgba(0,0,0,0.35)' : '0 0 0 1px rgba(0,0,0,0.045), 0 1px 3px rgba(0,0,0,0.05), 0 8px 28px rgba(0,0,0,0.07)'
+  return { dark, tokens, accents: acc, vars, frame }
 }
 
 export function varsToCss(vars: Record<string, string>): string {

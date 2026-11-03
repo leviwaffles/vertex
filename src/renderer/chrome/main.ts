@@ -137,7 +137,7 @@ function build(): void {
   app.classList.toggle('fullscreen', win.fullscreen)
   app.classList.toggle('private', win.private)
   app.style.setProperty('--sidebar-w', `${L.sidebarWidth}px`)
-  app.style.setProperty('--content-inset', win.zen || win.fullscreen ? '0px' : L.tabPosition === 'top' || L.tabPosition === 'hidden' ? '6px' : '6px')
+  app.style.setProperty('--content-inset', win.zen || win.fullscreen ? '0px' : '8px')
 
   const titlebar = h('div.titlebar')
   const logo = h('div.logo.no-drag', { title: 'Vertex — command palette (Ctrl+K)', onclick: () => vx.invoke('action.run', 'palette.open') })

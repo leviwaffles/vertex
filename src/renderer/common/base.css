@@ -116,7 +116,7 @@ input[type=checkbox].check {
 input[type=checkbox].check:checked { background: var(--a-controls); border-color: var(--a-controls); }
 input[type=checkbox].check:checked::after { content: ''; width: 8px; height: 4px; border: 2px solid var(--on-a-controls); border-top: 0; border-right: 0; transform: rotate(-45deg) translate(1px, -1px); }
 
-.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.card { background: var(--surface); border: 1px solid transparent; border-radius: calc(var(--radius) + 2px); box-shadow: var(--card-shadow, var(--shadow)); }
 .muted { color: var(--text-2); }
 .badge {
   display: inline-grid; place-items: center; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px;

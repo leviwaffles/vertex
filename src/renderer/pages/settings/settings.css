@@ -8,10 +8,13 @@ body { background: var(--bg); }
 .brand .logo svg { display: block; }
 .side-col .search-box input { width: 100%; }
 nav.side { display: flex; flex-direction: column; gap: 2px; }
-.nav-item { text-align: left; border: 0; background: transparent; padding: 8px 12px; border-radius: var(--radius-sm); color: var(--text-2); cursor: pointer; position: relative; transition: background var(--dur), color var(--dur); }
+.nav-item { display: flex; align-items: center; gap: 11px; text-align: left; border: 0; background: transparent; padding: 7px 12px; border-radius: var(--radius-sm); color: var(--text-2); cursor: pointer; position: relative; transition: background var(--dur), color var(--dur); }
+.nav-item .nav-ic { width: 16px; height: 16px; display: grid; place-items: center; flex: none; opacity: .75; }
+.nav-item .nav-ic svg { width: 16px; height: 16px; }
 .nav-item:hover { background: var(--hover); color: var(--text); }
-.nav-item.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
-.nav-item.on::before { content: ''; position: absolute; left: 0; top: 9px; bottom: 9px; width: 2px; border-radius: 2px; background: var(--a-links); }
+.nav-item.on { background: color-mix(in srgb, var(--a-links) 11%, var(--surface)); color: var(--text); box-shadow: none; }
+.nav-item.on .nav-ic { opacity: 1; color: var(--a-links); }
+.nav-item.on::before { display: none; }
 
 .main-col { min-width: 0; }
 .sec-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
