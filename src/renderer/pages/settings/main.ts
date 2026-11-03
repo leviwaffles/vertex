@@ -47,6 +47,23 @@ function readHash(): void {
   }
 }
 
+const NAV_ICONS: Partial<Record<SectionId, string>> = {
+  appearance: icons.sun,
+  accents: icons.palette,
+  background: icons.image,
+  layout: icons.grid,
+  workspaces: icons.layers,
+  newtab: icons.plus,
+  privacy: icons.shield,
+  passwords: icons.key,
+  ai: icons.sparkle,
+  extensions: icons.puzzle,
+  search: icons.search,
+  shortcuts: icons.menu,
+  advanced: icons.settings,
+  about: icons.info
+}
+
 function renderNav(): void {
   clear(nav)
   for (const s of SECTIONS) {
@@ -57,7 +74,7 @@ function renderNav(): void {
           searchInput.value = ''
           go(s.id)
         }
-      }, s.label)
+      }, h('span.nav-ic', { html: NAV_ICONS[s.id] ?? icons.settings }), h('span', s.label))
     )
   }
 }

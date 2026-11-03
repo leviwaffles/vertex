@@ -100,8 +100,8 @@ export class BrowserWin implements TabHost {
       show: false,
       title: this.isPrivate ? 'Vertex (Private)' : 'Vertex',
       titleBarStyle: 'hidden',
-      titleBarOverlay: native ? { color: theme.tokens.background, symbolColor: theme.tokens.text, height: this.titleBarHeight } : false,
-      backgroundColor: theme.tokens.background,
+      titleBarOverlay: native ? { color: theme.frame, symbolColor: theme.tokens.text, height: this.titleBarHeight } : false,
+      backgroundColor: theme.frame,
       icon: hooks.currentIcon?.(),
       webPreferences: { ...webPrefs(session.defaultSession, chromePreload()), spellcheck: false }
     })
@@ -378,7 +378,7 @@ export class BrowserWin implements TabHost {
   attachView(tab: Tab): void {
     if (!tab.view) return
     this.win.contentView.addChildView(tab.view, 0)
-    tab.view.setBackgroundColor(this.backgroundColor())
+    tab.applyBackground()
   }
   detachView(tab: Tab): void {
     if (tab.view && !this.win.isDestroyed()) this.win.contentView.removeChildView(tab.view)
@@ -401,7 +401,7 @@ export class BrowserWin implements TabHost {
     if (settings.value.appearance.titleBarButtons !== 'native') return
     const t = this.theme()
     try {
-      this.win.setTitleBarOverlay({ color: t.tokens.background, symbolColor: t.tokens.text, height: this.titleBarHeight })
+      this.win.setTitleBarOverlay({ color: t.frame, symbolColor: t.tokens.text, height: this.titleBarHeight })
     } catch {
       /* window was created without an overlay */
     }
@@ -713,8 +713,8 @@ export class BrowserWin implements TabHost {
   applyTheme(): void {
     if (this.win.isDestroyed()) return
     const bg = this.backgroundColor()
-    this.win.setBackgroundColor(bg)
-    for (const t of this.tabs) t.view?.setBackgroundColor(bg)
+    this.win.setBackgroundColor(this.theme().frame)
+    for (const t of this.tabs) t.applyBackground()
     this.aiView?.setBackgroundColor(bg)
     this.applyTitleBar()
   }

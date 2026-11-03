@@ -97,16 +97,19 @@ function searchWidget(s: Settings): HTMLElement {
   return form
 }
 
+/** Small stable hash, so each site keeps the same tile color. */
+const hashOf = (t: string) => [...t].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7)
+
 function pinnedWidget(s: Settings): HTMLElement {
   const ws = workspace()
   const grid = h('div.pinned')
   for (const p of ws.pinned) {
-    const tile = h(
-      'a.tile',
-      { href: p.url, title: p.url, oncontextmenu: (e: MouseEvent) => (e.preventDefault(), editPinned(p)) },
-      h('span.ic', faviconEl(p.url, data.favicons[p.url], s, theme.accents.roles.siteIcons, 24)),
-      h('span.name', p.title)
-    )
+    // A site you haven't visited yet has no icon: show a monogram tinted with one of your accents.
+    const icon = data.favicons[p.url]
+    const ic = icon
+      ? h('span.ic', faviconEl(p.url, icon, s, theme.accents.roles.siteIcons, 24))
+      : h(`span.ic.mono.tone${(hashOf(p.url) % 3) + 1}`, (p.title || p.url.replace(/^https?:\/\/(www\.)?/, '')).trim().charAt(0).toUpperCase() || '•')
+    const tile = h('a.tile', { href: p.url, title: p.url, oncontextmenu: (e: MouseEvent) => (e.preventDefault(), editPinned(p)) }, ic, h('span.name', p.title))
     tile.append(
       h('button.x', {
         title: 'Remove',

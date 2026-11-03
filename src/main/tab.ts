@@ -96,7 +96,7 @@ export class Tab {
   private createView(existing?: WebContents): void {
     const prefs = webPrefs(this.ses, preloadPath())
     this.view = new WebContentsView(existing ? { webPreferences: prefs, webContents: existing } : { webPreferences: prefs })
-    this.view.setBackgroundColor(this.host.backgroundColor())
+    this.applyBackground()
     this.view.setVisible(false)
     this.host.attachView(this)
     this.wire(this.view.webContents)
@@ -301,10 +301,21 @@ export class Tab {
     })
   }
 
+  /**
+   * What shows behind the page where it doesn't paint its own background. Web pages get white, like
+   * Chrome (a page that sets dark text but no background would otherwise sit on the dark theme and
+   * be unreadable); Vertex's own pages get the theme color so they don't flash white.
+   */
+  applyBackground(): void {
+    const own = this.url.startsWith('vertex:') || this.url.startsWith('data:')
+    this.view?.setBackgroundColor(own ? this.host.backgroundColor() : '#FFFFFF')
+  }
+
   private onNavigated(url: string, inPage = false): void {
     if (url.startsWith('data:') && this.error) return // keep showing the failed URL
     this.error = undefined
     this.url = url
+    if (!inPage) this.applyBackground()
     const wc = this.wc
     if (!inPage) {
       this.favicon = undefined
