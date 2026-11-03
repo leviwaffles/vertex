@@ -268,6 +268,13 @@ export function runAction(win: BrowserWin | null, id: string, arg?: string, tabI
     case 'open.passwords':
       openInternal(w!, 'settings', 'passwords')
       break
+    case 'open.ai':
+      openInternal(w!, 'settings', 'ai')
+      break
+    case 'ai.panel':
+      if (!w!.aiAvailable()) return notice(w!, s.ai.enabled ? 'The AI panel is off in private windows (Settings → AI).' : 'AI features are turned off (Settings → AI).')
+      w!.toggleAi()
+      break
     case 'view.bookmarksBar':
       settings.set('layout.bookmarksBar', !s.layout.bookmarksBar)
       break

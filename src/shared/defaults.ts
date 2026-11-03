@@ -8,7 +8,7 @@ import type {
   WidgetLayout
 } from './types'
 
-export const SETTINGS_VERSION = 2
+export const SETTINGS_VERSION = 3
 
 export const ACCENT_SWATCHES = [
   '#051436',
@@ -36,6 +36,7 @@ const roles = (r: Partial<Record<AccentRole, 1 | 2 | 3>> = {}): Record<AccentRol
   commandPalette: 2,
   siteIcons: 1,
   widgets: 1,
+  aiPanel: 2,
   ...r
 })
 
@@ -222,7 +223,8 @@ export const ACTIONS: ActionDef[] = [
   { id: 'page.reader', label: 'Reader mode', shortcut: 'F9', category: 'Page' },
   { id: 'page.darkMode', label: 'Dark mode for this site', shortcut: 'Ctrl+Alt+D', category: 'Page' },
   { id: 'page.passwords', label: 'Passwords for this site', shortcut: 'Ctrl+Alt+K', category: 'Page' },
-  { id: 'tab.search', label: 'Search tabs', shortcut: 'Ctrl+Shift+A', category: 'Tabs' },
+  { id: 'tab.search', label: 'Search tabs', shortcut: 'Ctrl+Shift+E', category: 'Tabs' },
+  { id: 'ai.panel', label: 'AI panel', shortcut: 'Ctrl+Shift+A', category: 'View' },
   { id: 'view.bookmarksBar', label: 'Toggle bookmarks bar', shortcut: 'Ctrl+Shift+B', category: 'View' },
   { id: 'view.fullscreen', label: 'Full screen', shortcut: 'F11', category: 'View' },
   { id: 'view.zen', label: 'Zen mode', shortcut: 'Ctrl+Alt+Z', category: 'View' },
@@ -233,6 +235,7 @@ export const ACTIONS: ActionDef[] = [
   { id: 'open.bookmarks', label: 'Bookmarks manager', shortcut: 'Ctrl+Shift+O', category: 'Browser' },
   { id: 'open.settings', label: 'Settings', shortcut: 'Ctrl+,', category: 'Browser' },
   { id: 'open.passwords', label: 'Saved passwords', shortcut: '', category: 'Browser' },
+  { id: 'open.ai', label: 'AI settings', shortcut: '', category: 'Browser' },
   { id: 'open.about', label: 'About Vertex', shortcut: '', category: 'Browser' }
 ]
 
@@ -248,6 +251,61 @@ export const SEARCH_ENGINES: Record<string, { name: string; url: string; suggest
   bing: { name: 'Bing', url: 'https://www.bing.com/search?q=%s', suggest: 'https://api.bing.com/osjson.aspx?query=%s' },
   brave: { name: 'Brave', url: 'https://search.brave.com/search?q=%s', suggest: 'https://search.brave.com/api/suggest?q=%s' }
 }
+
+/**
+ * Gemini models offered in Settings → AI (from Google's model list, Oct 2026). Any other model id can
+ * be typed in too, so a newer model doesn't need a Vertex update.
+ */
+export const AI_MODELS: { id: string; label: string }[] = [
+  { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash (recommended)' },
+  { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite (fastest, cheapest)' },
+  { id: 'gemini-4-argon', label: 'Gemini 4 Argon (most capable, slower)' }
+]
+export const DEFAULT_AI_MODEL = 'gemini-3.8-flash'
+
+/**
+ * Pages never sent to AI unless you remove them. A pattern without "/" matches the host (a plain
+ * domain also covers its subdomains); with "/" it matches host + path. `*` matches anything.
+ */
+export const DEFAULT_NEVER_SEND = [
+  // Email and accounts
+  'mail.google.com',
+  'accounts.google.com',
+  'outlook.live.com',
+  'outlook.office.com',
+  'outlook.office365.com',
+  'login.live.com',
+  'login.microsoftonline.com',
+  'mail.yahoo.com',
+  'login.yahoo.com',
+  'mail.proton.me',
+  'account.proton.me',
+  'mail.aol.com',
+  'icloud.com',
+  'appleid.apple.com',
+  // Banking and payments
+  '*bank*',
+  'chase.com',
+  'wellsfargo.com',
+  'citi.com',
+  'capitalone.com',
+  'americanexpress.com',
+  'discover.com',
+  'schwab.com',
+  'fidelity.com',
+  'vanguard.com',
+  'paypal.com',
+  'venmo.com',
+  'wise.com',
+  'revolut.com',
+  // Sign-in pages anywhere
+  '*/login*',
+  '*/signin*',
+  '*/sign-in*',
+  '*/logon*',
+  '*/auth/*',
+  '*/oauth*'
+]
 
 export function defaultSettings(): Settings {
   return {
@@ -274,7 +332,7 @@ export function defaultSettings(): Settings {
       density: 'comfortable',
       radius: 8,
       elevation: 1,
-      toolbar: ['back', 'forward', 'reload', 'address', 'adblock', 'downloads', 'split', 'menu'],
+      toolbar: ['back', 'forward', 'reload', 'address', 'adblock', 'downloads', 'split', 'ai', 'menu'],
       bookmarksBar: false,
       sidebarWidth: 240
     },
@@ -315,6 +373,15 @@ export function defaultSettings(): Settings {
       passwords: true
     },
     reader: { font: 'serif', size: 18, width: 'medium' },
+    ai: {
+      enabled: true,
+      model: DEFAULT_AI_MODEL,
+      defaultMode: 'text',
+      allowPrivate: false,
+      neverSend: [...DEFAULT_NEVER_SEND],
+      panelOpen: false,
+      panelWidth: 380
+    },
     shortcuts: { ...DEFAULT_SHORTCUTS },
     sites: {},
     icons: { themed: false },

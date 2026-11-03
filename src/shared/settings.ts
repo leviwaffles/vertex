@@ -1,5 +1,5 @@
 // Settings loading: migrations + type-safe merge onto defaults so a damaged or old file always loads.
-import { defaultSettings, SETTINGS_VERSION, DEFAULT_WIDGETS, DEFAULT_SHORTCUTS } from './defaults'
+import { defaultSettings, SETTINGS_VERSION, DEFAULT_WIDGETS, DEFAULT_SHORTCUTS, DEFAULT_AI_MODEL } from './defaults'
 import { isHex, normalizeHex } from './color'
 import type { Palette, Settings, Theme } from './types'
 
@@ -33,7 +33,35 @@ const MIGRATIONS: Record<number, (s: Record<string, Json>) => Record<string, Jso
       bg.sizeMax = 60
     }
     return bg ? { ...s, background: bg } : s
+  },
+  // 2 -> 3: Ctrl+Shift+A now opens the AI panel (tab search moves to Ctrl+Shift+E), and the toolbar
+  // gets the AI button before the menu.
+  2: (s) => {
+    const out = { ...s }
+    if (isObj(s.shortcuts) && s.shortcuts['tab.search'] === 'Ctrl+Shift+A') out.shortcuts = { ...(s.shortcuts as Record<string, Json>), 'tab.search': 'Ctrl+Shift+E' }
+    const layout = isObj(s.layout) ? (s.layout as Record<string, Json>) : null
+    if (layout && Array.isArray(layout.toolbar) && !layout.toolbar.includes('ai')) {
+      const bar = [...layout.toolbar]
+      const at = bar.indexOf('menu')
+      bar.splice(at < 0 ? bar.length : at, 0, 'ai')
+      out.layout = { ...layout, toolbar: bar }
+    }
+    return out
   }
+}
+
+const MODEL_ID = /^[a-z0-9][a-z0-9.\-]{1,62}$/i
+
+/** Never-send patterns: trimmed, lower-case, no blanks or duplicates, sane lengths. */
+export function cleanPatterns(list: unknown[]): string[] {
+  const seen = new Set<string>()
+  for (const p of list) {
+    if (typeof p !== 'string') continue
+    const t = p.trim().toLowerCase().replace(/^https?:\/\//, '')
+    if (t && t.length <= 200 && !/\s/.test(t)) seen.add(t)
+    if (seen.size >= 500) break
+  }
+  return [...seen]
 }
 
 export function migrate(raw: unknown): Record<string, Json> {
@@ -77,7 +105,8 @@ const BUILT_ROLES = {
   badges: 3,
   commandPalette: 2,
   siteIcons: 1,
-  widgets: 1
+  widgets: 1,
+  aiPanel: 2
 } as Palette['roles']
 
 const clamp01 = (n: number) => (Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0)
@@ -129,6 +158,10 @@ export function normalizeSettings(raw: unknown): Settings {
   if (![300, 400, 500].includes(s.appearance.fontWeight)) s.appearance.fontWeight = 400
   s.layout.radius = Math.min(20, Math.max(0, Math.round(s.layout.radius)))
   s.layout.elevation = Math.min(4, Math.max(0, Math.round(s.layout.elevation)))
+  if (!MODEL_ID.test(s.ai.model)) s.ai.model = DEFAULT_AI_MODEL
+  if (!['text', 'visual', 'both'].includes(s.ai.defaultMode)) s.ai.defaultMode = 'text'
+  s.ai.neverSend = cleanPatterns(s.ai.neverSend)
+  s.ai.panelWidth = Math.min(720, Math.max(300, Math.round(s.ai.panelWidth)))
   return s
 }
 

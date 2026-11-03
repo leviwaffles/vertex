@@ -7,7 +7,7 @@ import { INTERNAL_PAGES } from '@shared/url'
 import { dataPath } from './store'
 
 export const SCHEME = 'vertex'
-const UI_HOSTS = new Set<string>(['chrome', 'overlay', ...INTERNAL_PAGES])
+const UI_HOSTS = new Set<string>(['chrome', 'overlay', 'aipanel', ...INTERNAL_PAGES])
 
 /** Must run before app 'ready'. */
 export function registerSchemePrivileges(): void {
@@ -19,7 +19,7 @@ export function registerSchemePrivileges(): void {
 const rendererDir = () => path.join(__dirname, '../renderer')
 const devUrl = () => process.env['ELECTRON_RENDERER_URL']
 
-const htmlFor = (host: string) => (host === 'chrome' || host === 'overlay' ? `${host}/index.html` : `pages/${host}/index.html`)
+const htmlFor = (host: string) => (host === 'chrome' || host === 'overlay' || host === 'aipanel' ? `${host}/index.html` : `pages/${host}/index.html`)
 
 const CSP =
   "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: vertex:; " +

@@ -4,7 +4,7 @@ import { h, clear, debounce } from '../../common/dom'
 import { icons } from '../../common/icons'
 import { BackgroundRenderer } from '../../common/background'
 import { ctx, get, set, row, group, toggle, segmented, select, slider, textInput, colorPicker, button, toast, prompt, confirmDlg } from './controls'
-import { ACTIONS, BUILTIN_THEMES, DEFAULT_BACKGROUND, SEARCH_ENGINES } from '@shared/defaults'
+import { ACTIONS, AI_MODELS, BUILTIN_THEMES, DEFAULT_BACKGROUND, DEFAULT_NEVER_SEND, SEARCH_ENGINES } from '@shared/defaults'
 import { activeTheme, allPalettes, allThemes, findPalette, resolveTheme, activeBackground } from '@shared/theme'
 import { ACCENT_ROLES, ROLE_LABELS, type AccentIndex, type LoginSummary, type BackgroundSettings, type ColorTokens, type Palette, type PermissionKind, type ShapeStyle, type SiteSettings, type Theme, type ToolbarButton, type WidgetId } from '@shared/types'
 import { encodeThemeCode, decodeThemeCode } from '@shared/themecode'
@@ -693,7 +693,7 @@ export function background(): HTMLElement {
 
 // ---------------- Layout ----------------
 const TOOLBAR_LABELS: Record<ToolbarButton, string> = {
-  back: 'Back', forward: 'Forward', reload: 'Reload', home: 'Home', address: 'Address bar', bookmark: 'Bookmarks', downloads: 'Downloads', adblock: 'Ad blocker', split: 'Split view', workspaces: 'Workspaces', zen: 'Zen mode', settings: 'Settings', menu: 'Menu'
+  back: 'Back', forward: 'Forward', reload: 'Reload', home: 'Home', address: 'Address bar', bookmark: 'Bookmarks', downloads: 'Downloads', adblock: 'Ad blocker', split: 'Split view', workspaces: 'Workspaces', zen: 'Zen mode', settings: 'Settings', menu: 'Menu', ai: 'AI panel'
 }
 
 function toolbarEditor(): HTMLElement {
@@ -950,6 +950,127 @@ export function passwords(): HTMLElement {
       await vx.invoke('passwords.remove', 'all')
       toast('All passwords deleted')
     }, 'small danger')), listHost)
+  )
+}
+
+let offAiKey: (() => void) | undefined
+export function ai(): HTMLElement {
+  // ---- API key (encrypted in main; this page only learns whether one is saved) ----
+  const keyState = h('div.help')
+  const keyInput = h('input.input', { type: 'password', placeholder: 'Paste your Gemini API key', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Gemini API key', style: 'width:280px' }) as HTMLInputElement
+  const removeBtn = button('Remove key', async () => {
+    if (!(await confirmDlg('Remove the API key?', 'The AI panel stops working until you add a key again.', 'Remove', true))) return
+    await vx.invoke('ai.key.clear')
+    toast('API key removed')
+  }, 'small danger')
+  const testBtn = button('Test key', async () => {
+    testBtn.setAttribute('disabled', '')
+    const r = await vx.invoke('ai.key.test').finally(() => testBtn.removeAttribute('disabled'))
+    toast(r.message)
+  }, 'small')
+  const drawKey = (k: { set: boolean; encryption: boolean }) => {
+    keyState.textContent = !k.encryption
+      ? 'Windows encryption isn’t available, so Vertex can’t store a key.'
+      : k.set
+        ? 'A key is saved, encrypted with your Windows account. Paste a new one to replace it.'
+        : 'No key yet.'
+    removeBtn.style.display = testBtn.style.display = k.set ? '' : 'none'
+  }
+  void vx.invoke('ai.key.status').then(drawKey)
+  offAiKey?.()
+  offAiKey = vx.on('aiKey', drawKey)
+  const saveKey = async () => {
+    const r = await vx.invoke('ai.key.set', keyInput.value)
+    toast(r.message)
+    if (r.ok) keyInput.value = ''
+  }
+  keyInput.addEventListener('keydown', (e) => e.key === 'Enter' && void saveKey())
+
+  // ---- model: a listed one or any id you type ----
+  const cur = get<string>('ai.model')
+  const listed = AI_MODELS.some((m) => m.id === cur)
+  const modelSel = h('select.input', ...AI_MODELS.map((m) => h('option', { value: m.id }, m.label)), h('option', { value: '__custom' }, 'Other model…')) as HTMLSelectElement
+  const custom = h('input.input', { placeholder: 'e.g. gemini-3.8-flash', value: listed ? '' : cur, style: 'width:220px', 'aria-label': 'Model id' }) as HTMLInputElement
+  modelSel.value = listed ? cur : '__custom'
+  custom.style.display = listed ? 'none' : ''
+  modelSel.addEventListener('change', () => {
+    custom.style.display = modelSel.value === '__custom' ? '' : 'none'
+    if (modelSel.value !== '__custom') void set('ai.model', modelSel.value)
+    else custom.focus()
+  })
+  custom.addEventListener('change', () => {
+    const id = custom.value.trim()
+    if (!/^[a-z0-9][a-z0-9.\-]{1,62}$/i.test(id)) return toast('Model ids look like “gemini-3.8-flash”.')
+    void set('ai.model', id)
+  })
+
+  // ---- never-send list ----
+  const listHost = h('div.ns-list')
+  const addInput = h('input.input', { placeholder: 'example.com, *bank*, */checkout*', style: 'flex:1', 'aria-label': 'Add a site pattern' }) as HTMLInputElement
+  const drawList = () => {
+    const list = get<string[]>('ai.neverSend')
+    listHost.replaceChildren(
+      ...list.map((p) =>
+        h('span.ns-chip', p, h('button', { title: `Remove ${p}`, 'aria-label': `Remove ${p}`, html: icons.close, onclick: () => void set('ai.neverSend', get<string[]>('ai.neverSend').filter((x) => x !== p)).then(drawList) }))
+      )
+    )
+    if (!list.length) listHost.append(h('p.note', 'Empty: every site can be sent when you choose to.'))
+  }
+  const add = () => {
+    const parts = addInput.value.split(/[\s,]+/).map((x) => x.trim().toLowerCase()).filter(Boolean)
+    if (!parts.length) return
+    void set('ai.neverSend', [...get<string[]>('ai.neverSend'), ...parts]).then(drawList)
+    addInput.value = ''
+  }
+  addInput.addEventListener('keydown', (e) => e.key === 'Enter' && add())
+  drawList()
+
+  return h(
+    'div',
+    group(
+      'AI features',
+      'enabled',
+      row('Turn on AI features', toggle('ai.enabled'), {
+        help: 'The AI panel (Ctrl+Shift+A) answers questions about the page you’re on using Google’s Gemini. Turning this off hides the panel and its toolbar button everywhere.'
+      })
+    ),
+    group(
+      'Gemini API key',
+      'key',
+      row('API key', h('div.inline', keyInput, button('Save', saveKey, 'small primary')), {
+        help: 'The key is encrypted with your Windows account and stored in its own file. It’s never in settings.json or settings backups, and Vertex’s pages never see it.'
+      }),
+      h('div.pad', keyState, h('div.inline', { style: 'margin-top:8px' }, testBtn, removeBtn)),
+      h(
+        'div.pad.help',
+        'Don’t have a key? Sign in to Google AI Studio, choose ',
+        h('b', 'Get API key'),
+        ', create a key, and paste it here. ',
+        h('a', { href: '#', onclick: (e: Event) => (e.preventDefault(), vx.invoke('tab.open', 'https://aistudio.google.com/apikey')) }, 'Open Google AI Studio'),
+        ' · ',
+        h('a', { href: '#', onclick: (e: Event) => (e.preventDefault(), vx.invoke('tab.open', 'https://ai.google.dev/gemini-api/docs/api-key')) }, 'How API keys work')
+      )
+    ),
+    group(
+      'Model and analysis',
+      'model',
+      row('Model', h('div.inline', modelSel, custom), { help: 'Flash is fast and capable for most pages. Any Gemini model id from Google’s model list works too.' }),
+      row('Default analysis mode', segmented('ai.defaultMode', [{ value: 'text', label: 'Text' }, { value: 'visual', label: 'Visual' }, { value: 'both', label: 'Text + Visual' }]), {
+        key: 'mode',
+        help: 'What the panel prepares to send: the page’s readable text, a screenshot of what’s visible, or both. You can switch per message, and nothing is sent until you press send.'
+      })
+    ),
+    group(
+      'Privacy',
+      'private',
+      row('Allow the AI panel in private windows', toggle('ai.allowPrivate'), { help: 'Off by default, so private browsing never reaches Gemini.' }),
+      row('Never send these sites', null, {
+        key: 'neverSend',
+        stack: true,
+        help: 'Pages matching any pattern are never attached, even if you ask. A plain domain covers its subdomains; * matches anything; patterns with “/” match the path too (*/login* catches sign-in pages). Use the eye button in the panel to add the current site.'
+      }),
+      h('div.pad', listHost, h('div.inline', { style: 'margin-top:10px' }, addInput, button('Add', add, 'small'), button('Restore defaults', () => void set('ai.neverSend', [...DEFAULT_NEVER_SEND]).then(drawList), 'small ghost')))
+    )
   )
 }
 

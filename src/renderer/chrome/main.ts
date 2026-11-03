@@ -83,8 +83,31 @@ function openMenu(el: Element | Rect, menu: string, items: MenuItem[], context?:
 const reportLayout = () => {
   const r = content.getBoundingClientRect()
   const tb = app.querySelector('.titlebar')?.getBoundingClientRect()
-  void vx.invoke('layout.content', dip(r), !win.zen, tb ? tb.height * zoomCal : 40)
+  // The AI panel is its own view; main places it over this slot.
+  const slot = aiDock.isConnected ? aiSlot.getBoundingClientRect() : null
+  const ai = slot && slot.width > 0 && slot.height > 0 ? dip(slot) : null
+  void vx.invoke('layout.content', dip(r), !win.zen, tb ? tb.height * zoomCal : 40, ai)
 }
+
+// ---------- AI panel dock ----------
+const aiSlot = h('div.ai-slot')
+const aiResizer = h('div.resizer', { title: 'Drag to resize' })
+const aiDock = h('aside.ai-dock', aiSlot, aiResizer)
+aiResizer.addEventListener('pointerdown', (e) => {
+  aiResizer.setPointerCapture(e.pointerId)
+  const start = e.clientX
+  const w0 = st.settings.ai.panelWidth
+  const sign = win.ai?.side === 'left' ? 1 : -1
+  const width = (ev: PointerEvent) => Math.round(Math.max(300, Math.min(720, w0 + (ev.clientX - start) * sign)))
+  const move = (ev: PointerEvent) => app.style.setProperty('--ai-w', `${width(ev)}px`)
+  const up = (ev: PointerEvent) => {
+    aiResizer.removeEventListener('pointermove', move)
+    void vx.invoke('settings.set', 'ai.panelWidth', width(ev))
+  }
+  aiResizer.addEventListener('pointermove', move)
+  aiResizer.addEventListener('pointerup', up, { once: true })
+})
+new ResizeObserver(() => reportLayout()).observe(aiSlot)
 const ro = new ResizeObserver(() => reportLayout())
 ro.observe(content)
 window.addEventListener('resize', reportLayout)
@@ -148,6 +171,11 @@ function build(): void {
   if (L.bookmarksBar) app.append(h('div.bookmarks-bar'))
   if (L.tabPosition === 'left' || L.tabPosition === 'right') app.append(buildSidebar(L.tabPosition))
   app.append(contentWrap)
+  app.style.setProperty('--ai-w', `${s.ai.panelWidth}px`)
+  if (win.ai?.open) {
+    aiDock.className = `ai-dock ${win.ai.side}`
+    app.append(aiDock)
+  }
   if (findOpen) app.append(findbar)
   if (L.addressBar === 'bottom') app.append(buildToolbar('bottom'))
   const edge = h('div.zen-edge', { onmouseenter: () => revealZen() })
@@ -201,6 +229,9 @@ function buildToolbar(mode: 'top' | 'bottom' | 'merged'): HTMLElement {
         break
       case 'menu':
         bar.append(btn('menu', icons.more, 'Menu', (e) => openMainMenu(e.currentTarget as Element)))
+        break
+      case 'ai':
+        if (st.settings.ai.enabled) bar.append(btn('ai', icons.sparkle, 'AI panel (Ctrl+Shift+A)', () => vx.invoke('action.run', 'ai.panel')))
         break
     }
   }
@@ -534,6 +565,7 @@ function renderToolbarState(): void {
   })
   q('.tb-split').forEach((b) => b.classList.toggle('active', !!win.split))
   q('.tb-zen').forEach((b) => b.classList.toggle('active', win.zen))
+  q('.tb-ai').forEach((b) => b.classList.toggle('active', !!win.ai?.open))
   q('.tb-adblock').forEach((b) => {
     const off = !st.settings.privacy.adblock || st.settings.sites[hostOf(t?.url ?? '')]?.adblock === false
     b.innerHTML = off ? icons.shieldOff : icons.shield
@@ -931,7 +963,7 @@ function updateTaskbarIcon(): void {
 // ---------- boot ----------
 function computeLayoutKey(): string {
   const s = st.settings
-  return JSON.stringify([s.layout.tabPosition, s.layout.addressBar, s.layout.toolbar, s.layout.bookmarksBar, s.layout.sidebarWidth, s.appearance.titleBarButtons, win.zen, win.fullscreen, win.private, win.workspaceId, s.workspaces.map((w) => w.name + w.id), theme.accents.accents, theme.dark, s.appearance.uiScale])
+  return JSON.stringify([s.layout.tabPosition, s.layout.addressBar, s.layout.toolbar, s.layout.bookmarksBar, s.layout.sidebarWidth, s.appearance.titleBarButtons, s.ai.enabled, s.ai.panelWidth, win.ai?.open, win.ai?.side, win.zen, win.fullscreen, win.private, win.workspaceId, s.workspaces.map((w) => w.name + w.id), theme.accents.accents, theme.dark, s.appearance.uiScale])
 }
 
 function refresh(): void {

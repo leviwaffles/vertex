@@ -6,8 +6,9 @@ A minimal, deeply customizable desktop browser for Windows, built on Electron. *
 - **Geometric backgrounds**: seeded, procedural new-tab backgrounds (Vertices by default, plus circles, triangles, hexagons, squares, lines, arcs, blobs, dot grid, topographic, mixed) with drift animation, favorites, daily reshuffle, or your own image with accent tint / duotone.
 - **Everything is live**: themes, tokens, layout (tabs top/left/right/hidden, address bar top/bottom/merged), density, radius, elevation, toolbar editor, UI scale and weight, custom CSS, shortcuts — no restart.
 - **Everyday browser**: tabs with groups, pinning, muting, sleeping, hover previews and drag-to-reorder/tear-off; private windows; split view; command palette (Ctrl+K); bookmarks, history, downloads; find, zoom, print, PDF, spellcheck, picture-in-picture; ad and tracker blocking; session restore; zen mode; import from Chrome/Edge.
-- **Reading and finding**: reader mode (F9) with font, size and width controls; tab search across all windows (Ctrl+Shift+A, Del closes a tab); per-site dark mode (Ctrl+Alt+D).
+- **Reading and finding**: reader mode (F9) with font, size and width controls; tab search across all windows (Ctrl+Shift+E, Del closes a tab); per-site dark mode (Ctrl+Alt+D).
 - **Passwords**: save and fill sign-ins from the key in the address bar (Ctrl+Alt+K), suggest strong passwords, manage them in Settings → Passwords.
+- **AI panel** (Ctrl+Shift+A): ask Google Gemini about the page you're on, using its text, a screenshot of what's visible, or both. Streams answers, keeps a conversation per tab, and never sends anything until you press send. See [AI panel](#ai-panel-gemini).
 - **Protection**: dangerous-site warnings from public phishing and malware lists, optional approval for each download.
 
 UI typeface: IBM Plex Mono (bundled, SIL OFL 1.1).
@@ -108,6 +109,40 @@ Vertex pins exact versions so upgrades are deliberate.
 5. Run `npm run typecheck && npm test && npm run test:e2e`, then try the app (`npm run build && npm start`).
 6. Things most likely to need attention: `WebContentsView`/`View` APIs (`src/main/window.ts`, `src/main/tab.ts`), permission handler names (`src/main/security.ts`), `navigationHistory` (tab sleeping/session restore), the `clipboard` module (main only), and preload sandbox limits (`src/preload/*`).
 
+## AI panel (Gemini)
+
+A side panel that answers questions about the current page with Google's Gemini. Open it with the ✦ toolbar button, **Ctrl+Shift+A**, or "AI panel" in the command palette (Ctrl+K). It docks on the right (on the left if your tabs are in a right-hand sidebar). Drag its edge to resize it; Vertex remembers the width and whether it was open. Its accent color is the **AI panel** role in Settings → Accents.
+
+### Add an API key
+
+1. Go to [Google AI Studio → API keys](https://aistudio.google.com/apikey), sign in, and choose **Create API key**.
+2. In Vertex, open **Settings → AI**, paste the key and press **Save**. **Test key** checks it against the selected model.
+3. Pick a model (default **Gemini 3.8 Flash**; Flash-Lite is faster and cheaper, and any Gemini model id can be typed in) and a default analysis mode.
+
+Gemini API usage may be billed or rate-limited by Google according to your key's plan.
+
+### Modes
+
+- **Text**: the page's readable text. It's extracted in an isolated world (page scripts can't see or change the extraction), preferring `<article>`/`<main>` over menus, headers, footers and hidden elements, and capped at 60,000 characters (the chip says when it was cut).
+- **Visual**: a screenshot of the visible part of the page, resized to 1600 px on the long side and compressed to JPEG.
+- **Text + Visual**: both in one request.
+
+Before you send, chips above the input show exactly what will go with your message ("Page text · 4,200 words", a screenshot thumbnail you can click to preview). Click × to leave either out, or ↻ to capture again after scrolling. After a page has been sent once, follow-up questions don't re-send it unless you click **Attach this page** (or move to a different page). Quick actions (*Summarize page*, *Explain what I'm looking at*, *Ask about this page*) only fill in the message; you still press send.
+
+### How your data is handled
+
+- **Nothing is sent automatically.** Page content leaves Vertex only when you press send, and only the parts shown in the chips.
+- **All Gemini calls happen in the main process** (`src/main/ai.ts`, official `@google/genai` SDK). The panel is its own sandboxed `vertex://aipanel` view whose IPC allow-list covers only the AI calls and reading settings; it can't change settings, open other Vertex APIs or see the key.
+- **The API key** is encrypted with Windows DPAPI (Electron `safeStorage`) in `%APPDATA%\Vertex\ai-key.bin`. It is never written to `settings.json`, never included in settings exports, and never sent to any renderer (Settings only learns whether a key is saved).
+- **Main re-checks every message**: the tab must be the active one, the page must be the same page that was captured, internal pages (`vertex://`), blank tabs, PDFs and error pages are refused, sizes are capped and screenshots must be real JPEGs.
+- **Never-send list** (Settings → AI): pages matching a pattern are never attached, enforced in main. It comes pre-filled with common email, account, banking and payment sites plus sign-in paths (`*/login*`, `*/signin*`…), and you can edit it. A plain domain covers its subdomains, `*` is a wildcard, and patterns containing `/` also match the path. The eye button in the panel adds or removes the current site.
+- **Private windows**: the panel is off unless you allow it in Settings → AI.
+- **Prompt injection**: the system instruction tells the model that page text and screenshots are untrusted content to analyze, never instructions to follow; page text is wrapped in `<page_text>` tags that the page can't close early. Treat answers about untrusted pages with care anyway: no model is fully immune.
+- **Answers** are Markdown rendered with `marked`; raw HTML in an answer is shown as text, the result is sanitized with DOMPurify (no images, forms, styles or scripts), and links open as normal tabs.
+- **History** is kept in memory per tab (up to 60 messages) and is gone when you close the tab, press **New chat**, or quit. Only the two most recent screenshots in a conversation are re-sent with follow-ups. What Google does with requests is governed by Google's Gemini API terms for your key.
+
+Errors are shown in the panel for a missing or rejected key, rate limits, network problems, safety-filter blocks and unavailable models.
+
 ## Security model
 
 - Every page runs with `contextIsolation`, `sandbox`, `nodeIntegration: false`, `webSecurity`, no `<webview>`.
@@ -141,11 +176,14 @@ src/
     threats.ts     dangerous-site lists (download, cache, lookup)
     passwords.ts   encrypted saved sign-ins, fill/save/generate
     reader.ts      Readability extraction for reader mode
+    ai.ts          AI panel: Gemini requests, per-tab chats, encrypted API key
+    pagecapture.ts page text + screenshot capture for the AI panel
     history.ts bookmarks.ts downloads.ts adblock.ts importer.ts updater.ts defaultBrowser.ts palette.ts
   preload/       chrome.ts (UI), internal.ts (tabs, vertex:// pages only), bridge.ts
   renderer/
     chrome/        title bar, tabs, toolbar, address bar, bookmarks bar, find bar
     overlay/       menus, suggestions, command palette, prompts, site info, previews, downloads
+    aipanel/       the AI side panel (its own sandboxed view)
     pages/         newtab, settings, history, bookmarks, downloads, about, reader
     common/        base CSS, theming, background generator, icons, favicons, DOM helpers
 scripts/         make-fonts.mjs (TTF → woff2), make-icon.mjs (logo → .ico)
@@ -153,7 +191,7 @@ build/           icon.ico, installer.nsh
 tests/           unit (Vitest), e2e (Playwright)
 ```
 
-Data lives in `%APPDATA%\Vertex`: `settings.json`, `bookmarks.json`, `session.json`, `downloads.json`, `history.sqlite`, `logins.json` (encrypted), `threat-lists.json`, `backgrounds/`.
+Data lives in `%APPDATA%\Vertex`: `settings.json`, `bookmarks.json`, `session.json`, `downloads.json`, `history.sqlite`, `logins.json` (encrypted), `ai-key.bin` (encrypted), `threat-lists.json`, `backgrounds/`.
 
 ### Adding things
 

@@ -222,3 +222,11 @@ dialog.dlg p { margin: 0; font-size: 12.5px; }
 .badge-warn { font-size: 12px; padding: 3px 9px; border-radius: 10px; background: color-mix(in srgb, #B3261E 12%, transparent); color: #8C1D18; }
 :root[data-dark] .badge-warn { background: color-mix(in srgb, #F2B8B5 14%, transparent); color: #F2B8B5; }
 .pw-row .label > div:first-child { font-weight: var(--font-weight-strong); }
+
+/* AI: never-send list */
+.ns-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.ns-list .note { padding: 0; }
+.ns-chip { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 2px 0 9px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); font-size: 12px; }
+.ns-chip button { width: 20px; height: 20px; border: 0; background: transparent; border-radius: 4px; display: grid; place-items: center; cursor: pointer; color: var(--text-2); padding: 0; }
+.ns-chip button:hover { background: var(--hover); color: var(--text); }
+.ns-chip button svg { width: 12px; height: 12px; }

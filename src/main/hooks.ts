@@ -16,4 +16,8 @@ export const hooks: {
   reduceMotion?: () => boolean
   /** A page finished loading (or changed in place): look for sign-in forms. */
   onPageLoaded?: (tab: Tab) => void
+  /** Window state changed (tab switch, navigation, title): refresh the AI panel. */
+  onAiState?: (win: BrowserWin) => void
+  /** A tab is gone for good: drop its AI conversation. */
+  onTabDestroyed?: (tabId: number) => void
 } = {}

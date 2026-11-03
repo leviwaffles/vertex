@@ -12,7 +12,8 @@ export const ACCENT_ROLES = [
   'badges',
   'commandPalette',
   'siteIcons',
-  'widgets'
+  'widgets',
+  'aiPanel'
 ] as const
 export type AccentRole = (typeof ACCENT_ROLES)[number]
 
@@ -26,7 +27,8 @@ export const ROLE_LABELS: Record<AccentRole, string> = {
   badges: 'Badges and counters',
   commandPalette: 'Command palette highlight',
   siteIcons: 'Themed site icons',
-  widgets: 'New tab widgets'
+  widgets: 'New tab widgets',
+  aiPanel: 'AI panel'
 }
 
 export interface Palette {
@@ -149,6 +151,10 @@ export type ToolbarButton =
   | 'zen'
   | 'settings'
   | 'menu'
+  | 'ai'
+
+/** What the AI panel sends with a message: the page's text, a screenshot of it, or both. */
+export type AiMode = 'text' | 'visual' | 'both'
 
 export interface Settings {
   version: number
@@ -213,6 +219,16 @@ export interface Settings {
     font: 'mono' | 'serif' | 'sans'
     size: number // px, 14..26
     width: 'narrow' | 'medium' | 'wide'
+  }
+  /** Gemini side panel. The API key is NOT here: it's stored encrypted in its own file (main/ai.ts). */
+  ai: {
+    enabled: boolean // master switch for every AI feature
+    model: string
+    defaultMode: AiMode
+    allowPrivate: boolean // allow the panel in private windows
+    neverSend: string[] // host or host/path patterns, `*` wildcard
+    panelOpen: boolean
+    panelWidth: number
   }
   shortcuts: Record<string, string>
   sites: Record<string, SiteSettings>
@@ -302,7 +318,71 @@ export interface WindowState {
   maximized: boolean
   fullscreen: boolean
   findOpen: boolean
+  /** AI panel: open in this window, allowed here at all, and which side it docks on. */
+  ai?: { open: boolean; available: boolean; side: 'left' | 'right' }
 }
+
+// ---- AI panel ----
+
+/** A chat message as the panel shows it (the full request history stays in main). */
+export interface AiMessage {
+  id: string
+  role: 'user' | 'model'
+  text: string
+  /** What was sent with a user message. */
+  sent?: { mode: AiMode; words?: number; truncated?: boolean; thumb?: string; title?: string; url?: string }
+  streaming?: boolean
+  stopped?: boolean
+  error?: AiError
+}
+
+export type AiErrorCode = 'nokey' | 'badkey' | 'ratelimit' | 'network' | 'blocked' | 'model' | 'toolarge' | 'other'
+export interface AiError {
+  code: AiErrorCode
+  message: string
+}
+
+/** Everything the panel needs to draw itself for the active tab. */
+export interface AiContext {
+  enabled: boolean
+  /** Why the panel can't be used in this window at all (AI off, private window), if so. */
+  unavailable?: string
+  hasKey: boolean
+  model: string
+  defaultMode: AiMode
+  tabId: number | null
+  title: string
+  url: string
+  /** Why this page can't be captured (internal page, blank tab, PDF, error), if so. */
+  noCapture?: string
+  /** The never-send pattern this page matches, if any. */
+  blockedBy?: string
+  /** True when the match is just this site's own entry (so the panel's toggle can remove it). */
+  blockedByHost?: boolean
+  host: string
+  messages: AiMessage[]
+  busy: boolean
+}
+
+/** A capture of the active page, made locally and shown in the attachment chips before anything is sent. */
+export interface AiCapture {
+  tabId: number
+  url: string
+  title: string
+  text?: { content: string; words: number; truncated: boolean }
+  /** JPEG, base64 without the data: prefix. */
+  image?: { data: string; width: number; height: number }
+  /** Parts that couldn't be captured, with a friendly reason. */
+  textError?: string
+  imageError?: string
+}
+
+export type AiEvent =
+  | { type: 'context'; ctx: AiContext }
+  | { type: 'delta'; tabId: number; id: string; text: string }
+  | { type: 'done'; tabId: number; id: string; stopped?: boolean }
+  | { type: 'error'; tabId: number; id: string; error: AiError }
+  | { type: 'focus' }
 
 export interface HistoryEntry {
   id: number
