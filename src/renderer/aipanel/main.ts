@@ -319,7 +319,7 @@ function drawMessages(): void {
   msgEls.clear()
   if (!ctx) return
   if (ctx.unavailable || !ctx.enabled) return void msgs.replaceChildren(notice(ctx.unavailable ?? 'AI features are turned off.', 'Turn AI on, or allow it in private windows, in Settings → AI.', 'Open AI settings'))
-  if (!ctx.hasKey) return void msgs.replaceChildren(notice('Add your Gemini API key', 'The AI panel uses Google’s Gemini with your own API key. It’s stored encrypted on this computer and only used when you press send.', 'Add API key'))
+  if (!ctx.hasKey) return void msgs.replaceChildren(notice('Connect Gemini', 'The AI panel uses Google’s Gemini with your own free API key. In Settings, click “Sign in with Google” to get one in about a minute. It’s stored encrypted on this computer and only used when you press send.', 'Set up with Google'))
   if (!ctx.messages.length) return void msgs.replaceChildren(emptyState())
   const list = ctx.messages
   msgs.replaceChildren(...list.map((m, i) => renderMessage(m, i === list.length - 1)))

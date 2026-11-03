@@ -986,6 +986,50 @@ export function ai(): HTMLElement {
   }
   keyInput.addEventListener('keydown', (e) => e.key === 'Enter' && void saveKey())
 
+  // ---- "Sign in with Google": AI Studio in a tab, then one click to take the copied key ----
+  const connectBox = h('div.pad.connect', { style: 'display:none' })
+  const connectBtn = button('Sign in with Google', async () => {
+    await vx.invoke('ai.key.connect')
+    showConnect(false)
+  }, 'small primary')
+  const useBtn = button('Use this key', async () => {
+    const r = await vx.invoke('ai.key.useClipboard')
+    toast(r.ok ? 'Gemini key saved and removed from the clipboard.' : r.message)
+    if (r.ok) stopConnect()
+  }, 'small primary')
+  const showConnect = (found: boolean) => {
+    connectBox.style.display = ''
+    connectBox.replaceChildren(
+      found
+        ? h('div.inline.wrap', h('span', { html: icons.check, style: 'width:16px;display:grid;color:var(--a-controls)' }), h('span', 'Found a Gemini key on your clipboard.'), useBtn)
+        : h(
+            'ol.steps',
+            h('li', 'In the AI Studio tab, sign in with your Google account.'),
+            h('li', 'Click ', h('b', 'Create API key'), ' (let it create a project if it asks).'),
+            h('li', 'Click ', h('b', 'Copy'), ' next to the new key, then come back to this tab.')
+          )
+    )
+  }
+  let connectTimer: ReturnType<typeof setInterval> | undefined
+  const stopConnect = () => {
+    clearInterval(connectTimer)
+    connectTimer = undefined
+    connectBox.style.display = 'none'
+    document.removeEventListener('visibilitychange', checkClipboard)
+  }
+  // Only while this page is on screen, and only during the flow (main enforces a 15-minute window).
+  const checkClipboard = async () => {
+    if (document.hidden || !connectBox.isConnected) return
+    const r = await vx.invoke('ai.key.clipboard')
+    if (!r.active) return stopConnect()
+    showConnect(r.found)
+  }
+  connectBtn.addEventListener('click', () => {
+    clearInterval(connectTimer)
+    connectTimer = setInterval(() => void checkClipboard(), 1500)
+    document.addEventListener('visibilitychange', checkClipboard)
+  })
+
   // ---- model: a listed one or any id you type ----
   const cur = get<string>('ai.model')
   const listed = AI_MODELS.some((m) => m.id === cur)
@@ -1037,18 +1081,18 @@ export function ai(): HTMLElement {
     group(
       'Gemini API key',
       'key',
-      row('API key', h('div.inline', keyInput, button('Save', saveKey, 'small primary')), {
+      row('Sign in with Google', connectBtn, {
+        help: 'Opens Google AI Studio in a new tab. Sign in with your Google account, create a key, click Copy, then come back here. Free, and takes about a minute.'
+      }),
+      connectBox,
+      h('div.pad', keyState, h('div.inline', { style: 'margin-top:8px' }, testBtn, removeBtn)),
+      row('Or paste a key', h('div.inline', keyInput, button('Save', saveKey, 'small')), {
         help: 'The key is encrypted with your Windows account and stored in its own file. It’s never in settings.json or settings backups, and Vertex’s pages never see it.'
       }),
-      h('div.pad', keyState, h('div.inline', { style: 'margin-top:8px' }, testBtn, removeBtn)),
       h(
         'div.pad.help',
-        'Don’t have a key? Sign in to Google AI Studio, choose ',
-        h('b', 'Get API key'),
-        ', create a key, and paste it here. ',
-        h('a', { href: '#', onclick: (e: Event) => (e.preventDefault(), vx.invoke('tab.open', 'https://aistudio.google.com/apikey')) }, 'Open Google AI Studio'),
-        ' · ',
-        h('a', { href: '#', onclick: (e: Event) => (e.preventDefault(), vx.invoke('tab.open', 'https://ai.google.dev/gemini-api/docs/api-key')) }, 'How API keys work')
+        h('a', { href: '#', onclick: (e: Event) => (e.preventDefault(), vx.invoke('tab.open', 'https://ai.google.dev/gemini-api/docs/api-key')) }, 'How Gemini API keys work'),
+        ' · Usage may be billed or rate-limited by Google according to your key’s plan.'
       )
     ),
     group(
