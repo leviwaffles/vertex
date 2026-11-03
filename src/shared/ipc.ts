@@ -1,6 +1,11 @@
 // The typed IPC contract between main and every trusted surface.
 // Each method lists which senders may call it; main rejects everything else.
 import type {
+  AiCapture,
+  AiContext,
+  AiError,
+  AiEvent,
+  AiMode,
   BookmarkNode,
   ClosedTab,
   DownloadItemState,
@@ -15,7 +20,7 @@ import type {
   WindowState
 } from './types'
 
-export type SenderKind = 'chrome' | 'overlay' | 'newtab' | 'settings' | 'history' | 'bookmarks' | 'downloads' | 'about' | 'reader'
+export type SenderKind = 'chrome' | 'overlay' | 'aipanel' | 'newtab' | 'settings' | 'history' | 'bookmarks' | 'downloads' | 'about' | 'reader'
 
 export interface Rect {
   x: number
@@ -127,7 +132,7 @@ export interface Api {
   // window chrome
   'window.control': [[op: 'minimize' | 'maximize' | 'close'], void]
   'window.state': [[], WindowState]
-  'layout.content': [[rect: Rect, chromeVisible: boolean, titleBarHeight: number], void]
+  'layout.content': [[rect: Rect, chromeVisible: boolean, titleBarHeight: number, aiRect?: Rect | null], void]
   'page.context': [[], { workspaceId: string; private: boolean }]
   'tab.activate': [[id: number], void]
   'tab.close': [[id: number], void]
@@ -191,6 +196,42 @@ export interface Api {
   'passwords.fill': [[tabId: number, id: string], boolean]
   'passwords.save': [[tabId: number], { ok: boolean; message: string }]
   'passwords.generate': [[tabId: number], { ok: boolean; message: string }]
+
+  // AI panel (all Gemini calls happen in main; the key never leaves main)
+  'ai.context': [[], AiContext]
+  'ai.capture': [[mode: AiMode], AiCapture | { error: string }]
+  'ai.send': [[req: AiSendRequest], { ok: true; id: string } | { ok: false; error: AiError }]
+  'ai.stop': [[tabId: number], void]
+  'ai.regenerate': [[tabId: number, messageId: string], { ok: true; id: string } | { ok: false; error: AiError }]
+  'ai.clear': [[tabId: number], void]
+  'ai.site': [[tabId: number, neverSend: boolean], void]
+  'ai.panel': [[op: 'close' | 'settings'], void]
+  'ai.openLink': [[url: string], void]
+  'ai.copy': [[text: string], void]
+  'ai.key.status': [[], AiKeyStatus]
+  'ai.key.set': [[key: string], { ok: boolean; message: string }]
+  'ai.key.clear': [[], void]
+  'ai.key.test': [[], { ok: boolean; message: string }]
+}
+
+/** One message from the panel. The page parts are re-validated in main before anything is sent. */
+export interface AiSendRequest {
+  tabId: number
+  mode: AiMode
+  prompt: string
+  title: string
+  url: string
+  /** Page text (omitted when the chip was removed or the mode is visual). */
+  text?: string
+  truncated?: boolean
+  /** JPEG screenshot, base64 (omitted when removed or the mode is text). */
+  image?: string
+}
+
+export interface AiKeyStatus {
+  set: boolean
+  /** Windows encryption (DPAPI) is available, so a key can be stored. */
+  encryption: boolean
 }
 
 export interface ThreatStatus {
@@ -218,13 +259,13 @@ const UI: SenderKind[] = ['chrome', 'overlay']
 const PAGES: SenderKind[] = ['newtab', 'settings', 'history', 'bookmarks', 'downloads', 'about', 'reader']
 
 export const PERMISSIONS: Record<ApiMethod, SenderKind[]> = {
-  'settings.get': ALL,
+  'settings.get': [...ALL, 'aipanel'],
   'settings.set': ALL,
   'settings.reset': ['settings'],
   'settings.export': ['settings'],
   'settings.importPick': ['settings'],
   'settings.importApply': ['settings'],
-  'system.info': ALL,
+  'system.info': [...ALL, 'aipanel'],
   'action.run': ALL,
   'tab.open': ALL,
   'site.set': ['settings', 'overlay', 'chrome'],
@@ -254,7 +295,7 @@ export const PERMISSIONS: Record<ApiMethod, SenderKind[]> = {
   'overlay.close': UI,
   'overlay.ready': ['overlay'],
   'overlay.size': ['overlay'],
-  'page.context': [...PAGES, 'chrome', 'overlay'],
+  'page.context': [...PAGES, 'chrome', 'overlay', 'aipanel'],
   'overlay.resolve': ['overlay'],
   'palette.query': ['overlay'],
   'palette.run': ['overlay'],
@@ -290,7 +331,21 @@ export const PERMISSIONS: Record<ApiMethod, SenderKind[]> = {
   'passwords.forTab': ['overlay'],
   'passwords.fill': ['overlay'],
   'passwords.save': ['overlay'],
-  'passwords.generate': ['overlay']
+  'passwords.generate': ['overlay'],
+  'ai.context': ['aipanel'],
+  'ai.capture': ['aipanel'],
+  'ai.send': ['aipanel'],
+  'ai.stop': ['aipanel'],
+  'ai.regenerate': ['aipanel'],
+  'ai.clear': ['aipanel'],
+  'ai.site': ['aipanel'],
+  'ai.panel': ['aipanel'],
+  'ai.openLink': ['aipanel'],
+  'ai.copy': ['aipanel'],
+  'ai.key.status': ['settings'],
+  'ai.key.set': ['settings'],
+  'ai.key.clear': ['settings'],
+  'ai.key.test': ['settings']
 }
 
 /** Events pushed from main. */
@@ -305,6 +360,8 @@ export interface Events {
   focus: 'address' | 'find' | 'passwords'
   updates: UpdateStatus
   passwords: LoginSummary[]
+  ai: AiEvent
+  aiKey: AiKeyStatus
 }
 export type EventName = keyof Events
 

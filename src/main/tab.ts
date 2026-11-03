@@ -395,6 +395,7 @@ export class Tab {
   }
 
   destroy(): void {
+    hooks.onTabDestroyed?.(this.id)
     this.destroyView()
   }
 

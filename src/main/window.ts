@@ -68,6 +68,10 @@ export class BrowserWin implements TabHost {
   private stateTimer: NodeJS.Timeout | null = null
   private lastIcon?: string
   menuContext: unknown = null
+  /** The AI side panel: its own sandboxed vertex://aipanel view, created the first time it opens. */
+  aiView: WebContentsView | null = null
+  aiOpen = false
+  private aiRect: Rect | null = null
 
   constructor(opts: { isPrivate?: boolean; saved?: SavedWindow; url?: string; adopt?: Tab; bounds?: Partial<Rect>; from?: BrowserWin } = {}) {
     const s = settings.value
@@ -140,6 +144,8 @@ export class BrowserWin implements TabHost {
     this.win.on('closed', () => this.onClosed())
     BrowserWin.all.add(this)
     BrowserWin.lastFocused = this
+    this.aiOpen = this.aiAvailable() && s.ai.panelOpen
+    if (this.aiOpen) this.ensureAiView()
 
     if (opts.saved) {
       this.groups = opts.saved.groups ?? []
@@ -198,7 +204,7 @@ export class BrowserWin implements TabHost {
 
   static fromWebContents(wc: WebContents): BrowserWin | undefined {
     for (const w of BrowserWin.all) {
-      if (w.win.webContents === wc || w.overlay.webContents === wc) return w
+      if (w.win.webContents === wc || w.overlay.webContents === wc || w.aiView?.webContents === wc) return w
       if (w.tabs.some((t) => t.wc === wc)) return w
     }
     const host = BrowserWindow.fromWebContents(wc)
@@ -378,9 +384,10 @@ export class BrowserWin implements TabHost {
   }
 
   // ---------- layout ----------
-  setContentRect(rect: Rect, chromeVisible: boolean, titleBarHeight: number): void {
+  setContentRect(rect: Rect, chromeVisible: boolean, titleBarHeight: number, aiRect: Rect | null = null): void {
     this.contentRect = rect
     this.chromeVisible = chromeVisible
+    this.aiRect = aiRect && aiRect.width > 0 && aiRect.height > 0 ? aiRect : null
     const h = Math.max(24, Math.min(80, Math.round(titleBarHeight)))
     if (h !== this.titleBarHeight) {
       this.titleBarHeight = h
@@ -434,6 +441,72 @@ export class BrowserWin implements TabHost {
         t.view.setVisible(true)
       } else t.view.setVisible(false)
     }
+    this.layoutAi(radius)
+  }
+
+  // ---------- AI panel ----------
+  /** AI is switched on, and this isn't a private window (unless private windows are allowed). */
+  aiAvailable(): boolean {
+    const a = settings.value.ai
+    return a.enabled && (!this.isPrivate || a.allowPrivate)
+  }
+
+  /** The panel docks opposite a right-hand tab sidebar. */
+  aiSide(): 'left' | 'right' {
+    return settings.value.layout.tabPosition === 'right' ? 'left' : 'right'
+  }
+
+  toggleAi(open = !this.aiOpen): void {
+    if (open && !this.aiAvailable()) return
+    this.aiOpen = open
+    if (!this.isPrivate && settings.value.ai.panelOpen !== open) settings.set('ai.panelOpen', open)
+    if (open) this.ensureAiView()
+    // The chrome draws (or removes) the dock on the next state push and reports where it is.
+    this.pushState()
+    this.layout()
+    if (open) this.focusAi()
+    else this.active?.wc?.focus()
+  }
+
+  focusAi(): void {
+    const wc = this.aiView?.webContents
+    if (!wc || wc.isDestroyed()) return
+    wc.focus()
+    send(wc, 'ai', { type: 'focus' })
+  }
+
+  private ensureAiView(): WebContentsView {
+    if (this.aiView && !this.aiView.webContents.isDestroyed()) return this.aiView
+    const view = new WebContentsView({ webPreferences: { ...webPrefs(session.defaultSession, chromePreload()), spellcheck: true } })
+    registerUi(view.webContents, 'aipanel')
+    view.setBackgroundColor(this.backgroundColor())
+    view.setVisible(false)
+    const wc = view.webContents
+    wc.on('before-input-event', (e, input) => {
+      if (hooks.onInput?.(this, null, input)) e.preventDefault()
+    })
+    wc.on('will-navigate', (e) => e.preventDefault())
+    wc.setWindowOpenHandler(() => ({ action: 'deny' }))
+    wc.on('render-process-gone', () => {
+      if (this.aiView === view) this.aiView = null
+      if (!this.win.isDestroyed()) this.win.contentView.removeChildView(view)
+    })
+    this.win.contentView.addChildView(view)
+    if (this.overlayVisible) this.win.contentView.addChildView(this.overlay) // popups stay on top
+    void wc.loadURL('vertex://aipanel/')
+    this.aiView = view
+    return view
+  }
+
+  private layoutAi(radius: number): void {
+    const view = this.aiView
+    if (!view || view.webContents.isDestroyed()) return
+    const show = this.aiOpen && !!this.aiRect && !this.htmlFull && this.aiAvailable()
+    if (show) {
+      view.setBounds(this.aiRect!)
+      view.setBorderRadius(radius)
+    }
+    view.setVisible(show)
   }
 
   /**
@@ -641,6 +714,7 @@ export class BrowserWin implements TabHost {
     const bg = this.backgroundColor()
     this.win.setBackgroundColor(bg)
     for (const t of this.tabs) t.view?.setBackgroundColor(bg)
+    this.aiView?.setBackgroundColor(bg)
     this.applyTitleBar()
   }
 
@@ -665,7 +739,8 @@ export class BrowserWin implements TabHost {
       fullscreen: this.win.isFullScreen() || !!this.htmlFull,
       findOpen: false,
       workspaceId: this.workspaceId,
-      overlayOpen: this.overlayVisible
+      overlayOpen: this.overlayVisible,
+      ai: { open: this.aiOpen && this.aiAvailable(), available: this.aiAvailable(), side: this.aiSide() }
     }
   }
 
@@ -679,6 +754,7 @@ export class BrowserWin implements TabHost {
       this.groups = this.groups.filter((g) => this.tabs.some((t) => t.groupId === g.id))
       const t = this.active
       this.win.setTitle(t ? `${t.title} — Vertex${this.isPrivate ? ' (Private)' : ''}` : 'Vertex')
+      if (this.aiView) hooks.onAiState?.(this)
     }, 16)
   }
 
@@ -711,6 +787,8 @@ export class BrowserWin implements TabHost {
     }
     this.tabs = []
     if (!this.overlay.webContents.isDestroyed()) this.overlay.webContents.close()
+    if (this.aiView && !this.aiView.webContents.isDestroyed()) this.aiView.webContents.close()
+    this.aiView = null
     if (this.isPrivate) void this.ses.clearStorageData().then(() => this.ses.clearCache())
     hooks.onWindowClosed?.(this)
   }

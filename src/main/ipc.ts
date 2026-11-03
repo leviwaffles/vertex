@@ -3,9 +3,10 @@ import { ipcMain, webContents, type IpcMainInvokeEvent, type WebContents } from 
 import { EVENT_CHANNEL, INVOKE_CHANNEL, PERMISSIONS, type Api, type ApiMethod, type EventName, type Events, type SenderKind } from '@shared/ipc'
 import { INTERNAL_PAGES } from '@shared/url'
 
-const uiKinds = new Map<number, 'chrome' | 'overlay'>()
+type UiKind = 'chrome' | 'overlay' | 'aipanel'
+const uiKinds = new Map<number, UiKind>()
 
-export function registerUi(wc: WebContents, kind: 'chrome' | 'overlay'): void {
+export function registerUi(wc: WebContents, kind: UiKind): void {
   uiKinds.set(wc.id, kind)
   wc.once('destroyed', () => uiKinds.delete(wc.id))
 }

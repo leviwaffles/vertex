@@ -331,7 +331,7 @@ function registerHandlers(): void {
     const tab = w.tabs.find((t) => t.wc === c.sender)
     return { workspaceId: tab?.workspaceId ?? w.workspaceId, private: w.isPrivate }
   })
-  handle('layout.content', (c, rect, visible, tbh) => winFor(c.sender).setContentRect(v.rect(rect), !!visible, v.num(tbh)))
+  handle('layout.content', (c, rect, visible, tbh, aiRect) => winFor(c.sender).setContentRect(v.rect(rect), !!visible, v.num(tbh), aiRect ? v.rect(aiRect) : null))
   handle('tab.activate', (c, id) => {
     const found = BrowserWin.findTab(v.int(id))
     if (!found) return

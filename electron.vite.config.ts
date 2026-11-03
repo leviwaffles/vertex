@@ -37,6 +37,7 @@ export default defineConfig({
         input: {
           chrome: r('src/renderer/chrome/index.html'),
           overlay: r('src/renderer/overlay/index.html'),
+          aipanel: r('src/renderer/aipanel/index.html'),
           newtab: r('src/renderer/pages/newtab/index.html'),
           settings: r('src/renderer/pages/settings/index.html'),
           history: r('src/renderer/pages/history/index.html'),

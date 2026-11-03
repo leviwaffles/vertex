@@ -92,6 +92,8 @@ function build(): HTMLElement {
       return S.privacy()
     case 'passwords':
       return S.passwords()
+    case 'ai':
+      return S.ai()
     case 'search':
       return S.search()
     case 'shortcuts':

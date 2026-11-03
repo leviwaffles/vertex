@@ -7,6 +7,7 @@ import { initHistory, closeHistory } from './history'
 import { initBookmarks, flushBookmarks } from './bookmarks'
 import { initDownloads, flushDownloads } from './downloads'
 import { initPasswords, flushPasswords } from './passwords'
+import { initAi } from './ai'
 import { hardenDefaultSessions } from './security'
 import { initBrowser, restoreOrOpen } from './browser'
 import { initAdblock } from './adblock'
@@ -46,6 +47,7 @@ if (!app.requestSingleInstanceLock()) {
     initIpc()
     hardenDefaultSessions()
     initBrowser()
+    initAi()
     restoreOrOpen(urlFromArgs(process.argv))
     void initAdblock()
     void initUpdater()
