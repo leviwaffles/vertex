@@ -230,6 +230,9 @@ export interface Settings {
     panelOpen: boolean
     panelWidth: number
   }
+  extensions: {
+    enabled: boolean // master switch; extensions only ever run in the main browser session
+  }
   shortcuts: Record<string, string>
   sites: Record<string, SiteSettings>
   icons: { themed: boolean }
@@ -423,4 +426,19 @@ export interface ClosedTab {
   title: string
   closedAt: number
   favicon?: string
+}
+
+/** An installed extension as Settings and the toolbar menu show it. */
+export interface ExtensionInfo {
+  id: string
+  name: string
+  version: string
+  description: string
+  enabled: boolean
+  loaded: boolean
+  /** What it can access, in plain words. */
+  access: string[]
+  /** New access an update (or a stray copy) asks for; it stays off until approved. */
+  pending?: string[]
+  hasOptions: boolean
 }

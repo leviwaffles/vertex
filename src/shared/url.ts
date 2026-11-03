@@ -16,10 +16,10 @@ export function isInternalUrl(url: string): boolean {
   }
 }
 
-export type UrlVerdict = 'web' | 'internal' | 'file' | 'safe-data' | 'external' | 'blocked'
+export type UrlVerdict = 'web' | 'internal' | 'file' | 'safe-data' | 'external' | 'extension' | 'blocked'
 
 const SAFE_SCHEMES = new Set(['http:', 'https:'])
-const BLOCKED_SCHEMES = new Set(['javascript:', 'vbscript:', 'chrome:', 'devtools:', 'chrome-extension:', 'view-source:'])
+const BLOCKED_SCHEMES = new Set(['javascript:', 'vbscript:', 'chrome:', 'devtools:', 'view-source:'])
 
 /** Classify a URL for navigation decisions. */
 export function classifyUrl(url: string): UrlVerdict {
@@ -34,6 +34,8 @@ export function classifyUrl(url: string): UrlVerdict {
   if (u.protocol === 'file:') return 'file'
   if (u.protocol === 'about:') return u.href === 'about:blank' ? 'web' : 'blocked'
   if (u.protocol === 'blob:') return 'safe-data'
+  // Pages of installed extensions (options, onboarding). Web pages can't navigate to them (guardNavigation).
+  if (u.protocol === 'chrome-extension:') return /^[a-p]{32}$/.test(u.hostname) ? 'extension' : 'blocked'
   if (u.protocol === 'data:') return /^data:(image|video|audio|application\/pdf|text\/plain)/i.test(url) ? 'safe-data' : 'blocked'
   if (BLOCKED_SCHEMES.has(u.protocol)) return 'blocked'
   // Anything else (mailto:, ms-settings:, zoommtg:, ...) is handed to the OS after confirmation.

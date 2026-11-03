@@ -20,4 +20,8 @@ export const hooks: {
   onAiState?: (win: BrowserWin) => void
   /** A tab is gone for good: drop its AI conversation. */
   onTabDestroyed?: (tabId: number) => void
+  /** A tab got its page view (created, woken up, or moved to another window): extensions track it. */
+  onTabView?: (tab: Tab) => void
+  /** A tab became the active one in its window. */
+  onTabActivated?: (tab: Tab) => void
 } = {}

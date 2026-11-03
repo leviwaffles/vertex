@@ -235,3 +235,10 @@ dialog.dlg p { margin: 0; font-size: 12.5px; }
 .connect { border-top: 1px solid var(--border); background: var(--bg); }
 .connect .steps { margin: 0; padding-left: 20px; display: grid; gap: 4px; color: var(--text-2); font-size: 12px; }
 .connect .steps b { color: var(--text); font-weight: var(--font-weight-strong); }
+
+/* Extensions */
+.ext-row { align-items: flex-start; }
+.ext-row .label > div:first-child { font-weight: var(--font-weight-strong); }
+.ext-ver { color: var(--text-2); font-weight: var(--font-weight); font-size: 11px; }
+.ext-access { margin: 6px 0 0; padding-left: 16px; color: var(--text-2); font-size: 12px; }
+.ext-pending { margin-top: 8px; padding: 8px 10px; border-radius: var(--radius-sm); border: 1px dashed var(--border); background: var(--bg); font-size: 12px; }

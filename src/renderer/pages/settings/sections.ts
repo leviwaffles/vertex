@@ -6,7 +6,7 @@ import { BackgroundRenderer } from '../../common/background'
 import { ctx, get, set, row, group, toggle, segmented, select, slider, textInput, colorPicker, button, toast, prompt, confirmDlg } from './controls'
 import { ACTIONS, AI_MODELS, BUILTIN_THEMES, DEFAULT_BACKGROUND, DEFAULT_NEVER_SEND, SEARCH_ENGINES } from '@shared/defaults'
 import { activeTheme, allPalettes, allThemes, findPalette, resolveTheme, activeBackground } from '@shared/theme'
-import { ACCENT_ROLES, ROLE_LABELS, type AccentIndex, type LoginSummary, type BackgroundSettings, type ColorTokens, type Palette, type PermissionKind, type ShapeStyle, type SiteSettings, type Theme, type ToolbarButton, type WidgetId } from '@shared/types'
+import { ACCENT_ROLES, ROLE_LABELS, type AccentIndex, type LoginSummary, type ExtensionInfo, type BackgroundSettings, type ColorTokens, type Palette, type PermissionKind, type ShapeStyle, type SiteSettings, type Theme, type ToolbarButton, type WidgetId } from '@shared/types'
 import { encodeThemeCode, decodeThemeCode } from '@shared/themecode'
 import { eventToShortcut, findConflicts, normalizeShortcut } from '@shared/shortcuts'
 import { harmoniousAccents, oklchToHex, onColor } from '@shared/color'
@@ -950,6 +950,78 @@ export function passwords(): HTMLElement {
       await vx.invoke('passwords.remove', 'all')
       toast('All passwords deleted')
     }, 'small danger')), listHost)
+  )
+}
+
+let offExtensions: (() => void) | undefined
+export function extensions(): HTMLElement {
+  const listHost = h('div')
+  const draw = (list: ExtensionInfo[]) => {
+    if (!list.length) return listHost.replaceChildren(h('p.note', { style: 'padding:14px 16px' }, 'No extensions yet. Open the Chrome Web Store, pick an extension and click “Add to Chrome”; Vertex shows what it can access before anything is installed.'))
+    listHost.replaceChildren(
+      ...list.map((e) => {
+        const sw = h('label.toggle', { title: e.enabled ? 'Turn off' : 'Turn on' }) as HTMLElement
+        const input = h('input', { type: 'checkbox', checked: e.enabled, disabled: !!e.pending, role: 'switch', 'aria-label': `${e.name} on or off` }) as HTMLInputElement
+        input.addEventListener('change', () => void vx.invoke('extensions.setEnabled', e.id, input.checked))
+        sw.append(input, h('span'))
+        const access = e.access.length ? e.access : ['No access to your data or websites']
+        return h(
+          'div.row.ext-row',
+          h(
+            'div.label',
+            h('div', e.name, h('span.ext-ver', ` ${e.version}`)),
+            e.description ? h('div.help', e.description) : null,
+            h('ul.ext-access', ...access.map((a) => h('li', a))),
+            e.pending
+              ? h(
+                  'div.ext-pending',
+                  h('b', 'Needs your approval: '),
+                  e.pending.length ? `it now also asks to ${e.pending.map((p) => p.charAt(0).toLowerCase() + p.slice(1)).join('; ')}. ` : 'it wasn’t installed through Vertex. ',
+                  'It stays off until you approve it.',
+                  h('div.inline', { style: 'margin-top:8px' }, button('Approve', () => vx.invoke('extensions.approve', e.id), 'small primary'))
+                )
+              : null
+          ),
+          h(
+            'div.inline',
+            e.hasOptions && e.loaded ? button('Options', () => vx.invoke('extensions.options', e.id), 'small') : null,
+            h('button.icon-btn', {
+              title: 'Remove',
+              'aria-label': `Remove ${e.name}`,
+              html: icons.trash,
+              onclick: async () => {
+                if (!(await confirmDlg(`Remove “${e.name}”?`, 'The extension and its data are deleted from Vertex.', 'Remove', true))) return
+                await vx.invoke('extensions.remove', e.id)
+                toast('Extension removed')
+              }
+            }),
+            sw
+          )
+        )
+      })
+    )
+  }
+  void vx.invoke('extensions.list').then(draw)
+  offExtensions?.()
+  offExtensions = vx.on('extensions', (l) => listHost.isConnected && draw(l))
+  return h(
+    'div',
+    group(
+      'Extensions',
+      'enabled',
+      row('Turn on extensions', toggle('extensions.enabled'), {
+        help: 'Chrome Web Store extensions (Manifest V3). They never run in private windows or isolated workspaces, and can’t see Vertex’s own pages or the AI panel.'
+      }),
+      row('Get extensions', button('Open Chrome Web Store', () => vx.invoke('extensions.openStore'), 'small'), {
+        help: 'Click “Add to Chrome” on an extension’s page. Vertex asks before installing and lists what it can access. Some extensions use Chrome features Vertex doesn’t have yet and may not work fully.'
+      })
+    ),
+    group('Installed', 'list', listHost),
+    h(
+      'p.note',
+      { style: 'padding:0 4px' },
+      'Extensions can read and change the pages they have access to. Only install ones you trust. Updates come from the Chrome Web Store automatically; an update that asks for more access stays off until you approve it.'
+    )
   )
 }
 

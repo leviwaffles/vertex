@@ -6,6 +6,7 @@ import type {
   AiError,
   AiEvent,
   AiMode,
+  ExtensionInfo,
   BookmarkNode,
   ClosedTab,
   DownloadItemState,
@@ -208,6 +209,15 @@ export interface Api {
   'ai.panel': [[op: 'close' | 'settings'], void]
   'ai.openLink': [[url: string], void]
   'ai.copy': [[text: string], void]
+
+  // extensions (Chrome Web Store)
+  'extensions.list': [[], ExtensionInfo[]]
+  'extensions.setEnabled': [[id: string, on: boolean], void]
+  'extensions.approve': [[id: string], void]
+  'extensions.remove': [[id: string], void]
+  'extensions.options': [[id: string], void]
+  'extensions.openStore': [[], void]
+  'extensions.menu': [[], MenuItem[]]
   'ai.key.status': [[], AiKeyStatus]
   'ai.key.set': [[key: string], { ok: boolean; message: string }]
   'ai.key.clear': [[], void]
@@ -345,6 +355,13 @@ export const PERMISSIONS: Record<ApiMethod, SenderKind[]> = {
   'ai.panel': ['aipanel'],
   'ai.openLink': ['aipanel'],
   'ai.copy': ['aipanel'],
+  'extensions.list': ['settings'],
+  'extensions.setEnabled': ['settings'],
+  'extensions.approve': ['settings'],
+  'extensions.remove': ['settings'],
+  'extensions.options': ['settings'],
+  'extensions.openStore': ['settings'],
+  'extensions.menu': ['chrome'],
   'ai.key.status': ['settings'],
   'ai.key.set': ['settings'],
   'ai.key.clear': ['settings'],
@@ -368,6 +385,7 @@ export interface Events {
   passwords: LoginSummary[]
   ai: AiEvent
   aiKey: AiKeyStatus
+  extensions: ExtensionInfo[]
 }
 export type EventName = keyof Events
 
