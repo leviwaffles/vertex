@@ -17,8 +17,11 @@ import { urlFromArgs } from './defaultBrowser'
 import { cleanUserAgent } from '@shared/useragent'
 import { currentWindow, openUrl, runAction } from './actions'
 import { BrowserWin } from './window'
+import { initTestMode } from './testmode'
 
-// Development only: VERTEX_PROFILE=<folder> runs with a separate profile (handy for testing).
+// Development only: VERTEX_PROFILE=<folder> runs with a separate profile (handy for testing),
+// and VERTEX_TEST_OFFSCREEN=1 keeps windows off-screen for automated tests (see testmode.ts).
+initTestMode()
 if (!app.isPackaged && process.env.VERTEX_PROFILE) app.setPath('userData', process.env.VERTEX_PROFILE)
 
 app.setAppUserModelId('com.vertex.browser')

@@ -24,4 +24,6 @@ export const hooks: {
   onTabView?: (tab: Tab) => void
   /** A tab became the active one in its window. */
   onTabActivated?: (tab: Tab) => void
+  /** A key press no Vertex shortcut used: an extension command may want it. True if one ran. */
+  onExtensionShortcut?: (win: BrowserWin, shortcut: string) => boolean
 } = {}

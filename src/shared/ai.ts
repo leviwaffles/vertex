@@ -120,13 +120,15 @@ export const BLOCK_REASONS = new Set(['SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST
 
 /** The text part that carries the page (kept clearly apart from the user's own words). */
 export function pagePart(title: string, url: string, text: string, truncated: boolean): string {
-  const safe = text.replace(/<\/?page_text>/gi, '')
+  // The title and address come from the website too, so they go inside the untrusted block.
+  const strip = (s: string) => s.replace(/<\/?page_text>/gi, '')
   return [
-    `Page title: ${title.slice(0, 300)}`,
-    `Page URL: ${url.slice(0, 2000)}`,
     truncated ? '(The page text below was cut short because it is long.)' : '',
     '<page_text>',
-    safe,
+    `Page title: ${strip(title.slice(0, 300))}`,
+    `Page URL: ${strip(url.slice(0, 2000))}`,
+    '',
+    strip(text),
     '</page_text>'
   ]
     .filter(Boolean)

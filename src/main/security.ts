@@ -207,6 +207,18 @@ export function webPrefs(ses: Session, preload: string) {
   } as const
 }
 
+/** Where links from windows Vertex doesn't manage itself (extension popups, stray windows) open. */
+let openInTab: ((url: string) => void) | null = null
+export function setOpenInTab(fn: (url: string) => void): void {
+  openInTab = fn
+}
+
 app.on('web-contents-created', (_e, wc) => {
   wc.on('will-attach-webview', (ev) => ev.preventDefault())
+  // Default for every new page: no raw new windows. Vertex's own windows, tabs and popups set their
+  // own handler right after this (replacing it); anything else opens web links as normal tabs.
+  wc.setWindowOpenHandler(({ url }) => {
+    if (classifyUrl(url) === 'web' && openInTab) openInTab(url)
+    return { action: 'deny' }
+  })
 })

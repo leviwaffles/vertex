@@ -66,7 +66,7 @@ function saveKey(key: string): { ok: boolean; message: string } {
 }
 
 const AI_STUDIO_KEYS = 'https://aistudio.google.com/apikey'
-/** How long after clicking "Sign in with Google" Settings may check the clipboard for the new key. */
+/** How long after clicking "Get a key with Google" Settings may check the clipboard for the new key. */
 const CONNECT_WINDOW = 15 * 60_000
 let connectUntil = 0
 /** Google AI Studio keys start with "AIza". */
@@ -278,7 +278,7 @@ function sendMessage(win: BrowserWin, raw: unknown): { ok: true; id: string } | 
 
   const parts: Part[] = []
   if (text !== undefined) parts.push({ text: pagePart(title, url, text, !!r.truncated) })
-  else if (image !== undefined) parts.push({ text: `Screenshot of the visible part of: ${title}\n${url.slice(0, 2000)}` })
+  else if (image !== undefined) parts.push({ text: pagePart(title, url, '(Only a screenshot of the visible part of this page is attached.)', false) })
   if (image !== undefined) parts.push({ inlineData: { mimeType: 'image/jpeg', data: image } })
   parts.push({ text: attaching ? `User's question about the page:\n${prompt}` : prompt })
 
@@ -423,7 +423,7 @@ export function initAi(): void {
   handle('ai.key.status', () => keyStatus())
   handle('ai.key.set', (_c, raw) => saveKey(v.str(raw, 300).trim()))
 
-  // "Sign in with Google": open AI Studio (you sign in and create a key there), then offer to take
+  // "Get a key with Google": open AI Studio (you sign in and create a key there), then offer to take
   // the key you copy. The clipboard is only looked at during this flow, only when Settings asks
   // (while it's on screen), and the key itself never goes to the page: Settings just learns that a
   // key-shaped value is there, and main reads and saves it when you click "Use this key".
@@ -438,7 +438,7 @@ export function initAi(): void {
     return { active: true, found: isStudioKey(await clipboard.readText()) }
   })
   handle('ai.key.useClipboard', async () => {
-    if (Date.now() > connectUntil) return { ok: false, message: 'Click “Sign in with Google” again to continue.' }
+    if (Date.now() > connectUntil) return { ok: false, message: 'Click “Get a key with Google” again to continue.' }
     const text = (await clipboard.readText()).trim()
     if (!isStudioKey(text)) return { ok: false, message: 'There’s no Gemini key on the clipboard. Click Copy next to your key in AI Studio.' }
     const r = saveKey(text)

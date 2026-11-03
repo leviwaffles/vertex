@@ -972,6 +972,18 @@ export function extensions(): HTMLElement {
             h('div', e.name, h('span.ext-ver', ` ${e.version}`)),
             e.description ? h('div.help', e.description) : null,
             h('ul.ext-access', ...access.map((a) => h('li', a))),
+            e.commands?.length && e.enabled
+              ? h(
+                  'div.ext-keys',
+                  ...e.commands.map((c) => {
+                    const btn = h(`button.kbd-btn${c.conflict ? '.conflict' : ''}`, { title: c.conflict ?? 'Click to change' }, c.shortcut || '—')
+                    btn.addEventListener('click', () =>
+                      capture(btn, (sc) => vx.invoke('extensions.setShortcut', e.id, c.name, sc).catch((err: Error) => toast(err.message.replace(/^.*Error: /, ''))))
+                    )
+                    return h('div.ext-key', h('span', c.description), btn, c.conflict ? h('span.ext-clash', c.conflict) : null)
+                  })
+                )
+              : null,
             e.pending
               ? h(
                   'div.ext-pending',
@@ -1058,9 +1070,9 @@ export function ai(): HTMLElement {
   }
   keyInput.addEventListener('keydown', (e) => e.key === 'Enter' && void saveKey())
 
-  // ---- "Sign in with Google": AI Studio in a tab, then one click to take the copied key ----
+  // ---- "Get a key with Google": AI Studio in a tab, then one click to take the copied key ----
   const connectBox = h('div.pad.connect', { style: 'display:none' })
-  const connectBtn = button('Sign in with Google', async () => {
+  const connectBtn = button('Get a key with Google', async () => {
     await vx.invoke('ai.key.connect')
     showConnect(false)
   }, 'small primary')
@@ -1153,7 +1165,7 @@ export function ai(): HTMLElement {
     group(
       'Gemini API key',
       'key',
-      row('Sign in with Google', connectBtn, {
+      row('Get a key with Google', connectBtn, {
         help: 'Opens Google AI Studio in a new tab. Sign in with your Google account, create a key, click Copy, then come back here. Free, and takes about a minute.'
       }),
       connectBox,
@@ -1273,7 +1285,7 @@ export function shortcuts(): HTMLElement {
         ...ACTIONS.filter((a) => a.category === cat).map((a) => {
           const cur = s.shortcuts[a.id] ?? ''
           const btn = h(`button.kbd-btn${conflictIds.has(a.id) ? '.conflict' : ''}`, { title: conflictIds.has(a.id) ? 'This shortcut is used more than once' : 'Click to change' }, cur || '—')
-          btn.addEventListener('click', () => capture(btn, a.id))
+          btn.addEventListener('click', () => capture(btn, (sc) => set(`shortcuts.${a.id}`, sc)))
           return row(a.label, h('div.inline', btn, cur !== a.shortcut ? h('button.icon-btn', { title: `Reset to ${a.shortcut || 'none'}`, html: icons.reload, onclick: () => set(`shortcuts.${a.id}`, a.shortcut) }) : null))
         })
       )
@@ -1281,7 +1293,8 @@ export function shortcuts(): HTMLElement {
   )
 }
 
-function capture(btn: HTMLElement, id: string): void {
+/** Click-then-press key capture; `onSet("")` clears the shortcut. */
+function capture(btn: HTMLElement, onSet: (shortcut: string) => unknown): void {
   btn.textContent = 'Press keys…'
   btn.classList.add('capturing')
   void vx.invoke('shortcuts.capture', true)
@@ -1300,13 +1313,13 @@ function capture(btn: HTMLElement, id: string): void {
     }
     if (e.key === 'Backspace' || e.key === 'Delete') {
       done()
-      void set(`shortcuts.${id}`, '')
+      void onSet('')
       return
     }
     const sc = eventToShortcut(e)
     if (!sc || ['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return
     done()
-    void set(`shortcuts.${id}`, normalizeShortcut(sc))
+    void onSet(normalizeShortcut(sc))
   }
   window.addEventListener('keydown', onKey, true)
   btn.addEventListener('blur', () => {

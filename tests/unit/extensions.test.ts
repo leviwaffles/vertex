@@ -59,3 +59,28 @@ describe('extension URLs', () => {
     expect(extensionIdOf('https://ijobgnihakpjgpmbfiakhmleeigldhib/')).toBeNull()
   })
 })
+
+describe('extension shortcuts', () => {
+  it('reads declared commands and their Windows shortcuts', async () => {
+    const { extensionCommands } = await import('../../src/shared/extensions')
+    const cmds = extensionCommands({
+      commands: {
+        _execute_action: { suggested_key: { default: 'Alt+Shift+K' } },
+        toggle: { description: 'Toggle current site', suggested_key: { default: 'Alt+Shift+D', windows: 'Ctrl+Shift+Comma' } },
+        quiet: { description: 'No key' },
+        '../bad': { description: 'x' }
+      }
+    })
+    expect(cmds).toEqual([
+      { name: '_execute_action', description: 'Open the extension', suggested: 'Alt+Shift+K' },
+      { name: 'toggle', description: 'Toggle current site', suggested: 'Ctrl+Shift+,' },
+      { name: 'quiet', description: 'No key', suggested: '' }
+    ])
+  })
+
+  it('never binds a bare key', async () => {
+    const { normalizeExtShortcut } = await import('../../src/shared/extensions')
+    expect(normalizeExtShortcut('K')).toBe('')
+    expect(normalizeExtShortcut('alt+shift+d')).toBe('Alt+Shift+D')
+  })
+})

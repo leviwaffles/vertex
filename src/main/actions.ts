@@ -6,6 +6,7 @@ import { eventToShortcut, normalizeShortcut } from '@shared/shortcuts'
 import type { MenuItem } from '@shared/ipc'
 import { settings } from './settings'
 import { BrowserWin } from './window'
+import { hooks } from './hooks'
 import type { Tab } from './tab'
 import * as bookmarks from './bookmarks'
 import { closedTabs } from './state'
@@ -487,7 +488,7 @@ export function handleShortcut(win: BrowserWin, input: Electron.Input): boolean 
       return true
     }
   }
-  return false
+  return hooks.onExtensionShortcut?.(win, sc) ?? false
 }
 
 export async function openExternalPath(p: string): Promise<void> {
