@@ -383,6 +383,25 @@ export async function initExtensions(): Promise<void> {
   guardRouter(ext)
   ElectronChromeExtensions.handleCRXProtocol(s)
 
+  // Toolbar popups: the library shows a popup once Chromium reports the page's preferred size, but
+  // under Electron 45 that event doesn't arrive for the (still hidden) popup window, so it stayed
+  // invisible. If it's still hidden shortly after loading, measure the page and show it ourselves.
+  type Popup = { hidden: boolean; isDestroyed(): boolean; whenReady(): Promise<void>; setSize(s: { width: number; height: number }): void; updatePosition(): void; show(): void; browserWindow?: Electron.BrowserWindow }
+  ext.on('browser-action-popup-created', (popup: Popup) => {
+    void popup.whenReady().then(async () => {
+      await new Promise((r) => setTimeout(r, 200))
+      const wc = popup.browserWindow?.webContents
+      if (popup.isDestroyed() || !popup.hidden || !wc || wc.isDestroyed()) return
+      const size = (await wc
+        .executeJavaScript('(() => { const d = document.documentElement, b = document.body, r = b ? b.getBoundingClientRect() : { width: 0, height: 0 }; return { width: Math.ceil(Math.max(r.width, d.scrollWidth, b ? b.scrollWidth : 0)), height: Math.ceil(Math.max(r.height, d.scrollHeight, b ? b.scrollHeight : 0)) } })()')
+        .catch(() => null)) as { width: number; height: number } | null
+      if (popup.isDestroyed() || !popup.hidden) return
+      popup.setSize(size && size.width > 0 ? size : { width: 320, height: 400 })
+      popup.updatePosition()
+      popup.show()
+    })
+  })
+
   hooks.onTabView = (tab) => track(tab)
   hooks.onTabActivated = (tab) => {
     const wc = tab.wc
