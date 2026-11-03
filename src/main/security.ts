@@ -2,6 +2,7 @@
 import { app, session, shell, webContents, type Session, type WebContents } from 'electron'
 import { classifyUrl, hostOf } from '@shared/url'
 import { siteOfHost } from '@shared/safety'
+import { firefoxUserAgent, isGoogleSignIn } from '@shared/useragent'
 import type { PermissionKind } from '@shared/types'
 import { settings } from './settings'
 import { handleProtocol } from './protocol'
@@ -121,6 +122,11 @@ export function hardenSession(ses: Session): void {
     if (p.blockThirdPartyCookies && isThirdParty(details)) {
       delete headers['Cookie']
       delete headers['cookie']
+    }
+    // Google's sign-in page only: present as Firefox without Chromium client hints (see useragent.ts).
+    if (isGoogleSignIn(details.url)) {
+      for (const k of Object.keys(headers)) if (/^(user-agent|sec-ch-ua.*)$/i.test(k)) delete headers[k]
+      headers['User-Agent'] = firefoxUserAgent()
     }
     cb({ requestHeaders: headers })
   })

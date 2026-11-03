@@ -12,3 +12,20 @@ describe('user-agent', () => {
     expect(cleanUserAgent(chrome)).toBe(chrome)
   })
 })
+
+describe('Google sign-in identity', () => {
+  it('applies only to https://accounts.google.com', async () => {
+    const { isGoogleSignIn } = await import('../../src/shared/useragent')
+    expect(isGoogleSignIn('https://accounts.google.com/v3/signin/identifier?x=1')).toBe(true)
+    expect(isGoogleSignIn('http://accounts.google.com/')).toBe(false)
+    expect(isGoogleSignIn('https://mail.google.com/')).toBe(false)
+    expect(isGoogleSignIn('https://accounts.google.com.evil.example/')).toBe(false)
+    expect(isGoogleSignIn('https://evil.example/accounts.google.com')).toBe(false)
+  })
+
+  it('reports a current, already-released Firefox version', async () => {
+    const { firefoxUserAgent } = await import('../../src/shared/useragent')
+    expect(firefoxUserAgent(Date.UTC(2026, 10, 3))).toBe('Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:158.0) Gecko/20100101 Firefox/158.0')
+    expect(firefoxUserAgent(Date.UTC(2027, 10, 3))).toMatch(/Firefox\/17[01]\.0$/)
+  })
+})
