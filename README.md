@@ -145,6 +145,7 @@ Errors are shown in the panel for a missing or rejected key, rate limits, networ
 
 ## Security model
 
+- **User-agent**: websites see a standard Chromium user-agent (no "Electron" or app token, Chrome version reduced to its major number like Chrome does). Google and some other sites refuse sign-in from browsers that identify as Electron, so this is what lets you sign in to Gmail, YouTube, Google AI Studio and other Google sites in Vertex (`src/shared/useragent.ts`).
 - Every page runs with `contextIsolation`, `sandbox`, `nodeIntegration: false`, `webSecurity`, no `<webview>`.
 - **Web pages get no bridge at all.** Tabs share one preload, `src/preload/internal.ts`, which exposes APIs *only* when the top-level page is one of Vertex's own `vertex://` pages. Main re-checks the sender on every call (`src/main/ipc.ts`): the frame must be the main frame, the URL must be the right `vertex://` host, and each method lists the senders allowed to call it (`src/shared/ipc.ts → PERMISSIONS`). Arguments are validated in main.
 - **Local files**: web pages can't navigate to `file://`, embed it, or load it as a subresource (`security.ts → onBeforeRequest`); you can still open a file yourself from the address bar. `vertex://` only serves Vertex's own bundled files with a strict CSP and path-traversal protection (`protocol.ts → safeJoin`); your background images are only served to Vertex pages. The File System Access API, USB/HID/serial and other device APIs are denied.

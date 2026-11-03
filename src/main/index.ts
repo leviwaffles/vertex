@@ -13,6 +13,7 @@ import { initBrowser, restoreOrOpen } from './browser'
 import { initAdblock } from './adblock'
 import { initUpdater } from './updater'
 import { urlFromArgs } from './defaultBrowser'
+import { cleanUserAgent } from '@shared/useragent'
 import { currentWindow, openUrl, runAction } from './actions'
 import { BrowserWin } from './window'
 
@@ -21,6 +22,8 @@ if (!app.isPackaged && process.env.VERTEX_PROFILE) app.setPath('userData', proce
 
 app.setAppUserModelId('com.vertex.browser')
 registerSchemePrivileges()
+// Websites see a standard Chromium user-agent (Google blocks sign-in from ones that say "Electron").
+app.userAgentFallback = cleanUserAgent(app.userAgentFallback)
 
 const L = (m: string) => process.env.VERTEX_DEBUG && process.stdout.write(`[q] ${m}\n`)
 
