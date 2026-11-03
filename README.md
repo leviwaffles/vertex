@@ -115,9 +115,17 @@ A side panel that answers questions about the current page with Google's Gemini.
 
 ### Add an API key
 
-1. Go to [Google AI Studio → API keys](https://aistudio.google.com/apikey), sign in, and choose **Create API key**.
-2. In Vertex, open **Settings → AI**, paste the key and press **Save**. **Test key** checks it against the selected model.
-3. Pick a model (default **Gemini 3.8 Flash**; Flash-Lite is faster and cheaper, and any Gemini model id can be typed in) and a default analysis mode.
+The quick way, **Sign in with Google**:
+
+1. Open **Settings → AI** (or click **Set up with Google** in the panel) and click **Sign in with Google**. Google AI Studio opens in a new tab.
+2. Sign in with your Google account, click **Create API key** (let it create a project if it asks), then click **Copy** next to the key.
+3. Come back to the Settings tab: it shows **Found a Gemini key on your clipboard**. Click **Use this key**. Vertex saves it encrypted and clears it from the clipboard.
+
+Vertex only checks the clipboard for 15 minutes after you click **Sign in with Google**, only while the Settings page is on screen, and only to see whether a Google key (`AIza…`) is there; the key itself goes straight from the clipboard to encrypted storage in the main process, never to the page.
+
+Or paste a key yourself: get one at [Google AI Studio → API keys](https://aistudio.google.com/apikey), paste it under **Or paste a key** and press **Save**. **Test key** checks it against the selected model.
+
+Then pick a model (default **Gemini 3.8 Flash**; Flash-Lite is faster and cheaper, and any Gemini model id can be typed in) and a default analysis mode.
 
 Gemini API usage may be billed or rate-limited by Google according to your key's plan.
 

@@ -55,6 +55,25 @@ function readKey(): string | null {
 }
 
 const hasKey = () => fs.existsSync(keyFile())
+
+function saveKey(key: string): { ok: boolean; message: string } {
+  if (!looksLikeApiKey(key)) return { ok: false, message: 'That doesn’t look like a Gemini API key. Copy it again from Google AI Studio.' }
+  if (!safeStorage.isEncryptionAvailable()) return { ok: false, message: 'Windows encryption isn’t available, so Vertex won’t store the key.' }
+  fs.writeFileSync(keyFile(), safeStorage.encryptString(key), { mode: 0o600 })
+  broadcast('aiKey', keyStatus())
+  pushAll()
+  return { ok: true, message: 'API key saved (encrypted with your Windows account).' }
+}
+
+const AI_STUDIO_KEYS = 'https://aistudio.google.com/apikey'
+/** How long after clicking "Sign in with Google" Settings may check the clipboard for the new key. */
+const CONNECT_WINDOW = 15 * 60_000
+let connectUntil = 0
+/** Google AI Studio keys start with "AIza". */
+const isStudioKey = (text: string) => {
+  const t = text.trim()
+  return t.startsWith('AIza') && looksLikeApiKey(t)
+}
 const keyStatus = () => ({ set: hasKey(), encryption: safeStorage.isEncryptionAvailable() })
 
 function client(apiKey: string): GoogleGenAI {
@@ -402,14 +421,32 @@ export function initAi(): void {
 
   // ---- key management (Settings → AI only) ----
   handle('ai.key.status', () => keyStatus())
-  handle('ai.key.set', (_c, raw) => {
-    const key = v.str(raw, 300).trim()
-    if (!looksLikeApiKey(key)) return { ok: false, message: 'That doesn’t look like a Gemini API key. Copy it again from Google AI Studio.' }
-    if (!safeStorage.isEncryptionAvailable()) return { ok: false, message: 'Windows encryption isn’t available, so Vertex won’t store the key.' }
-    fs.writeFileSync(keyFile(), safeStorage.encryptString(key), { mode: 0o600 })
-    broadcast('aiKey', keyStatus())
-    pushAll()
-    return { ok: true, message: 'API key saved (encrypted with your Windows account).' }
+  handle('ai.key.set', (_c, raw) => saveKey(v.str(raw, 300).trim()))
+
+  // "Sign in with Google": open AI Studio (you sign in and create a key there), then offer to take
+  // the key you copy. The clipboard is only looked at during this flow, only when Settings asks
+  // (while it's on screen), and the key itself never goes to the page: Settings just learns that a
+  // key-shaped value is there, and main reads and saves it when you click "Use this key".
+  handle('ai.key.connect', (c) => {
+    connectUntil = Date.now() + CONNECT_WINDOW
+    const win = winFor(c.sender)
+    const opener = win.tabs.find((t) => t.wc === c.sender)
+    win.newTab(AI_STUDIO_KEYS, { opener })
+  })
+  handle('ai.key.clipboard', async () => {
+    if (Date.now() > connectUntil) return { active: false, found: false }
+    return { active: true, found: isStudioKey(await clipboard.readText()) }
+  })
+  handle('ai.key.useClipboard', async () => {
+    if (Date.now() > connectUntil) return { ok: false, message: 'Click “Sign in with Google” again to continue.' }
+    const text = (await clipboard.readText()).trim()
+    if (!isStudioKey(text)) return { ok: false, message: 'There’s no Gemini key on the clipboard. Click Copy next to your key in AI Studio.' }
+    const r = saveKey(text)
+    if (r.ok) {
+      connectUntil = 0
+      clipboard.clear() // don't leave the key lying around on the clipboard
+    }
+    return r
   })
   handle('ai.key.clear', () => {
     try {

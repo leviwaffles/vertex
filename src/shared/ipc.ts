@@ -212,6 +212,9 @@ export interface Api {
   'ai.key.set': [[key: string], { ok: boolean; message: string }]
   'ai.key.clear': [[], void]
   'ai.key.test': [[], { ok: boolean; message: string }]
+  'ai.key.connect': [[], void]
+  'ai.key.clipboard': [[], { active: boolean; found: boolean }]
+  'ai.key.useClipboard': [[], { ok: boolean; message: string }]
 }
 
 /** One message from the panel. The page parts are re-validated in main before anything is sent. */
@@ -345,7 +348,10 @@ export const PERMISSIONS: Record<ApiMethod, SenderKind[]> = {
   'ai.key.status': ['settings'],
   'ai.key.set': ['settings'],
   'ai.key.clear': ['settings'],
-  'ai.key.test': ['settings']
+  'ai.key.test': ['settings'],
+  'ai.key.connect': ['settings'],
+  'ai.key.clipboard': ['settings'],
+  'ai.key.useClipboard': ['settings']
 }
 
 /** Events pushed from main. */
