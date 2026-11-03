@@ -207,3 +207,11 @@ html, body { height: 100%; overflow: hidden; user-select: none; background: var(
 .ai-dock .resizer:hover::after { content: ''; position: absolute; top: 30%; bottom: 30%; left: 3px; width: 2px; border-radius: 2px; background: var(--a-aiPanel); opacity: .6; }
 #app.zen .ai-dock { display: none; }
 .toolbar .tb-btn.tb-ai.active { color: var(--a-aiPanel); }
+
+/* Extension toolbar buttons (<browser-action-list>, from electron-chrome-extensions) */
+.ext-actions { display: flex; align-items: center; gap: 2px; flex: none; }
+.ext-actions::part(action) { width: 30px; height: 30px; border-radius: var(--radius-sm); background-color: transparent; background-size: 16px; transition: background-color var(--dur); }
+.ext-actions::part(action):hover { background-color: var(--hover); }
+.ext-actions { --browser-action-badge-outline: var(--bg); }
+/* An extension's own badge color (set inline) wins; otherwise the Badges accent. */
+.ext-actions::part(badge) { font-family: 'IBM Plex Mono', monospace; font-size: 9px; line-height: 12px; min-width: 12px; text-align: center; border-radius: 6px; padding: 0 3px; bottom: 2px; right: 1px; background-color: var(--a-badges); color: var(--on-a-badges); }

@@ -382,6 +382,7 @@ export function defaultSettings(): Settings {
       panelOpen: false,
       panelWidth: 380
     },
+    extensions: { enabled: true },
     shortcuts: { ...DEFAULT_SHORTCUTS },
     sites: {},
     icons: { themed: false },

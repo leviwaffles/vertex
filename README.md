@@ -9,6 +9,7 @@ A minimal, deeply customizable desktop browser for Windows, built on Electron. *
 - **Reading and finding**: reader mode (F9) with font, size and width controls; tab search across all windows (Ctrl+Shift+E, Del closes a tab); per-site dark mode (Ctrl+Alt+D).
 - **Passwords**: save and fill sign-ins from the key in the address bar (Ctrl+Alt+K), suggest strong passwords, manage them in Settings → Passwords.
 - **AI panel** (Ctrl+Shift+A): ask Google Gemini about the page you're on, using its text, a screenshot of what's visible, or both. Streams answers, keeps a conversation per tab, and never sends anything until you press send. See [AI panel](#ai-panel-gemini).
+- **Extensions**: install Chrome Web Store extensions (Manifest V3) with a Vertex prompt that lists what each can access; toolbar buttons, popups and right-click items work. See [Extensions](#extensions).
 - **Protection**: dangerous-site warnings from public phishing and malware lists, optional approval for each download.
 
 UI typeface: IBM Plex Mono (bundled, SIL OFL 1.1).
@@ -151,6 +152,30 @@ Before you send, chips above the input show exactly what will go with your messa
 
 Errors are shown in the panel for a missing or rejected key, rate limits, network problems, safety-filter blocks and unavailable models.
 
+## Extensions
+
+Chrome Web Store extensions, built on [`electron-chrome-extensions`](https://github.com/samuelmaddock/electron-browser-shell) (chrome.* APIs, toolbar actions, popups, context menus) and `electron-chrome-web-store` (installs and updates), both MIT.
+
+- **Install**: open the Chrome Web Store (Settings → Extensions → *Open Chrome Web Store*, or the puzzle-piece menu in the toolbar), click **Add to Chrome**, and Vertex shows what the extension can access in plain words before anything is downloaded. Only Manifest V3 extensions install.
+- **Use**: extension buttons appear next to the address bar (click for the popup); the puzzle-piece menu turns extensions on/off and opens **Manage extensions**. Extension items appear at the bottom of the right-click menu.
+- **Manage**: Settings → Extensions lists each extension with its access, an on/off switch, *Options* and *Remove*, plus a master switch for all extensions.
+
+### How extensions are locked down
+
+- **Where they run**: only in normal windows of the main browser session. Never in private windows (their toolbars don't show extensions, and calls from them are refused) or isolated workspaces.
+- **Never on Vertex itself**: Chrome match patterns don't cover the `vertex:` scheme, so content scripts and script/CSS injection can't reach Vertex's pages, the browser UI or the AI panel; Vertex's policy also refuses to inject CSS into, or report the address of, any non-web tab.
+- **Where installs come from**: only the exact origin `https://chromewebstore.google.com` (the library would also accept look-alike domains such as `chromewebstore.google.com.example`). Packages are downloaded from Google over HTTPS. No unpacked or sideloaded extensions.
+- **What you approved is enforced**: Vertex records the access you approved (`extensions.json`). An extension folder that appears without going through the prompt, or an automatic update that asks for more access, stays off and shows *Needs your approval* in Settings. Runtime `chrome.permissions.request` calls ask you first.
+- **A policy in front of every extension API call** (`src/main/extensions.ts`):
+  - the caller must really be that extension (the library trusts the id a page claims; Vertex checks it against the calling page or service worker);
+  - native messaging (talking to programs on your PC) is blocked;
+  - `chrome.cookies` needs the *cookies* permission and access to that site;
+  - `tabs.insertCSS` needs access to the page;
+  - tab addresses and titles are hidden unless the extension has the *tabs* permission or access to that site;
+  - extensions can open only web pages and their own pages, never `vertex://`, `file://` or other schemes.
+- **Navigation**: web pages can't navigate a tab to an extension page, and an extension's pages can only open its own pages.
+- Extensions can still read and change every site they're granted, like in Chrome. Only install ones you trust.
+
 ## Security model
 
 - **User-agent**: websites see a standard Chromium user-agent (no "Electron" or app token, Chrome version reduced to its major number like Chrome does). Google's sign-in page (`accounts.google.com`, HTTPS only) still refuses Chromium browsers it doesn't recognise, so for that one host Vertex sends a current Firefox user-agent and no `Sec-CH-UA` client hints, the approach other Electron browsers use. That lets you sign in to Gmail, YouTube, Google AI Studio and "Continue with Google" on other sites. Google could change its checks at any time (`src/shared/useragent.ts`, `security.ts`).
@@ -185,6 +210,7 @@ src/
     threats.ts     dangerous-site lists (download, cache, lookup)
     passwords.ts   encrypted saved sign-ins, fill/save/generate
     reader.ts      Readability extraction for reader mode
+    extensions.ts  Chrome Web Store extensions + the security policy in front of them
     ai.ts          AI panel: Gemini requests, per-tab chats, encrypted API key
     pagecapture.ts page text + screenshot capture for the AI panel
     history.ts bookmarks.ts downloads.ts adblock.ts importer.ts updater.ts defaultBrowser.ts palette.ts
@@ -200,7 +226,7 @@ build/           icon.ico, installer.nsh
 tests/           unit (Vitest), e2e (Playwright)
 ```
 
-Data lives in `%APPDATA%\Vertex`: `settings.json`, `bookmarks.json`, `session.json`, `downloads.json`, `history.sqlite`, `logins.json` (encrypted), `ai-key.bin` (encrypted), `threat-lists.json`, `backgrounds/`.
+Data lives in `%APPDATA%\Vertex`: `settings.json`, `bookmarks.json`, `session.json`, `downloads.json`, `history.sqlite`, `logins.json` (encrypted), `ai-key.bin` (encrypted), `threat-lists.json`, `Extensions/` and `extensions.json` (approved access), `backgrounds/`.
 
 ### Adding things
 
@@ -211,7 +237,7 @@ Data lives in `%APPDATA%\Vertex`: `settings.json`, `bookmarks.json`, `session.js
 
 ## Known limitations
 
-- Electron doesn't support Chrome extensions fully, so Vertex has none.
+- Extensions: Vertex supports Chrome Web Store (Manifest V3) extensions, but some Chrome extension APIs aren't available in Electron (for example `chrome.webRequest` listeners, `chrome.commands`, parts of `chrome.tabs`), so some extensions only partly work. Password managers that need their desktop app (native messaging) can't connect, by design.
 - Ad blocking is network-only (no cosmetic filtering), by design: it keeps web pages free of injected scripts.
 - Search-engine suggestions aren't fetched while typing (privacy); suggestions come from your history, bookmarks and open tabs.
 - Snap layouts on hover need the native title bar buttons (default). With custom buttons, use Win+Z.

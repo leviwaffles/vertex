@@ -22,7 +22,7 @@ const devUrl = () => process.env['ELECTRON_RENDERER_URL']
 const htmlFor = (host: string) => (host === 'chrome' || host === 'overlay' || host === 'aipanel' ? `${host}/index.html` : `pages/${host}/index.html`)
 
 const CSP =
-  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: vertex:; " +
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: vertex: crx:; " +
   "font-src 'self'; connect-src 'self'; media-src 'self' blob:; frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
 
 /**

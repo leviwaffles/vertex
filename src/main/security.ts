@@ -3,6 +3,7 @@ import { app, session, shell, webContents, type Session, type WebContents } from
 import { classifyUrl, hostOf } from '@shared/url'
 import { siteOfHost } from '@shared/safety'
 import { firefoxUserAgent, isGoogleSignIn } from '@shared/useragent'
+import { sameExtension } from '@shared/extensions'
 import type { PermissionKind } from '@shared/types'
 import { settings } from './settings'
 import { handleProtocol } from './protocol'
@@ -171,6 +172,10 @@ export function guardNavigation(from: string, to: string, isMainFrame: boolean, 
   if (target === 'internal') return source === 'internal' && isMainFrame
   if (target === 'file') return source === 'file' || (userInitiated && isMainFrame && source !== 'web')
   if (target === 'external') return false // handled by openExternalSafely after confirming
+  // An extension's pages may navigate within that extension; web and Vertex pages can't send a tab there
+  // (Vertex itself opens them with Tab.load, e.g. an extension's options page).
+  if (target === 'extension') return source === 'extension' && sameExtension(from, to)
+  if (source === 'extension' && target !== 'web') return false
   return true
 }
 

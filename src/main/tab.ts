@@ -2,6 +2,7 @@
 import { app, WebContentsView, type NavigationEntry, type Session, type WebContents } from 'electron'
 import path from 'node:path'
 import { classifyUrl, hostOf, isInternalUrl, NEWTAB_URL } from '@shared/url'
+import { sameExtension } from '@shared/extensions'
 import type { TabState } from '@shared/types'
 import { guardNavigation, openExternalSafely, webPrefs } from './security'
 import { settings } from './settings'
@@ -78,6 +79,7 @@ export class Tab {
 
   setHost(host: TabHost): void {
     this.host = host
+    hooks.onTabView?.(this)
   }
 
   private restoreOrLoad(): void {
@@ -99,6 +101,7 @@ export class Tab {
     this.host.attachView(this)
     this.wire(this.view.webContents)
     this.view.webContents.setAudioMuted(this.muted)
+    hooks.onTabView?.(this)
   }
 
   /** Navigate to a URL that the user (or the browser) asked for. */
@@ -253,6 +256,11 @@ export class Tab {
         return { action: 'deny' }
       }
       if (verdict === 'blocked' || verdict === 'file' || (verdict === 'internal' && !fromInternal)) return { action: 'deny' }
+      if (verdict === 'extension') {
+        // Only an extension's own pages may open more of its pages.
+        if (sameExtension(url, wc.getURL())) this.host.onTabOpenRequest(url, { background: disposition === 'background-tab', opener: this })
+        return { action: 'deny' }
+      }
       if (verdict === 'internal') {
         this.host.onTabOpenRequest(url, { background: disposition === 'background-tab', opener: this })
         return { action: 'deny' }
@@ -402,7 +410,7 @@ export class Tab {
   secureState(): TabState['secure'] {
     if (this.url.startsWith('vertex:')) return 'internal'
     if (this.url.startsWith('file:')) return 'file'
-    if (this.url.startsWith('https:')) return 'secure'
+    if (this.url.startsWith('https:') || this.url.startsWith('chrome-extension:')) return 'secure'
     return 'insecure'
   }
 

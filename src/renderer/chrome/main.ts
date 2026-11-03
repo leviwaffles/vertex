@@ -205,6 +205,19 @@ function buildToolbar(mode: 'top' | 'bottom' | 'merged'): HTMLElement {
         break
       case 'address':
         bar.append(address)
+        // Extension buttons (Chrome Web Store extensions) and their menu; never in private windows.
+        if (st.settings.extensions.enabled && !win.private && customElements.get('browser-action-list')) {
+          const list = document.createElement('browser-action-list')
+          list.setAttribute('alignment', mode === 'bottom' ? 'top left' : 'bottom left')
+          list.className = 'ext-actions'
+          bar.append(
+            list,
+            btn('extensions', icons.puzzle, 'Extensions', async (e) => {
+              const el = e.currentTarget as Element
+              openMenu(el, 'extensions', await vx.invoke('extensions.menu'))
+            })
+          )
+        }
         break
       case 'bookmark':
         bar.append(btn('bookmarks', icons.star, 'Bookmarks', () => vx.invoke('action.run', 'open.bookmarks')))
@@ -963,7 +976,7 @@ function updateTaskbarIcon(): void {
 // ---------- boot ----------
 function computeLayoutKey(): string {
   const s = st.settings
-  return JSON.stringify([s.layout.tabPosition, s.layout.addressBar, s.layout.toolbar, s.layout.bookmarksBar, s.layout.sidebarWidth, s.appearance.titleBarButtons, s.ai.enabled, s.ai.panelWidth, win.ai?.open, win.ai?.side, win.zen, win.fullscreen, win.private, win.workspaceId, s.workspaces.map((w) => w.name + w.id), theme.accents.accents, theme.dark, s.appearance.uiScale])
+  return JSON.stringify([s.layout.tabPosition, s.layout.addressBar, s.layout.toolbar, s.layout.bookmarksBar, s.layout.sidebarWidth, s.appearance.titleBarButtons, s.ai.enabled, s.ai.panelWidth, win.ai?.open, win.ai?.side, s.extensions.enabled, win.zen, win.fullscreen, win.private, win.workspaceId, s.workspaces.map((w) => w.name + w.id), theme.accents.accents, theme.dark, s.appearance.uiScale])
 }
 
 function refresh(): void {

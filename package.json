@@ -30,6 +30,8 @@
     "@google/genai": "2.30.0",
     "@mozilla/readability": "0.6.0",
     "dompurify": "3.4.16",
+    "electron-chrome-extensions": "4.10.0",
+    "electron-chrome-web-store": "0.13.0",
     "electron-updater": "6.8.11",
     "marked": "18.1.1",
     "tldts": "7.4.19"

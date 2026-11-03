@@ -388,12 +388,19 @@ export interface PageMenuContext {
   srcURL: string
   selectionText: string
   misspelledWord: string
+  /** Items extensions added with chrome.contextMenus (run in main when picked). */
+  ext?: Electron.MenuItem[]
 }
 
 export function runPageMenu(win: BrowserWin, id: string, ctx: PageMenuContext): void {
   const tab = win.tabs.find((t) => t.id === ctx.tabId)
   const wc = tab?.wc
   if (!tab || !wc) return
+  if (id.startsWith('ext:')) {
+    const item = ctx.ext?.[Number(id.slice(4))]
+    if (item?.click) (item.click as () => void)()
+    return
+  }
   if (id.startsWith('ctx.spell:')) return wc.replaceMisspelling(id.slice(10))
   switch (id) {
     case 'ctx.addWord':

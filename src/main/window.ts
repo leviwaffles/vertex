@@ -307,6 +307,7 @@ export class BrowserWin implements TabHost {
     this.activeId = id
     tab.lastActive = Date.now()
     if (tab.sleeping) tab.wake()
+    hooks.onTabActivated?.(tab)
     if (this.split && this.split.leftId !== id && this.split.rightId !== id) this.split = null
     this.layout()
     if (prev && prev !== tab && !this.split) this.fadeInContent()

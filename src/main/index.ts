@@ -8,6 +8,7 @@ import { initBookmarks, flushBookmarks } from './bookmarks'
 import { initDownloads, flushDownloads } from './downloads'
 import { initPasswords, flushPasswords } from './passwords'
 import { initAi } from './ai'
+import { initExtensionIpc, initExtensions } from './extensions'
 import { hardenDefaultSessions } from './security'
 import { initBrowser, restoreOrOpen } from './browser'
 import { initAdblock } from './adblock'
@@ -51,6 +52,8 @@ if (!app.requestSingleInstanceLock()) {
     hardenDefaultSessions()
     initBrowser()
     initAi()
+    initExtensionIpc()
+    void initExtensions().catch((err) => console.error('extensions failed to start', err))
     restoreOrOpen(urlFromArgs(process.argv))
     void initAdblock()
     void initUpdater()

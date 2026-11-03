@@ -16,6 +16,7 @@ import { closedTabs } from './state'
 import { setPermissionAsker, setThreatGate } from './security'
 import { allowHostForSession, initThreats, threatFor, threatStatus, updateThreatLists } from './threats'
 import { getArticle } from './reader'
+import { extensionContextItems, runExtensionsMenu } from './extensions'
 import { copyPassword, detectLogin, fillLogin, generateForPage, listLogins, pageLogins, removeLogin, saveFromPage } from './passwords'
 import type { Tab } from './tab'
 import { handleShortcut, setShortcutCapture, openInternal, openUrl, pageMenu, runAction, runPageMenu, currentWindow, type PageMenuContext } from './actions'
@@ -122,7 +123,20 @@ export function initBrowser(): void {
   hooks.onContextMenu = (win, tab, p) => {
     const items = pageMenu(tab, p)
     const view = tab.view?.getBounds() ?? { x: 0, y: 0 }
-    const ctx: PageMenuContext = { tabId: tab.id, x: p.x, y: p.y, linkURL: p.linkURL, srcURL: p.srcURL, selectionText: p.selectionText, misspelledWord: p.misspelledWord }
+    // Extension items (chrome.contextMenus), flattened one level: "Extension › item".
+    const ext: Electron.MenuItem[] = []
+    if (tab.wc) {
+      for (const it of extensionContextItems(tab.wc, p)) {
+        const subs = it.submenu?.items.filter((s) => s.type !== "separator") ?? []
+        if (subs.length) for (const s of subs) ext.push(Object.assign(s, { label: `${it.label} › ${s.label}` }))
+        else if (it.type !== "separator") ext.push(it)
+      }
+    }
+    if (ext.length) {
+      if (items.length) items.push({ id: "sep-ext", label: "", separator: true })
+      ext.slice(0, 20).forEach((it, i) => items.push({ id: `ext:${i}`, label: String(it.label).slice(0, 80), disabled: !it.enabled }))
+    }
+    const ctx: PageMenuContext = { tabId: tab.id, x: p.x, y: p.y, linkURL: p.linkURL, srcURL: p.srcURL, selectionText: p.selectionText, misspelledWord: p.misspelledWord, ext }
     win.menuContext = ctx
     void win.openOverlay({ kind: 'menu', anchor: { x: view.x + p.x, y: view.y + p.y, width: 0, height: 0 }, payload: { menu: 'page', items } })
   }
@@ -460,6 +474,7 @@ function registerHandlers(): void {
     const id = v.str(itemId, 8192)
     w.closeOverlay()
     if (menu === 'page') return runPageMenu(w, id, w.menuContext as PageMenuContext)
+    if (menu === 'extensions') return runExtensionsMenu(w, id)
     if (id.startsWith('url:')) {
       const url = id.slice(4)
       const a = w.active
