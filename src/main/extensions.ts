@@ -14,12 +14,14 @@
 //    open vertex://, file:// or other non-web pages.
 //  - Extensions can never touch Vertex's own pages (vertex://), the browser UI or the AI panel:
 //    Chrome match patterns don't cover the vertex: scheme, and the policy refuses those tabs.
-import { app, session as electronSession, webContents as allWebContents, type WebContents } from 'electron'
+import { app, ipcMain, session as electronSession, webContents as allWebContents, type WebContents } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
 import { ElectronChromeExtensions } from 'electron-chrome-extensions'
 import { installChromeWebStore, loadAllExtensions, uninstallExtension } from 'electron-chrome-web-store'
-import { BLOCKED_PERMISSIONS, describeAccess, extensionIdOf, grantedAccess, hasHostAccess, isExtensionId, newAccess, type ExtManifest } from '@shared/extensions'
+import { BLOCKED_PERMISSIONS, describeAccess, extensionCommands, extensionIdOf, grantedAccess, hasHostAccess, isExtensionId, newAccess, type ExtManifest } from '@shared/extensions'
+import { normalizeShortcut } from '@shared/shortcuts'
+import { ACTIONS } from '@shared/defaults'
 import type { ExtensionInfo } from '@shared/types'
 import type { MenuItem } from '@shared/ipc'
 import { NEWTAB_URL } from '@shared/url'
@@ -28,6 +30,8 @@ import { handle, broadcast } from './ipc'
 import { settings } from './settings'
 import { hooks } from './hooks'
 import { openInternal } from './actions'
+import { offscreen } from './testmode'
+import { setOpenInTab } from './security'
 import { BrowserWin } from './window'
 import type { Tab } from './tab'
 
@@ -36,6 +40,7 @@ export const WEB_STORE_URL = 'https://chromewebstore.google.com/category/extensi
 const extensionsDir = () => dataPath('Extensions')
 /** Development builds only: a local extension folder to load as if installed (used by tests). */
 const testDir = !app.isPackaged ? process.env.VERTEX_TEST_EXTENSION : undefined
+let testId = ''
 const samePath = (a: string, b: string) => {
   const real = (p: string) => {
     try {
@@ -55,6 +60,8 @@ interface Approval {
   installedAt: number
   /** An update or a stray folder asks for access you haven't approved; not loaded until you do. */
   pending?: { version: string; access: string[] }
+  /** Your own keyboard shortcuts for its commands ("" turns one off); otherwise its suggested ones. */
+  shortcuts?: Record<string, string>
 }
 let approvals: JsonStore<Record<string, Approval>>
 let ext: ElectronChromeExtensions | null = null
@@ -73,6 +80,7 @@ function vet(e: Electron.Extension): void {
   const access = grantedAccess(m)
   const unload = (): void => void setImmediate(() => ses().extensions.removeExtension(id))
   if ((m.manifest_version ?? 2) < 3) return unload()
+  if (testDir && samePath(e.path, testDir)) testId = id
   if (testDir && samePath(e.path, testDir) && !approvals.data[id])
     approvals.data[id] = { name: String(m.name ?? id), version: String(m.version ?? ''), access, enabled: true, installedAt: Date.now() }
   const a = approvals.data[id]
@@ -96,7 +104,11 @@ function vet(e: Electron.Extension): void {
 }
 
 // ---------- policy in front of every extension API call ----------
-type Router = { onExtensionMessage: (event: RouterEvent, extensionId: string | undefined, handler: string, ...args: unknown[]) => Promise<unknown> }
+type Router = {
+  onExtensionMessage: (event: RouterEvent, extensionId: string | undefined, handler: string, ...args: unknown[]) => Promise<unknown>
+  sendEvent: (target: string | undefined, name: string, ...args: unknown[]) => void
+  listeners: Map<string, { extensionId: string }[]>
+}
 type RouterEvent = { type: 'frame' | 'service-worker'; sender?: WebContents; senderFrame?: Electron.WebFrameMain | null; serviceWorker?: { scope: string } }
 
 const originOf = (u: string | undefined) => {
@@ -132,8 +144,35 @@ function redactTabs(x: unknown, access: string[]): unknown {
   return o
 }
 
+/**
+ * What an extension may receive in an event. The library broadcasts events to every listening extension
+ * with no permission check, which would hand cookie values (cookies.onChanged) and every tab's address
+ * and title (tabs., windows., webNavigation.) to extensions that never asked for them.
+ */
+function eventFor(id: string, name: string, args: unknown[]): unknown[] | null {
+  const access = accessOf(id)
+  if (name === 'cookies.onChanged') {
+    const domain = String((args[0] as { cookie?: { domain?: string } })?.cookie?.domain ?? '').replace(/^\./, '')
+    if (!access.includes('cookies') || !domain || !hasHostAccess(access, `https://${domain}/`)) return null
+    return args
+  }
+  if (/^(tabs|windows|webNavigation)\./.test(name)) return args.map((a) => redactTabs(a, access))
+  // Events from a click or shortcut on the extension itself: activeTab grants that tab, like Chrome.
+  if (/^(browserAction\.onClicked|contextMenus\.onClicked|commands\.onCommand)$/.test(name))
+    return access.includes('activeTab') ? args : args.map((a) => redactTabs(a, access))
+  return args
+}
+
 function guardRouter(instance: ElectronChromeExtensions): void {
   const router = (instance as unknown as { ctx: { router: Router } }).ctx.router
+  const send = router.sendEvent.bind(router)
+  router.sendEvent = (target, name, ...args) => {
+    const ids = target ? [target] : [...new Set((router.listeners.get(name) ?? []).map((l) => l.extensionId))]
+    for (const id of ids) {
+      const safe = eventFor(id, name, args)
+      if (safe) send(id, name, ...safe)
+    }
+  }
   const original = router.onExtensionMessage.bind(router)
   router.onExtensionMessage = async (event, extensionId, name, ...args) => {
     // 1. Who's calling? Extensions must be who they say; the only other caller is Vertex's toolbar.
@@ -174,6 +213,14 @@ function guardRouter(instance: ElectronChromeExtensions): void {
 }
 
 // ---------- tabs ----------
+/** Open a URL as a tab in a normal (non-private) Vertex window. */
+function openInTab(url: string): void {
+  const last = BrowserWin.lastFocused
+  const w = last && !last.isPrivate ? last : [...BrowserWin.all].find((x) => !x.isPrivate)
+  if (w) w.newTab(url)
+  else new BrowserWin({ url })
+}
+
 function findTab(wc: WebContents): { win: BrowserWin; tab: Tab } | null {
   for (const w of BrowserWin.all) {
     const tab = w.tabs.find((t) => t.wc === wc)
@@ -224,6 +271,91 @@ async function beforeInstall(d: { id: string; localizedName: string; manifest: E
 }
 
 // ---------- management ----------
+// ---------- keyboard shortcuts (chrome.commands) ----------
+// The library reads an extension's commands but never binds keys. Vertex does: each command gets
+// your shortcut or the extension's suggested one; Vertex's own shortcuts always win (as in Chrome),
+// and a press sends the extension the same commands.onCommand event Chrome would.
+type Binding = { id: string; name: string }
+let bindings = new Map<string, Binding>()
+
+/** The Vertex action already using a shortcut, if any. */
+function vertexActionFor(key: string): string | undefined {
+  const map = settings.value.shortcuts
+  const id = Object.keys(map).find((a) => map[a] && normalizeShortcut(map[a]) === key)
+  return id ? ACTIONS.find((a) => a.id === id)?.label ?? id : undefined
+}
+
+function commandsOf(id: string, e: Electron.Extension | undefined): NonNullable<ExtensionInfo['commands']> {
+  if (!e) return []
+  const own = approvals.data[id]?.shortcuts ?? {}
+  return extensionCommands(e.manifest).map((c) => {
+    const shortcut = c.name in own ? own[c.name] : c.suggested
+    const taken = shortcut ? vertexActionFor(shortcut) : undefined
+    const other = !taken && shortcut ? bindings.get(shortcut) : undefined
+    return {
+      name: c.name,
+      description: c.description,
+      shortcut,
+      conflict: taken ? `Used by Vertex: ${taken}` : other && other.id !== id ? 'Used by another extension' : undefined
+    }
+  })
+}
+
+function rebuildBindings(): void {
+  const next = new Map<string, Binding>()
+  if (settings.value.extensions.enabled)
+    for (const e of ses().extensions.getAllExtensions()) {
+      const own = approvals.data[e.id]?.shortcuts ?? {}
+      for (const c of extensionCommands(e.manifest)) {
+        const key = c.name in own ? own[c.name] : c.suggested
+        if (key && !vertexActionFor(key) && !next.has(key)) next.set(key, { id: e.id, name: c.name })
+      }
+    }
+  bindings = next
+}
+
+/** A key press Vertex didn't use: run an extension command bound to it. True if one ran. */
+function runShortcut(win: BrowserWin, key: string): boolean {
+  const b = bindings.get(key)
+  if (!b || !ext || win.isPrivate) return false
+  const wc = win.active?.wc
+  if (!wc || wc.session !== ses()) return false
+  const inner = ext as unknown as {
+    api: { browserAction: { activateClick(d: unknown): void } }
+    ctx: { router: { sendEvent(id: string, name: string, ...args: unknown[]): void }; store: { tabDetailsCache: Map<number, unknown> } }
+  }
+  if (b.name === '_execute_action' || b.name === '_execute_browser_action') {
+    // Open its popup under its toolbar button (or the top-right corner if the button isn't shown).
+    void win.win.webContents
+      .executeJavaScript(`(() => { const el = document.querySelector('browser-action-list')?.shadowRoot?.getElementById(${JSON.stringify(b.id)}); const r = el?.getBoundingClientRect(); return r ? { x: r.left, y: r.top, width: r.width, height: r.height } : null })()`)
+      .catch(() => null)
+      .then((rect) => {
+        const [w] = win.win.getContentSize()
+        try {
+          inner.api.browserAction.activateClick({ eventType: 'click', extensionId: b.id, tabId: wc.id, anchorRect: rect ?? { x: w - 120, y: 40, width: 30, height: 30 }, alignment: 'bottom left' })
+        } catch {
+          /* the extension has no popup */
+        }
+      })
+    return true
+  }
+  // Tab details are filtered per extension in the router (eventFor), like every other event.
+  const details = inner.ctx.store.tabDetailsCache.get(wc.id) ?? { id: wc.id }
+  inner.ctx.router.sendEvent(b.id, 'commands.onCommand', b.name, details)
+  return true
+}
+
+async function setShortcut(id: string, name: string, raw: string): Promise<void> {
+  const a = approvals.data[id]
+  const e = ses().extensions.getExtension(id)
+  if (!a || !e || !extensionCommands(e.manifest).some((c) => c.name === name)) return
+  const key = raw === '' ? '' : normalizeShortcut(raw)
+  if (key && (!/^(Ctrl|Alt)\+/.test(key) || key.length > 40)) throw new Error('Extension shortcuts need Ctrl or Alt.')
+  a.shortcuts = { ...(a.shortcuts ?? {}), [name]: key }
+  rebuildBindings()
+  changed()
+}
+
 export function listExtensions(): ExtensionInfo[] {
   const loaded = new Map(ses().extensions.getAllExtensions().map((e) => [e.id, e]))
   return Object.entries(approvals?.data ?? {})
@@ -240,7 +372,8 @@ export function listExtensions(): ExtensionInfo[] {
         loaded: !!e,
         access: describeAccess(access).lines,
         pending: a.pending ? describeAccess(newAccess(a.access, a.pending.access)).lines : undefined,
-        hasOptions: !!(m.options_page || m.options_ui?.page)
+        hasOptions: !!(m.options_page || m.options_ui?.page),
+        commands: commandsOf(id, e)
       }
     })
     .sort((x, y) => x.name.localeCompare(y.name))
@@ -249,7 +382,11 @@ export function listExtensions(): ExtensionInfo[] {
 async function loadById(id: string): Promise<boolean> {
   if (ses().extensions.getExtension(id)) return true
   const root = path.join(extensionsDir(), id)
-  if (!fs.existsSync(root)) return false
+  if (!fs.existsSync(root)) {
+    // Development test hook: the test extension lives outside the Extensions folder.
+    if (testDir && testId === id) return !!(await ses().extensions.loadExtension(testDir).catch(() => null))
+    return false
+  }
   // Web Store installs live in <Extensions>/<id>/<version>; load the newest.
   const versions = fs.readdirSync(root).filter((d) => fs.existsSync(path.join(root, d, 'manifest.json'))).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))
   if (!versions[0]) return false
@@ -335,7 +472,12 @@ export async function initExtensions(): Promise<void> {
     return out
   })
   const s = ses()
-  s.extensions.on('extension-loaded', (_e, e) => vet(e))
+  s.extensions.on('extension-loaded', (_e, e) => {
+    vet(e)
+    setImmediate(rebuildBindings)
+  })
+  s.extensions.on('extension-unloaded', () => setImmediate(rebuildBindings))
+  hooks.onExtensionShortcut = runShortcut
 
   ext = new ElectronChromeExtensions({
     session: s,
@@ -382,12 +524,28 @@ export async function initExtensions(): Promise<void> {
   })
   guardRouter(ext)
   ElectronChromeExtensions.handleCRXProtocol(s)
+  setOpenInTab(openInTab)
 
   // Toolbar popups: the library shows a popup once Chromium reports the page's preferred size, but
   // under Electron 45 that event doesn't arrive for the (still hidden) popup window, so it stayed
   // invisible. If it's still hidden shortly after loading, measure the page and show it ourselves.
-  type Popup = { hidden: boolean; isDestroyed(): boolean; whenReady(): Promise<void>; setSize(s: { width: number; height: number }): void; updatePosition(): void; show(): void; browserWindow?: Electron.BrowserWindow }
+  type Popup = { extensionId: string; hidden: boolean; isDestroyed(): boolean; whenReady(): Promise<void>; setSize(s: { width: number; height: number }): void; updatePosition(): void; show(): void; browserWindow?: Electron.BrowserWindow }
   ext.on('browser-action-popup-created', (popup: Popup) => {
+    if (offscreen) popup.show = () => ((popup.hidden = false), popup.browserWindow?.showInactive())
+    // A popup stays on its own extension's pages; web links open as normal Vertex tabs.
+    const pwc = popup.browserWindow?.webContents
+    if (pwc) {
+      const own = (u: string) => extensionIdOf(u) === popup.extensionId
+      pwc.on('will-navigate', (e) => {
+        if (own(e.url)) return
+        e.preventDefault()
+        if (webUrl(e.url)) openInTab(e.url)
+      })
+      pwc.setWindowOpenHandler(({ url }) => {
+        if (webUrl(url) || own(url)) openInTab(url)
+        return { action: 'deny' }
+      })
+    }
     void popup.whenReady().then(async () => {
       await new Promise((r) => setTimeout(r, 200))
       const wc = popup.browserWindow?.webContents
@@ -413,6 +571,7 @@ export async function initExtensions(): Promise<void> {
   for (const w of BrowserWin.all) for (const t of w.tabs) track(t)
 
   settings.onChange((now, prev) => {
+    if (now.shortcuts !== prev.shortcuts) rebuildBindings()
     if (now.extensions.enabled === prev.extensions.enabled) return
     if (!now.extensions.enabled) for (const e of s.extensions.getAllExtensions()) s.extensions.removeExtension(e.id)
     else void loadAllExtensions(s, extensionsDir(), { allowUnpacked: false })
@@ -420,15 +579,46 @@ export async function initExtensions(): Promise<void> {
   })
 
   // Installs from the Web Store (with our prompt), loads installed extensions, checks for updates.
-  await installChromeWebStore({
-    session: s,
-    extensionsPath: extensionsDir(),
-    loadExtensions: settings.value.extensions.enabled,
-    allowUnpackedExtensions: false,
-    minimumManifestVersion: 3,
-    autoUpdate: true,
-    beforeInstall: beforeInstall as never
-  })
+  // The library exposes more than "install" to the store page (list every extension, uninstall without
+  // asking) and accepts any origin that merely *starts with* the store's, so look-alike domains pass.
+  // While it registers those handlers, put Vertex's check in front of each one.
+  const realHandle = ipcMain.handle.bind(ipcMain)
+  ipcMain.handle = (channel: string, fn: (event: Electron.IpcMainInvokeEvent, ...args: unknown[]) => unknown) =>
+    realHandle(channel, async (event, ...args) => {
+      if (event.senderFrame?.origin !== STORE_ORIGIN || !settings.value.extensions.enabled) return undefined
+      const w = BrowserWin.fromWebContents(event.sender)
+      if (!w || w.isPrivate) return undefined
+      if (channel === 'chrome.management.getAll') {
+        // Only what the store needs to show "Remove from Vertex": ids and versions, nothing else.
+        return ((await fn(event, ...args)) as { id: string; version: string; enabled: boolean }[] | undefined)?.map(({ id, version, enabled }) => ({ id, version, enabled, name: '', type: 'extension' }))
+      }
+      if (channel === 'chrome.management.uninstall') {
+        const id = args[0]
+        if (!isExtensionId(id) || !approvals.data[id]) return 'unknown_error'
+        const yes = await w.ask({ kind: 'confirm', payload: { title: `Remove “${approvals.data[id].name}”?`, message: 'The Chrome Web Store page asked to remove this extension. Its data will be deleted from Vertex.', confirm: 'Remove', cancel: 'Keep it' } })
+        if (yes !== true) return 'user_cancelled'
+        await remove(id)
+        return 'success'
+      }
+      return fn(event, ...args)
+    })
+  // The library registers its handlers synchronously, before its first await; restore right after so
+  // nothing else registered later is wrapped.
+  let started: Promise<void>
+  try {
+    started = installChromeWebStore({
+      session: s,
+      extensionsPath: extensionsDir(),
+      loadExtensions: settings.value.extensions.enabled,
+      allowUnpackedExtensions: false,
+      minimumManifestVersion: 3,
+      autoUpdate: true,
+      beforeInstall: beforeInstall as never
+    })
+  } finally {
+    ipcMain.handle = realHandle
+  }
+  await started
 
   // Test hook (development builds only): load a local extension folder as if installed and approved.
   if (testDir) await s.extensions.loadExtension(testDir).catch((err) => console.error('[extensions] test load failed', err))
@@ -450,6 +640,9 @@ export function initExtensionIpc(): void {
   handle('extensions.options', (c, id) => {
     const w = BrowserWin.fromWebContents(c.sender)
     if (w && isExtensionId(id)) openOptions(w, id)
+  })
+  handle('extensions.setShortcut', (_c, id, name, key) => {
+    if (isExtensionId(id) && typeof name === 'string' && typeof key === 'string') return setShortcut(id, name, key)
   })
   handle('extensions.openStore', (c) => {
     const w = BrowserWin.fromWebContents(c.sender) ?? BrowserWin.lastFocused

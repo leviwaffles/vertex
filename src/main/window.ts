@@ -14,6 +14,7 @@ import { settings } from './settings'
 import * as history from './history'
 import { wireDownloads } from './downloads'
 import { hooks } from './hooks'
+import { keepOffscreen, offscreen, showWindow } from './testmode'
 
 const chromePreload = () => path.join(__dirname, '../preload/chrome.js')
 const BOUNDED = new Set(['suggestions', 'preview', 'permission', 'notice'])
@@ -106,6 +107,7 @@ export class BrowserWin implements TabHost {
       webPreferences: { ...webPrefs(session.defaultSession, chromePreload()), spellcheck: false }
     })
     registerUi(this.win.webContents, 'chrome')
+    keepOffscreen(this.win)
 
     this.overlay = new WebContentsView({ webPreferences: { ...webPrefs(session.defaultSession, chromePreload()), spellcheck: false } })
     this.overlay.setBackgroundColor('#00000000')
@@ -125,8 +127,8 @@ export class BrowserWin implements TabHost {
 
     this.win.loadURL('vertex://chrome/')
     this.win.once('ready-to-show', () => {
-      if (opts.saved?.maximized) this.win.maximize()
-      this.win.show()
+      if (opts.saved?.maximized && !offscreen) this.win.maximize()
+      showWindow(this.win)
     })
     this.win.on('focus', () => (BrowserWin.lastFocused = this))
     this.win.on('maximize', () => this.pushState())

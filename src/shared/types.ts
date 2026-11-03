@@ -441,4 +441,6 @@ export interface ExtensionInfo {
   /** New access an update (or a stray copy) asks for; it stays off until approved. */
   pending?: string[]
   hasOptions: boolean
+  /** Its keyboard shortcuts (chrome.commands): your key or its suggested one, and any clash. */
+  commands?: { name: string; description: string; shortcut: string; conflict?: string }[]
 }

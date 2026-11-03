@@ -52,6 +52,8 @@ VERTEX_PROFILE=C:\temp\vertex-test npx electron .
 
 **Debugging.** Web pages and Vertex pages: right-click → Inspect, or F12. The browser chrome and overlay: start with `npx electron . --remote-debugging-port=9222` and open `chrome://inspect` in Chrome (they appear as `vertex://chrome/` and `vertex://overlay/`). Main process: `npx electron-vite dev --inspect`, then attach from `chrome://inspect`.
 
+**Automated tests run off-screen.** Set `VERTEX_TEST_OFFSCREEN=1` (development builds only, like `VERTEX_PROFILE`): every Vertex window opens far off-screen, never takes focus or shows in the taskbar, and keeps rendering, so tests don't pop up on your desktop. The Playwright smoke test sets it; take screenshots with `webContents.capturePage()` rather than from the screen.
+
 ## Build the installer
 
 ```bash
@@ -116,13 +118,13 @@ A side panel that answers questions about the current page with Google's Gemini.
 
 ### Add an API key
 
-The quick way, **Sign in with Google**:
+The quick way, **Get a key with Google** (this only gets an API key for the AI panel; it doesn't sign you in to the browser):
 
-1. Open **Settings → AI** (or click **Set up with Google** in the panel) and click **Sign in with Google**. Google AI Studio opens in a new tab.
+1. Open **Settings → AI** (or the same button in the panel) and click **Get a key with Google**. Google AI Studio opens in a new tab.
 2. Sign in with your Google account, click **Create API key** (let it create a project if it asks), then click **Copy** next to the key.
 3. Come back to the Settings tab: it shows **Found a Gemini key on your clipboard**. Click **Use this key**. Vertex saves it encrypted and clears it from the clipboard.
 
-Vertex only checks the clipboard for 15 minutes after you click **Sign in with Google**, only while the Settings page is on screen, and only to see whether a Google key (`AIza…`) is there; the key itself goes straight from the clipboard to encrypted storage in the main process, never to the page.
+Vertex only checks the clipboard for 15 minutes after you click **Get a key with Google**, only while the Settings page is on screen, and only to see whether a Google key (`AIza…`) is there; the key itself goes straight from the clipboard to encrypted storage in the main process, never to the page.
 
 Or paste a key yourself: get one at [Google AI Studio → API keys](https://aistudio.google.com/apikey), paste it under **Or paste a key** and press **Save**. **Test key** checks it against the selected model.
 
@@ -159,6 +161,7 @@ Chrome Web Store extensions, built on [`electron-chrome-extensions`](https://git
 - **Install**: open the Chrome Web Store (Settings → Extensions → *Open Chrome Web Store*, or the puzzle-piece menu in the toolbar), click **Add to Chrome**, and Vertex shows what the extension can access in plain words before anything is downloaded. Only Manifest V3 extensions install.
 - **Use**: extension buttons appear next to the address bar (click for the popup); the puzzle-piece menu turns extensions on/off and opens **Manage extensions**. Extension items appear at the bottom of the right-click menu.
 - **Manage**: Settings → Extensions lists each extension with its access, an on/off switch, *Options* and *Remove*, plus a master switch for all extensions.
+- **Shortcuts**: extensions' keyboard shortcuts (`chrome.commands`) work, including the "open the extension" shortcut. Settings → Extensions lists each one; click it to change it (Backspace removes it). Vertex's own shortcuts always win, as in Chrome, and a clash is shown there (Dark Reader's Alt+Shift+D is Vertex's *Duplicate tab*, so give it another key). Extension shortcuts need Ctrl or Alt and never run in private windows.
 
 ### How extensions are locked down
 
@@ -168,12 +171,14 @@ Chrome Web Store extensions, built on [`electron-chrome-extensions`](https://git
 - **What you approved is enforced**: Vertex records the access you approved (`extensions.json`). An extension folder that appears without going through the prompt, or an automatic update that asks for more access, stays off and shows *Needs your approval* in Settings. Runtime `chrome.permissions.request` calls ask you first.
 - **A policy in front of every extension API call** (`src/main/extensions.ts`):
   - the caller must really be that extension (the library trusts the id a page claims; Vertex checks it against the calling page or service worker);
+  - events are filtered per extension too: the library broadcasts them to every listener, which would hand cookie values (`cookies.onChanged`) and every tab's address and title to extensions that never asked. Cookie events go only to extensions with the *cookies* permission and access to that site; tab, window and navigation events have addresses and titles removed unless the extension has access;
   - native messaging (talking to programs on your PC) is blocked;
   - `chrome.cookies` needs the *cookies* permission and access to that site;
   - `tabs.insertCSS` needs access to the page;
   - tab addresses and titles are hidden unless the extension has the *tabs* permission or access to that site;
   - extensions can open only web pages and their own pages, never `vertex://`, `file://` or other schemes.
-- **Navigation**: web pages can't navigate a tab to an extension page, and an extension's pages can only open its own pages.
+- **Navigation**: web pages can't navigate a tab to an extension page, and an extension's pages can only open its own pages. Extension popups stay on their own pages; links and `window.open` from them open as normal Vertex tabs (no raw windows outside Vertex's guards).
+- **The Web Store page's other powers**: besides install, the library lets the store page list every installed extension and uninstall any of them without asking, from any origin that merely starts with the store's. Vertex accepts these only from exactly `https://chromewebstore.google.com`, gives the store just ids and versions, and asks you before an uninstall.
 - Extensions can still read and change every site they're granted, like in Chrome. Only install ones you trust.
 
 ## Security model
@@ -237,7 +242,7 @@ Data lives in `%APPDATA%\Vertex`: `settings.json`, `bookmarks.json`, `session.js
 
 ## Known limitations
 
-- Extensions: Vertex supports Chrome Web Store (Manifest V3) extensions, but some Chrome extension APIs aren't available in Electron (for example `chrome.webRequest` listeners, `chrome.commands`, parts of `chrome.tabs`), so some extensions only partly work. Password managers that need their desktop app (native messaging) can't connect, by design.
+- Extensions: Vertex supports Chrome Web Store (Manifest V3) extensions, but some Chrome extension APIs aren't available in Electron (for example `chrome.webRequest` listeners and parts of `chrome.tabs`), so some extensions only partly work. Password managers that need their desktop app (native messaging) can't connect, by design.
 - Ad blocking is network-only (no cosmetic filtering), by design: it keeps web pages free of injected scripts.
 - Search-engine suggestions aren't fetched while typing (privacy); suggestions come from your history, bookmarks and open tabs.
 - Snap layouts on hover need the native title bar buttons (default). With custom buttons, use Win+Z.

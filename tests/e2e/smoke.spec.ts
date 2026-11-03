@@ -9,7 +9,8 @@ const root = path.join(__dirname, '..', '..')
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'vertex-e2e-'))
 
 async function launch(): Promise<ElectronApplication> {
-  return electron.launch({ args: [root, '--vxtest'], cwd: root, env: { ...process.env, VERTEX_PROFILE: profile } })
+  // Off-screen: the test never pops a window up on the desktop.
+  return electron.launch({ args: [root, '--vxtest'], cwd: root, env: { ...process.env, VERTEX_PROFILE: profile, VERTEX_TEST_OFFSCREEN: '1' } })
 }
 
 /** The browser UI page (Playwright may also list tab views as windows). */

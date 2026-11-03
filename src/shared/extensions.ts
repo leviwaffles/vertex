@@ -123,3 +123,45 @@ export const sameExtension = (a: string, b: string) => {
   const x = extensionIdOf(a)
   return !!x && x === extensionIdOf(b)
 }
+
+export interface ExtCommand {
+  name: string
+  description: string
+  /** The extension's suggested shortcut for Windows, normalized ("" if none). */
+  suggested: string
+}
+
+/** Commands an extension declares (manifest "commands"), e.g. Dark Reader's "Toggle current site". */
+export function extensionCommands(manifest: unknown): ExtCommand[] {
+  const cmds = (manifest as { commands?: unknown })?.commands
+  if (!cmds || typeof cmds !== 'object') return []
+  const out: ExtCommand[] = []
+  for (const [name, d] of Object.entries(cmds as Record<string, unknown>)) {
+    if (!/^[\w.-]{1,64}$/.test(name)) continue
+    const det = (d && typeof d === 'object' ? d : {}) as { description?: unknown; suggested_key?: unknown }
+    const keys = (det.suggested_key && typeof det.suggested_key === 'object' ? det.suggested_key : {}) as Record<string, unknown>
+    const raw = typeof keys.windows === 'string' ? keys.windows : typeof keys.default === 'string' ? keys.default : ''
+    const isAction = name === '_execute_action' || name === '_execute_browser_action'
+    const description = typeof det.description === 'string' && det.description && !det.description.startsWith('__MSG_') ? det.description : isAction ? 'Open the extension' : name
+    out.push({ name, description: description.slice(0, 120), suggested: normalizeExtShortcut(raw) })
+  }
+  return out
+}
+
+/** Chrome writes shortcuts like "Alt+Shift+D" or "Ctrl+Shift+Comma"; turn them into Vertex's form. */
+export function normalizeExtShortcut(s: string): string {
+  if (!s || typeof s !== 'string' || s.length > 40) return ''
+  const named: Record<string, string> = { comma: ',', period: '.', space: 'Space', home: 'Home', end: 'End', pageup: 'PageUp', pagedown: 'PageDown', insert: 'Insert', delete: 'Delete', up: 'Up', down: 'Down', left: 'Left', right: 'Right' }
+  const parts = s.split('+').map((p) => p.trim()).filter(Boolean)
+  const key = parts.pop() ?? ''
+  if (!key) return ''
+  const mods = new Set(parts.map((p) => p.toLowerCase()))
+  if (!mods.size) return '' // Chrome requires Ctrl or Alt; a bare key would hijack typing
+  const out: string[] = []
+  if (mods.has('ctrl') || mods.has('command') || mods.has('macctrl')) out.push('Ctrl')
+  if (mods.has('alt')) out.push('Alt')
+  if (mods.has('shift')) out.push('Shift')
+  const k = named[key.toLowerCase()] ?? (key.length === 1 ? key.toUpperCase() : key[0].toUpperCase() + key.slice(1))
+  out.push(k)
+  return out.join('+')
+}

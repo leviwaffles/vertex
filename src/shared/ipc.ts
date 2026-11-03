@@ -218,6 +218,7 @@ export interface Api {
   'extensions.options': [[id: string], void]
   'extensions.openStore': [[], void]
   'extensions.menu': [[], MenuItem[]]
+  'extensions.setShortcut': [[id: string, command: string, shortcut: string], void]
   'ai.key.status': [[], AiKeyStatus]
   'ai.key.set': [[key: string], { ok: boolean; message: string }]
   'ai.key.clear': [[], void]
@@ -362,6 +363,7 @@ export const PERMISSIONS: Record<ApiMethod, SenderKind[]> = {
   'extensions.options': ['settings'],
   'extensions.openStore': ['settings'],
   'extensions.menu': ['chrome'],
+  'extensions.setShortcut': ['settings'],
   'ai.key.status': ['settings'],
   'ai.key.set': ['settings'],
   'ai.key.clear': ['settings'],
