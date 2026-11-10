@@ -124,7 +124,7 @@ The quick way, **Get a key with Google** (this only gets an API key for the AI p
 2. Sign in with your Google account, click **Create API key** (let it create a project if it asks), then click **Copy** next to the key.
 3. Come back to the Settings tab: it shows **Found a Gemini key on your clipboard**. Click **Use this key**. Vertex saves it encrypted and clears it from the clipboard.
 
-Vertex only checks the clipboard for 15 minutes after you click **Get a key with Google**, only while the Settings page is on screen, and only to see whether a Google key (`AIza…`) is there; the key itself goes straight from the clipboard to encrypted storage in the main process, never to the page.
+Vertex only checks the clipboard for 15 minutes after you click **Get a key with Google**, only while the Settings page is on screen, and only to see whether a Google AI Studio key (`AQ.…`, or an older `AIza…` one) is there; the key itself goes straight from the clipboard to encrypted storage in the main process, never to the page.
 
 Or paste a key yourself: get one at [Google AI Studio → API keys](https://aistudio.google.com/apikey), paste it under **Or paste a key** and press **Save**. **Test key** checks it against the selected model.
 

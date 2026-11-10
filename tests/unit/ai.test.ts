@@ -106,3 +106,17 @@ describe('untrusted page parts', () => {
     expect(p.match(/<\/?page_text>/g)).toEqual(['<page_text>', '</page_text>'])
   })
 })
+
+describe('Google AI Studio key formats', () => {
+  it('accepts the new AQ. keys (with dots) and the older AIza keys', async () => {
+    const { looksLikeApiKey, isStudioKey } = await import('../../src/shared/ai')
+    const aq = 'AQ.Ab8RN6IxQ2v3kz-Fq_9tWlP0aE4hY7cJmS1uNdBxGo2ZrVt'
+    expect(looksLikeApiKey(aq)).toBe(true)
+    expect(isStudioKey(aq)).toBe(true)
+    expect(isStudioKey('  ' + aq + '\n')).toBe(true) // copied with whitespace
+    expect(isStudioKey('AIzaSyD-abcdefghijklmnopqrstuvwxyz0123')).toBe(true)
+    expect(isStudioKey('just some copied text')).toBe(false)
+    expect(isStudioKey('AQ.short')).toBe(false)
+    expect(looksLikeApiKey('.starts-with-a-dot-and-is-long-enough')).toBe(false)
+  })
+})
