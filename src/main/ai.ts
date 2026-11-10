@@ -21,6 +21,7 @@ import {
   classifyError,
   countWords,
   isJpegBase64,
+  isStudioKey,
   looksLikeApiKey,
   matchNeverSend,
   pagePart,
@@ -69,11 +70,6 @@ const AI_STUDIO_KEYS = 'https://aistudio.google.com/apikey'
 /** How long after clicking "Get a key with Google" Settings may check the clipboard for the new key. */
 const CONNECT_WINDOW = 15 * 60_000
 let connectUntil = 0
-/** Google AI Studio keys start with "AIza". */
-const isStudioKey = (text: string) => {
-  const t = text.trim()
-  return t.startsWith('AIza') && looksLikeApiKey(t)
-}
 const keyStatus = () => ({ set: hasKey(), encryption: safeStorage.isEncryptionAvailable() })
 
 function client(apiKey: string): GoogleGenAI {

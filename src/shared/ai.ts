@@ -73,9 +73,19 @@ export function siteEntry(url: string): string | null {
   }
 }
 
-/** Gemini API keys from AI Studio are ~39 characters of [A-Za-z0-9_-]; accept a sane range. */
+/**
+ * Gemini API keys. Google AI Studio now issues "auth keys" that start with "AQ." and contain dots
+ * (AQ.Ab…); older "standard" keys start with "AIza" (Google stopped accepting those in 2026).
+ * Both are sent the same way (x-goog-api-key). Accept either shape, plus any similar future format.
+ */
 export function looksLikeApiKey(key: string): boolean {
-  return /^[A-Za-z0-9_-]{20,200}$/.test(key)
+  return /^[A-Za-z0-9][A-Za-z0-9_.-]{19,299}$/.test(key)
+}
+
+/** A key copied from Google AI Studio (used to spot it on the clipboard during "Get a key with Google"). */
+export function isStudioKey(text: string): boolean {
+  const t = text.trim()
+  return (t.startsWith('AQ.') || t.startsWith('AIza')) && looksLikeApiKey(t)
 }
 
 const MESSAGES: Record<AiErrorCode, string> = {
