@@ -3,7 +3,7 @@
 import { webContents } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
-import { cleanBoard, loadDoc, migrateLegacy, type Board, type BoardsDoc } from '@shared/widgets/model'
+import { cleanBoard, cleanDoc, loadDoc, migrateLegacy, type Board, type BoardsDoc } from '@shared/widgets/model'
 import { handle, v } from '../ipc'
 import { EVENT_CHANNEL } from '@shared/ipc'
 import { settings } from '../settings'
@@ -169,9 +169,49 @@ function setData(id: string, data: unknown): void {
   writeFileAtomic(dataFile(id), json)
 }
 
+// ---------------- edit mode keys ----------------
+/** New tabs currently in edit mode: they get Ctrl+C/V/D/X/A/Z/Y instead of Vertex's own shortcuts. */
+const editing = new Set<number>()
+
+export function isBoardEditing(wcId: number): boolean {
+  return editing.has(wcId)
+}
+
+/** Doc-level fields a page may change: global style defaults, saved style presets, last board per workspace. */
+function putMeta(raw: unknown, fromId: number): boolean {
+  const p = v.obj(raw)
+  const next: Record<string, unknown> = { ...doc }
+  if ('styleDefaults' in p) next.styleDefaults = p.styleDefaults
+  if ('stylePresets' in p) next.stylePresets = p.stylePresets
+  if ('lastBoard' in p) next.lastBoard = p.lastBoard
+  const clean = cleanDoc(next)
+  if (!clean) return false
+  doc = clean
+  changed(fromId)
+  return true
+}
+
 export function initBoardIpc(): void {
   handle('board.doc', () => ({ doc, rev }))
   handle('board.put', (c, board) => putBoard(board, c.sender.id))
+  handle('board.meta', (c, patch) => putMeta(patch, c.sender.id))
+  handle('board.editing', (c, on) => {
+    const id = c.sender.id
+    if (on === true) {
+      if (!editing.has(id)) c.sender.once('destroyed', () => editing.delete(id))
+      editing.add(id)
+    } else editing.delete(id)
+  })
+  // Duplicate / paste: the copy starts with the original's data (its notes, to-dos…).
+  handle('wdata.copy', (_c, from, to) => {
+    const f = v.str(from, 64)
+    const t = v.str(to, 64)
+    if (!ID.test(f) || !ID.test(t) || f === t || !instanceType(t)) return false
+    const src = dataFile(f)
+    if (!fs.existsSync(src) || fs.existsSync(dataFile(t))) return false
+    fs.copyFileSync(src, dataFile(t))
+    return true
+  })
   handle('wdata.get', (_c, id) => {
     const i = v.str(id, 64)
     if (!ID.test(i) || !instanceType(i)) return null

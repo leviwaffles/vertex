@@ -8,7 +8,7 @@ Read this first when resuming. Design: `WIDGETS.md`. Stages are done strictly in
 | --- | --- |
 | 0 Read codebase, design | done |
 | 1 Framework, layout engine, migration | done |
-| 2 Edit mode, gallery, settings, style, undo, multi-select | not started |
+| 2 Edit mode, gallery, settings, style, undo, multi-select | done |
 | 3 Boards, responsive, workspaces, themes, export/import, starters | not started |
 | 4 Data layer: fetch, permissions, scheduler, storage, sandbox | not started |
 | 5 Widgets: Time + Browser | not started |
@@ -36,8 +36,8 @@ Read this first when resuming. Design: `WIDGETS.md`. Stages are done strictly in
 
 ## Known issues / open questions
 
-- Until Stage 2 there is no way to add, remove or move widgets on the page (the old Customize button and the Settings toggles are gone; Stage 2 brings edit mode and the gallery).
-- Narrow windows (<760 px) halve every widget's width, so wide widgets like Pinned get cramped. Per-breakpoint overrides (Stage 2/3 editing) fix this per board.
+- Edit mode is off in private windows (personal widgets are hidden there, so the layout would be edited half-blind). The right-click menu still works.
+- Narrow windows (<760 px) halve every widget's width. Editing at that width now saves a hand-placed narrow layout; Stage 3 adds a way to preview and edit each width without resizing the window.
 - Off-screen test windows won't shrink below ~860 px; narrow layout is checked with device emulation on the tab instead.
 
 
@@ -49,3 +49,20 @@ Read this first when resuming. Design: `WIDGETS.md`. Stages are done strictly in
 - Settings › New Tab edits the widget globals (name, 24h, units, week start).
 - Checks: lint, typecheck, 98 unit tests, build. Off-screen screenshots (light, dark, narrow 600 px via emulation), notes kept across restart, no console errors.
 - Perf after: ~129 ms warm (122–138), 152–155 ms cold; new tab renderer ~113 MB; app ~907 MB. Same as baseline within noise.
+- "Group" for a multi-selection arrives with the Group / Stack building blocks in Stage 6. "Customize" in the command palette arrives in Stage 9 (Ctrl+E, right-click and the corner button work now).
+- Right-click on a link, a text field or selected text keeps the normal browser menu (open in new tab, copy, paste). Anywhere else on a widget opens the widget menu.
+- "Move to board" clears undo history, since undoing half of a two-board change would duplicate the widget.
+- The editor ships inside the new tab bundle (116 KB total). It made no measurable difference to open time; Stage 10 can split it out if needed.
+
+## Stage 2 — done (2026-11-14)
+
+- Edit mode: Ctrl+E, right-click on empty space, or the Customize button that appears when you hover the bottom-right corner. Grid dots, dashed outlines, handles on every edge and corner, a per-widget toolbar (settings, style, duplicate, lock, remove) and an edit bar (add, undo, redo, align, distribute, lock board, done).
+- Drag to move, with a ghost for the drop spot, live push (or swap) of other widgets, alignment guides with crossing dots, and auto-scroll that adds rows past the bottom. Freeform boards place by pixel and snap to other widgets' edges and centers.
+- Multi-select: Shift+click and marquee; move, align (6 ways), distribute, duplicate, restyle and delete together.
+- Keyboard: arrows move, Shift+arrows resize, Delete, Enter opens settings, Esc, Ctrl+A/C/X/V/D/Z/Shift+Z/Y. Main hands these keys to the page only while it is in edit mode.
+- Gallery drawer: search, categories, live previews from the real widget code (lazy), permissions listed, click Add or drag onto the board; single-instance widgets show "On board".
+- Settings tab generated from each widget's schema (every field type, showIf, list editor); Style tab with surface, accent, radius, padding, border, elevation, opacity (each inherit or custom), title, text size, alignment, hover-only, readability; copy/paste style, apply to all, presets.
+- Global style defaults in Settings › New Tab; open new tabs restyle live.
+- Right-click menu on any widget at any time: Settings, Style, Duplicate, Move to board, Lock, Remove. Removing shows an Undo toast; Ctrl+Z also works outside edit mode.
+- Undo/redo: 100 steps of whole-board snapshots; quick repeats of one per-target edit (typing, sliders, nudges) merge into one step.
+- Checks: lint, typecheck, 109 unit tests, build; 25 off-screen interaction checks with real pointer and keyboard input, plus guides and Settings checks; no console errors. Perf: ~122 ms warm (116–133), 129–133 ms cold, page ~112 MB (baseline ~125 ms, ~111 MB).

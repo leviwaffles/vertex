@@ -232,3 +232,73 @@ export function sendBackward(items: { id: string; z: number }[], id: string): Ma
   const min = Math.min(0, ...items.map((i) => i.z))
   return new Map(items.map((i) => [i.id, i.id === id ? min - 1 : i.z]))
 }
+
+// ---------------- several items at once (multi-select) ----------------
+/**
+ * Put several items at new rects together (a group move, align or distribute), then push anything
+ * they now overlap downward, cascading in reading order. The moved items keep exactly their targets.
+ * Returns null when a target covers a locked item.
+ */
+export function moveMany(items: Item[], targets: Map<string, Rect>): Item[] | null {
+  const out = clone(items)
+  for (const it of out) {
+    const t = targets.get(it.id)
+    if (t) it.rect = { ...t }
+  }
+  for (const m of out) {
+    if (!targets.has(m.id)) continue
+    if (out.some((o) => o !== m && o.locked && !targets.has(o.id) && overlaps(o.rect, m.rect))) return null
+  }
+  const settled = out.filter((i) => targets.has(i.id) || i.locked)
+  const rest = out.filter((i) => !targets.has(i.id) && !i.locked).sort((a, b) => a.rect.y - b.rect.y || a.rect.x - b.rect.x)
+  for (const o of rest) {
+    let guard = 0
+    let hit: Item | undefined
+    while ((hit = settled.find((s) => overlaps(s.rect, o.rect))) && guard++ < 10_000) o.rect.y = hit.rect.y + hit.rect.h
+    settled.push(o)
+  }
+  return out
+}
+
+export type AlignEdge = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom'
+
+/** Line up rects along one edge (or center) of their combined bounds. Returns new rects by id. */
+export function alignRects(rects: Map<string, Rect>, edge: AlignEdge, round = true): Map<string, Rect> {
+  const list = [...rects.values()]
+  const minX = Math.min(...list.map((r) => r.x))
+  const maxX = Math.max(...list.map((r) => r.x + r.w))
+  const minY = Math.min(...list.map((r) => r.y))
+  const maxY = Math.max(...list.map((r) => r.y + r.h))
+  const R = (n: number) => (round ? Math.round(n) : n)
+  const out = new Map<string, Rect>()
+  for (const [id, r] of rects) {
+    const n = { ...r }
+    if (edge === 'left') n.x = minX
+    if (edge === 'right') n.x = maxX - r.w
+    if (edge === 'center') n.x = R((minX + maxX) / 2 - r.w / 2)
+    if (edge === 'top') n.y = minY
+    if (edge === 'bottom') n.y = maxY - r.h
+    if (edge === 'middle') n.y = R((minY + maxY) / 2 - r.h / 2)
+    out.set(id, n)
+  }
+  return out
+}
+
+/** Even gaps between 3+ rects along one axis, keeping the first and last where they are. */
+export function distributeRects(rects: Map<string, Rect>, axis: 'x' | 'y', round = true): Map<string, Rect> {
+  const out = new Map([...rects].map(([id, r]) => [id, { ...r }]))
+  if (rects.size < 3) return out
+  const size = axis === 'x' ? 'w' : 'h'
+  const sorted = [...out.entries()].sort((a, b) => a[1][axis] - b[1][axis])
+  const first = sorted[0][1]
+  const last = sorted[sorted.length - 1][1]
+  const span = last[axis] + last[size] - first[axis]
+  const total = sorted.reduce((s, [, r]) => s + r[size], 0)
+  const gap = (span - total) / (sorted.length - 1)
+  let at = first[axis]
+  for (const [, r] of sorted) {
+    r[axis] = round ? Math.round(at) : at
+    at += r[size] + gap
+  }
+  return out
+}

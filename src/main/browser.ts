@@ -19,6 +19,7 @@ import { getArticle } from './reader'
 import { extensionContextItems, runExtensionsMenu } from './extensions'
 import { copyPassword, detectLogin, fillLogin, generateForPage, listLogins, pageLogins, removeLogin, saveFromPage } from './passwords'
 import type { Tab } from './tab'
+import { isBoardEditing } from './widgets/boards'
 import { handleShortcut, setShortcutCapture, openInternal, openUrl, pageMenu, runAction, runPageMenu, currentWindow, type PageMenuContext } from './actions'
 import { paletteQuery, suggest } from './palette'
 import * as history from './history'
@@ -116,8 +117,10 @@ function winFor(sender: Electron.WebContents): BrowserWin {
 
 export function initBrowser(): void {
   // ---- hooks ----
-  hooks.onInput = (win, _tab, input) => {
+  hooks.onInput = (win, tab, input) => {
     if (win.zen && input.type === 'mouseMove') return false
+    // A new tab in edit mode handles its own copy / paste / duplicate / undo / select-all keys.
+    if (tab?.wc && input.type === 'keyDown' && (input.control || input.meta) && !input.alt && /^[acdvxyz]$/i.test(input.key) && isBoardEditing(tab.wc.id)) return false
     return handleShortcut(win, input)
   }
   hooks.onContextMenu = (win, tab, p) => {

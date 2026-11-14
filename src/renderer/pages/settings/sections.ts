@@ -1,6 +1,6 @@
 // Every settings section. Each returns a fresh element built from the current settings.
 import { vx } from '../../common/vx'
-import { h, clear, debounce } from '../../common/dom'
+import { h, clear, debounce, syncRange } from '../../common/dom'
 import { icons } from '../../common/icons'
 import { BackgroundRenderer } from '../../common/background'
 import { ctx, get, set, row, group, toggle, segmented, select, slider, textInput, colorPicker, button, toast, prompt, confirmDlg } from './controls'
@@ -14,6 +14,7 @@ import { HARMONIES, coolorsLink, generatePalette, parseColorList, type Harmony }
 import { mulberry32, uid } from '@shared/random'
 import { cleanPalette, cleanTheme } from '@shared/settings'
 import type { ImportSource, SystemInfo, UpdateStatus } from '@shared/ipc'
+import type { BoardsDoc } from '@shared/widgets/model'
 
 export type Rerender = () => void
 let rerender: Rerender = () => {}
@@ -813,6 +814,64 @@ export function workspaces(): HTMLElement {
 
 // ---------------- New tab ----------------
 
+/**
+ * Global widget style: what every widget uses unless its own Style tab overrides it. Stored with the
+ * boards (boards.json), so it goes through the board IPC rather than settings.
+ */
+function widgetStyleDefaults(): HTMLElement {
+  const rows = h('div.card.rows', h('div.row', h('div.label', h('div', 'Loading…'))))
+  const el = h('section.group', { dataset: { key: 'widget-style' } }, h('h3', 'Widget style defaults'), rows)
+  type D = BoardsDoc['styleDefaults']
+  const save = (patch: Partial<D>, cur: D) => void vx.invoke('board.meta', { styleDefaults: { ...cur, ...patch } })
+  const seg = <T extends string>(cur: D, key: keyof D, options: { value: T; label: string }[]) => {
+    const box = h('div.seg', { role: 'radiogroup' })
+    for (const o of options) {
+      const btn = h(`button${cur[key] === o.value ? '.on' : ''}`, { role: 'radio', 'aria-checked': String(cur[key] === o.value) }, o.label)
+      btn.addEventListener('click', () => {
+        box.querySelectorAll('button').forEach((b) => {
+          b.classList.toggle('on', b === btn)
+          b.setAttribute('aria-checked', String(b === btn))
+        })
+        cur = { ...cur, [key]: o.value }
+        save({ [key]: o.value } as Partial<D>, cur)
+      })
+      box.append(btn)
+    }
+    return box
+  }
+  const range = (cur: D, key: 'radius' | 'padding' | 'border' | 'elevation' | 'opacity' | 'textScale', min: number, max: number, step: number, fmt: (v: number) => string) => {
+    const input = h('input', { type: 'range', min: String(min), max: String(max), step: String(step), 'aria-label': key }) as HTMLInputElement
+    input.value = String(cur[key])
+    const out = h('span.val', fmt(cur[key]))
+    syncRange(input)
+    const commit = debounce((v: number) => save({ [key]: v } as Partial<D>, cur), 150)
+    input.addEventListener('input', () => {
+      syncRange(input)
+      out.textContent = fmt(Number(input.value))
+      cur = { ...cur, [key]: Number(input.value) }
+      commit(Number(input.value))
+    })
+    return h('div.slider', input, out)
+  }
+  const draw = (d: D) => {
+    const ro = h('input', { type: 'checkbox', checked: d.readability, role: 'switch' }) as HTMLInputElement
+    ro.addEventListener('change', () => save({ readability: ro.checked }, d))
+    clear(rows)
+    rows.append(
+      row('Surface', seg(d, 'surface', [{ value: 'solid', label: 'Solid' }, { value: 'soft', label: 'Soft' }, { value: 'glass', label: 'Glass' }, { value: 'outline', label: 'Outline' }, { value: 'ghost', label: 'Ghost' }]), { help: 'Ghost has no card: content floats on the background.' }),
+      row('Corner radius', range(d, 'radius', 0, 40, 1, (v) => `${v}px`)),
+      row('Padding', range(d, 'padding', 0, 48, 1, (v) => `${v}px`)),
+      row('Border', range(d, 'border', 0, 4, 1, (v) => `${v}px`)),
+      row('Elevation', range(d, 'elevation', 0, 4, 1, (v) => ['None', 'Low', 'Medium', 'High', 'Highest'][v] ?? String(v))),
+      row('Opacity', range(d, 'opacity', 0.2, 1, 0.05, (v) => `${Math.round(v * 100)}%`)),
+      row('Text size', range(d, 'textScale', 0.6, 2, 0.05, (v) => `${Math.round(v * 100)}%`)),
+      row('Keep text readable', h('label.toggle', ro, h('span')), { help: 'A soft shadow behind text on Ghost and Glass widgets over a busy background.' })
+    )
+  }
+  void vx.invoke('board.doc').then(({ doc }) => draw(doc.styleDefaults))
+  return el
+}
+
 export function newtab(): HTMLElement {
   const s = ctx.settings
   const ws = s.workspaces.find((w) => w.id === s.activeWorkspaceId) ?? s.workspaces[0]
@@ -828,12 +887,13 @@ export function newtab(): HTMLElement {
     group(
       'Widgets',
       'widgets',
-      h('p.note', 'Each widget has its own options. Arranging and adding widgets on the new tab page comes with the board editor.'),
+      h('p.note', 'To arrange, add or style widgets, open a new tab and press Ctrl+E (or right-click the page, or hover the bottom-right corner and click the grid button). Each widget has its own settings there.'),
       row('Your name', textInput('widgetGlobals.name', { live: true, width: '240px' }), { help: 'Used by widgets such as Greeting ({name}).' }),
       row('24-hour time', toggle('widgetGlobals.hour24')),
       row('Units', segmented('widgetGlobals.units', [{ value: 'metric', label: 'Metric' }, { value: 'imperial', label: 'Imperial' }])),
       row('Week starts on', segmented('widgetGlobals.weekStart', [{ value: 'monday', label: 'Monday' }, { value: 'sunday', label: 'Sunday' }]))
     ),
+    widgetStyleDefaults(),
     group('Clean mode', 'clean', row('Only the background and search bar', toggle('newTab.clean'))),
     group(
       `Pinned sites â€” ${ws.name}`,

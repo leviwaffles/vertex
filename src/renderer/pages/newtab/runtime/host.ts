@@ -79,7 +79,9 @@ export class WidgetHost {
 
   constructor(
     public inst: WidgetInstance,
-    private rt: Runtime
+    private rt: Runtime,
+    /** Gallery preview: real widget, but it never reads or writes saved data and links do nothing. */
+    readonly preview = false
   ) {
     this.def = widgetDef(inst.type)
     const label = this.def?.name ?? inst.type
@@ -176,9 +178,9 @@ export class WidgetHost {
         peek: (ch) => rt.bus.peek(ch)
       },
       data: {
-        get: async <T,>() => (rt.isPrivate && this.def?.personal ? null : ((await vx.invoke('wdata.get', id)) as T | null)),
+        get: async <T,>() => (this.preview || (rt.isPrivate && this.def?.personal) ? null : ((await vx.invoke('wdata.get', id)) as T | null)),
         set: (value: unknown) => {
-          if (rt.isPrivate) return // private windows record nothing
+          if (rt.isPrivate || this.preview) return // private windows record nothing
           this.pending = value
           if (this.saveTimer) clearTimeout(this.saveTimer)
           this.saveTimer = setTimeout(() => this.flushData(), 500)
@@ -194,6 +196,7 @@ export class WidgetHost {
         error: (msg, retry) => this.state('error', msg, retry ? { label: 'Try again', run: retry } : undefined)
       },
       open: (url, newTab) => {
+        if (this.preview) return
         if (newTab) void vx.invoke('tab.open', url, { background: true })
         else location.assign(url)
       }
