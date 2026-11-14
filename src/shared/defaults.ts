@@ -8,7 +8,7 @@ import type {
   WidgetLayout
 } from './types'
 
-export const SETTINGS_VERSION = 3
+export const SETTINGS_VERSION = 4
 
 export const ACCENT_SWATCHES = [
   '#051436',
@@ -35,7 +35,9 @@ const roles = (r: Partial<Record<AccentRole, 1 | 2 | 3>> = {}): Record<AccentRol
   badges: 3,
   commandPalette: 2,
   siteIcons: 1,
-  widgets: 1,
+  widgetPrimary: 1,
+  widgetData: 2,
+  widgetHighlight: 3,
   aiPanel: 2,
   ...r
 })
@@ -56,7 +58,7 @@ export const BUILTIN_PALETTES: Palette[] = [
     builtIn: true,
     accents: ['#2F4A3A', '#4F9A94', '#B8923F'],
     mode: 'three',
-    roles: roles({ progress: 2, badges: 3, widgets: 1 }),
+    roles: roles({ progress: 2, badges: 3, widgetPrimary: 1 }),
     bgMix: [0.4, 0.4, 0.2]
   },
   {
@@ -383,6 +385,7 @@ export function defaultSettings(): Settings {
       panelWidth: 380
     },
     extensions: { enabled: true },
+    widgetGlobals: { name: '', location: { label: '', lat: 0, lon: 0, timezone: '' }, units: 'metric', hour24: false, weekStart: 'monday' },
     shortcuts: { ...DEFAULT_SHORTCUTS },
     sites: {},
     icons: { themed: false },

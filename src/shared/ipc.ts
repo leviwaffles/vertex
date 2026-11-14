@@ -20,6 +20,7 @@ import type {
   TabSearchItem,
   WindowState
 } from './types'
+import type { Board, BoardsDoc } from './widgets/model'
 
 export type SenderKind = 'chrome' | 'overlay' | 'aipanel' | 'newtab' | 'settings' | 'history' | 'bookmarks' | 'downloads' | 'about' | 'reader'
 
@@ -219,6 +220,12 @@ export interface Api {
   'extensions.openStore': [[], void]
   'extensions.menu': [[], MenuItem[]]
   'extensions.setShortcut': [[id: string, command: string, shortcut: string], void]
+
+  // new tab widget boards
+  'board.doc': [[], { doc: BoardsDoc; rev: number }]
+  'board.put': [[board: Board], boolean]
+  'wdata.get': [[instanceId: string], unknown]
+  'wdata.set': [[instanceId: string, data: unknown], void]
   'ai.key.status': [[], AiKeyStatus]
   'ai.key.set': [[key: string], { ok: boolean; message: string }]
   'ai.key.clear': [[], void]
@@ -364,6 +371,10 @@ export const PERMISSIONS: Record<ApiMethod, SenderKind[]> = {
   'extensions.openStore': ['settings'],
   'extensions.menu': ['chrome'],
   'extensions.setShortcut': ['settings'],
+  'board.doc': ['newtab', 'settings'],
+  'board.put': ['newtab'],
+  'wdata.get': ['newtab'],
+  'wdata.set': ['newtab'],
   'ai.key.status': ['settings'],
   'ai.key.set': ['settings'],
   'ai.key.clear': ['settings'],
@@ -388,6 +399,7 @@ export interface Events {
   ai: AiEvent
   aiKey: AiKeyStatus
   extensions: ExtensionInfo[]
+  boards: { doc: BoardsDoc; rev: number; from: number }
 }
 export type EventName = keyof Events
 

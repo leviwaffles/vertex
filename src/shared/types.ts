@@ -12,7 +12,9 @@ export const ACCENT_ROLES = [
   'badges',
   'commandPalette',
   'siteIcons',
-  'widgets',
+  'widgetPrimary',
+  'widgetData',
+  'widgetHighlight',
   'aiPanel'
 ] as const
 export type AccentRole = (typeof ACCENT_ROLES)[number]
@@ -27,7 +29,9 @@ export const ROLE_LABELS: Record<AccentRole, string> = {
   badges: 'Badges and counters',
   commandPalette: 'Command palette highlight',
   siteIcons: 'Themed site icons',
-  widgets: 'New tab widgets',
+  widgetPrimary: 'Widget primary (clocks, icons, main text)',
+  widgetData: 'Widget data and charts',
+  widgetHighlight: 'Widget highlights (today, now, urgent)',
   aiPanel: 'AI panel'
 }
 
@@ -232,6 +236,15 @@ export interface Settings {
   }
   extensions: {
     enabled: boolean // master switch; extensions only ever run in the main browser session
+  }
+  /** Set once, used by every new tab widget (clocks, weather, greetings, calendars). */
+  widgetGlobals: {
+    name: string
+    /** Chosen by city search (Open-Meteo geocoding); label "" means not set. */
+    location: { label: string; lat: number; lon: number; timezone: string }
+    units: 'metric' | 'imperial'
+    hour24: boolean
+    weekStart: 'monday' | 'sunday'
   }
   shortcuts: Record<string, string>
   sites: Record<string, SiteSettings>

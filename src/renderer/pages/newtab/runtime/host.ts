@@ -1,0 +1,331 @@
+// The frame around one widget instance: surface and style, title, size class, the four states
+// (loading / empty / offline / error), an error boundary, lazy mounting near the viewport, and pausing
+// when scrolled away. A widget that throws never takes the page down: it becomes a calm card with
+// Reload and Remove.
+import { h } from '../../../common/dom'
+import { icons } from '../../../common/icons'
+import { vx } from '../../../common/vx'
+import { widgetDef, type WidgetDef } from '@shared/widgets/catalog'
+import { validateSettings } from '@shared/widgets/schema'
+import type { BoardsDoc, WidgetInstance, WidgetStyle } from '@shared/widgets/model'
+import type { SizeClass, WidgetContext, WidgetHandle } from '../../../widgets/api'
+import { loadWidget } from './registry'
+import type { Runtime } from './runtime'
+
+const SHADOWS = ['none', '0 1px 2px rgba(0,0,0,.04), 0 1px 6px rgba(0,0,0,.04)', '0 1px 3px rgba(0,0,0,.06), 0 4px 14px rgba(0,0,0,.06)', '0 2px 6px rgba(0,0,0,.08), 0 8px 24px rgba(0,0,0,.09)', '0 4px 10px rgba(0,0,0,.12), 0 14px 40px rgba(0,0,0,.14)']
+
+export function sizeClassFor(width: number, height: number): SizeClass {
+  if (width < 150 || height < 64) return 'tiny'
+  if (width < 300 || height < 150) return 'small'
+  if (width < 560 || height < 320) return 'medium'
+  return 'large'
+}
+
+/** Inline CSS variables + classes for an instance's style over the global defaults. */
+export function styleOf(style: WidgetStyle, defaults: BoardsDoc['styleDefaults']): { cls: string[]; vars: Record<string, string> } {
+  const surface = style.surface ?? defaults.surface
+  const accent = style.accent === 1 || style.accent === 2 || style.accent === 3 ? `var(--accent-${style.accent})` : 'var(--a-widgetPrimary)'
+  const onAccent = style.accent === 1 || style.accent === 2 || style.accent === 3 ? `var(--on-accent-${style.accent})` : 'var(--on-a-widgetPrimary)'
+  const elevation = style.elevation ?? (surface === 'ghost' || surface === 'outline' ? 0 : defaults.elevation)
+  const border = style.border ?? (surface === 'outline' ? Math.max(1, defaults.border) : defaults.border)
+  const vars: Record<string, string> = {
+    '--w-accent': accent,
+    '--w-on-accent': onAccent,
+    '--w-radius': `${style.radius ?? defaults.radius}px`,
+    '--w-pad': `${style.padding ?? defaults.padding}px`,
+    '--w-border': `${border}px`,
+    '--w-shadow': SHADOWS[Math.round(elevation)] ?? SHADOWS[1],
+    '--w-opacity': String(style.opacity ?? defaults.opacity),
+    '--w-scale': String(style.textScale ?? defaults.textScale),
+    '--w-align': style.align ?? 'start'
+  }
+  const cls = [`surface-${surface}`]
+  if (style.hoverOnly) cls.push('hover-only')
+  if ((style.readability ?? defaults.readability) && (surface === 'ghost' || surface === 'glass')) cls.push('readable')
+  if (style.align) cls.push(`align-${style.align}`)
+  return { cls, vars }
+}
+
+const ago = (t: number): string => {
+  const m = Math.round((Date.now() - t) / 60_000)
+  if (m < 1) return 'just now'
+  if (m < 60) return `${m} min ago`
+  const hrs = Math.round(m / 60)
+  return hrs < 48 ? `${hrs} h ago` : `${Math.round(hrs / 24)} days ago`
+}
+
+export class WidgetHost {
+  readonly el: HTMLElement
+  private frame: HTMLElement
+  private titleEl: HTMLElement
+  private body: HTMLElement
+  private content: HTMLElement
+  private stateEl: HTMLElement
+  private handle: WidgetHandle | null = null
+  private ctx: WidgetContext | null = null
+  private mounted = false
+  private mounting = false
+  private crashed = false
+  private destroyed = false
+  private inView = false
+  private cancels: (() => void)[] = []
+  private ro: ResizeObserver
+  private size: SizeClass = 'medium'
+  private saveTimer: ReturnType<typeof setTimeout> | null = null
+  private pending: unknown = undefined
+  readonly def: WidgetDef | undefined
+  // "mounting" counts too, so a widget's first `every(..., { immediate })` inside mount() runs right away.
+  readonly active = (): boolean => this.inView && (this.mounted || this.mounting) && !this.crashed && !this.destroyed
+
+  constructor(
+    public inst: WidgetInstance,
+    private rt: Runtime
+  ) {
+    this.def = widgetDef(inst.type)
+    const label = this.def?.name ?? inst.type
+    this.content = h('div.w-content')
+    this.stateEl = h('div.w-state', { hidden: true })
+    this.body = h('div.w-body', this.content, this.stateEl)
+    this.titleEl = h('div.w-title')
+    this.frame = h('div.w-frame', this.titleEl, this.body)
+    this.el = h('section.w', { role: 'region', 'aria-label': label, dataset: { id: inst.id, type: inst.type } }, this.frame)
+    this.applyStyle()
+    this.ro = new ResizeObserver(() => this.measure())
+    this.ro.observe(this.body)
+    this.state('loading')
+  }
+
+  // ---------- style ----------
+  applyStyle(): void {
+    const { cls, vars } = styleOf(this.inst.style, this.rt.doc.styleDefaults)
+    this.el.className = ['w', ...cls].join(' ')
+    for (const [k, val] of Object.entries(vars)) this.el.style.setProperty(k, val)
+    const s = this.inst.style
+    const title = s.title?.trim() || this.def?.name || ''
+    this.titleEl.textContent = title
+    this.titleEl.hidden = !s.showTitle
+    this.el.setAttribute('aria-label', title || this.inst.type)
+  }
+
+  private measure(): void {
+    const r = this.body.getBoundingClientRect()
+    if (!r.width || !r.height) return
+    const next = sizeClassFor(r.width, r.height)
+    this.body.dataset.size = next
+    const changed = next !== this.size
+    this.size = next
+    if (this.handle?.resize && (changed || this.mounted)) this.safe(() => this.handle!.resize!(next, { width: r.width, height: r.height }))
+  }
+
+  // ---------- visibility & lifecycle ----------
+  setInView(on: boolean): void {
+    if (this.destroyed) return
+    const was = this.inView
+    this.inView = on
+    if (on && !this.mounted && !this.mounting && !this.crashed) void this.mount()
+    else if (on && !was && this.mounted) {
+      this.safe(() => this.handle?.show?.())
+      this.rt.scheduler.wake(this.active)
+    } else if (!on && was && this.mounted) this.safe(() => this.handle?.hide?.())
+  }
+
+  private async mount(): Promise<void> {
+    this.mounting = true
+    try {
+      if (!this.def) throw new Error(`Unknown widget type “${this.inst.type}”`)
+      const mod = await loadWidget(this.inst.type)
+      if (this.destroyed) return
+      this.content.replaceChildren()
+      this.ctx = this.makeContext()
+      this.state('ready')
+      this.handle = mod.mount(this.ctx) ?? null
+      this.mounted = true
+      this.measure()
+    } catch (err) {
+      this.crash(err)
+    } finally {
+      this.mounting = false
+    }
+  }
+
+  private makeContext(): WidgetContext {
+    const rt = this.rt
+    const id = this.inst.id
+    const onError = (err: unknown) => this.crash(err)
+    const ctx: WidgetContext = {
+      id,
+      type: this.inst.type,
+      el: this.content,
+      settings: this.inst.settings,
+      globals: () => rt.globals(),
+      appSettings: () => rt.settings(),
+      theme: () => rt.theme(),
+      app: () => rt.appData(),
+      size: () => this.size,
+      private: rt.isPrivate,
+      workspaceId: () => rt.workspaceId(),
+      bus: {
+        emit: (ch, v) => rt.bus.emit(ch, v),
+        // Subscriptions end with the widget; a throwing listener crashes only this widget.
+        on: (ch, fn) =>
+          this.track(
+            rt.bus.on(ch, (v) => {
+              if (!this.destroyed && !this.crashed) this.safe(() => fn(v as never))
+            })
+          ),
+        peek: (ch) => rt.bus.peek(ch)
+      },
+      data: {
+        get: async <T,>() => (rt.isPrivate && this.def?.personal ? null : ((await vx.invoke('wdata.get', id)) as T | null)),
+        set: (value: unknown) => {
+          if (rt.isPrivate) return // private windows record nothing
+          this.pending = value
+          if (this.saveTimer) clearTimeout(this.saveTimer)
+          this.saveTimer = setTimeout(() => this.flushData(), 500)
+        }
+      },
+      every: (ms, fn, opts) => this.track(rt.scheduler.every(ms, fn, this.active, onError, opts)),
+      frame: (fn) => this.track(rt.scheduler.frame(fn, this.active, onError)),
+      state: {
+        loading: () => this.state('loading'),
+        ready: () => this.state('ready'),
+        empty: (msg, action) => this.state('empty', msg, action),
+        offline: (at) => this.state('offline', ago(at)),
+        error: (msg, retry) => this.state('error', msg, retry ? { label: 'Try again', run: retry } : undefined)
+      },
+      open: (url, newTab) => {
+        if (newTab) void vx.invoke('tab.open', url, { background: true })
+        else location.assign(url)
+      }
+    }
+    return ctx
+  }
+
+  private flushData(): void {
+    if (this.saveTimer) clearTimeout(this.saveTimer)
+    this.saveTimer = null
+    if (this.pending === undefined) return
+    const v = this.pending
+    this.pending = undefined
+    void vx.invoke('wdata.set', this.inst.id, v).catch((err) => console.error('[widget] save failed', err))
+  }
+
+  private track(cancel: () => void): () => void {
+    this.cancels.push(cancel)
+    return () => {
+      cancel()
+      this.cancels = this.cancels.filter((c) => c !== cancel)
+    }
+  }
+
+  private safe(fn: () => void): void {
+    try {
+      fn()
+    } catch (err) {
+      this.crash(err)
+    }
+  }
+
+  /** New settings/style/placement from the board (live sync, edits). */
+  update(next: WidgetInstance): void {
+    const settingsChanged = JSON.stringify(next.settings) !== JSON.stringify(this.inst.settings)
+    const styleChanged = JSON.stringify(next.style) !== JSON.stringify(this.inst.style)
+    this.inst = next
+    if (styleChanged) this.applyStyle()
+    if (settingsChanged && this.ctx && this.mounted) {
+      this.ctx.settings = this.def ? validateSettings(this.def.settings, next.settings) : next.settings
+      if (this.handle?.update) this.safe(() => this.handle!.update!())
+      else void this.reload()
+    }
+  }
+
+  themeChanged(): void {
+    this.applyStyle()
+    if (this.mounted) this.safe(() => this.handle?.theme?.())
+  }
+
+  // ---------- states ----------
+  private state(kind: 'loading' | 'ready' | 'empty' | 'offline' | 'error', msg?: string, action?: { label: string; run: () => void }): void {
+    const st = this.stateEl
+    st.className = `w-state ${kind}`
+    this.body.dataset.state = kind
+    if (kind === 'ready') {
+      st.hidden = true
+      st.replaceChildren()
+      return
+    }
+    st.hidden = false
+    if (kind === 'loading') {
+      st.replaceChildren(h('div.sk', h('i'), h('i'), h('i')))
+      st.setAttribute('aria-label', 'Loading')
+      return
+    }
+    if (kind === 'offline') {
+      st.replaceChildren(h('span.offline-note', { title: 'Showing saved data' }, `Updated ${msg}`))
+      return
+    }
+    st.replaceChildren(
+      h('div.msg', { role: kind === 'error' ? 'alert' : undefined }, h('span', msg ?? ''), action ? h('button.btn.small', { type: 'button', onclick: action.run }, action.label) : null)
+    )
+  }
+
+  /** The error boundary: stop the widget and show a calm card instead. */
+  crash(err: unknown): void {
+    if (this.destroyed) return
+    console.error(`[widget ${this.inst.type}]`, err)
+    this.crashed = true
+    for (const c of this.cancels) c()
+    this.cancels = []
+    try {
+      this.handle?.unmount?.()
+    } catch {
+      /* already broken */
+    }
+    this.handle = null
+    this.mounted = false
+    this.content.replaceChildren()
+    this.stateEl.hidden = false
+    this.stateEl.className = 'w-state crashed'
+    this.body.dataset.state = 'crashed'
+    this.stateEl.replaceChildren(
+      h(
+        'div.msg',
+        { role: 'alert' },
+        h('span', { html: icons.warn, class: 'ic' }),
+        h('span', `${this.def?.name ?? 'This widget'} stopped working.`),
+        h('div.row', h('button.btn.small', { type: 'button', onclick: () => void this.reload() }, 'Reload'), h('button.btn.small.ghost', { type: 'button', onclick: () => this.rt.removeWidget(this.inst.id) }, 'Remove'))
+      )
+    )
+  }
+
+  async reload(): Promise<void> {
+    this.teardown()
+    this.crashed = false
+    this.state('loading')
+    if (this.inView) await this.mount()
+  }
+
+  private teardown(): void {
+    this.flushData()
+    for (const c of this.cancels) c()
+    this.cancels = []
+    if (this.mounted) {
+      try {
+        this.handle?.unmount?.()
+      } catch (err) {
+        console.error(err)
+      }
+    }
+    this.handle = null
+    this.ctx = null
+    this.mounted = false
+    this.content.replaceChildren()
+  }
+
+  destroy(): void {
+    this.teardown()
+    this.destroyed = true
+    this.ro.disconnect()
+    this.el.remove()
+  }
+}

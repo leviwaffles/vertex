@@ -1,0 +1,17 @@
+// Bus channels shared between the board and widgets, with their payload types. Add a channel here
+// when a widget starts publishing something other widgets can use.
+import type { NewTabData } from '@shared/ipc'
+import type { Settings } from '@shared/types'
+import type { Globals } from './api'
+
+/** Vertex settings changed (pinned sites, search engine, icons…). Payload: Settings. */
+export const CH_SETTINGS = 'board:settings'
+export type SettingsPayload = Settings
+
+/** Favicons and recently closed tabs were refreshed (new tab shown again). Payload: NewTabData. */
+export const CH_APPDATA = 'board:appdata'
+export type AppDataPayload = NewTabData
+
+/** Widget globals changed (name, location, units, 24h, week start). Payload: Globals. */
+export const CH_GLOBALS = 'board:globals'
+export type GlobalsPayload = Globals

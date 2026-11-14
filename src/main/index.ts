@@ -8,6 +8,7 @@ import { initBookmarks, flushBookmarks } from './bookmarks'
 import { initDownloads, flushDownloads } from './downloads'
 import { initPasswords, flushPasswords } from './passwords'
 import { initAi } from './ai'
+import { flushBoards, initBoardIpc, initBoards } from './widgets/boards'
 import { initExtensionIpc, initExtensions } from './extensions'
 import { hardenDefaultSessions } from './security'
 import { initBrowser, restoreOrOpen } from './browser'
@@ -51,11 +52,13 @@ if (!app.requestSingleInstanceLock()) {
     initBookmarks()
     initDownloads(() => {})
     initPasswords()
+    initBoards()
     initIpc()
     hardenDefaultSessions()
     initBrowser()
     initAi()
     initExtensionIpc()
+    initBoardIpc()
     void initExtensions().catch((err) => console.error('extensions failed to start', err))
     restoreOrOpen(urlFromArgs(process.argv))
     void initAdblock()
@@ -75,6 +78,7 @@ if (!app.requestSingleInstanceLock()) {
     L('bookmarks')
     flushDownloads()
     flushPasswords()
+    flushBoards()
     L('downloads')
     closeHistory()
     L('history')

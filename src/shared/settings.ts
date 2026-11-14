@@ -47,6 +47,14 @@ const MIGRATIONS: Record<number, (s: Record<string, Json>) => Record<string, Jso
       out.layout = { ...layout, toolbar: bar }
     }
     return out
+  },
+  // 3 -> 4: the widget platform. 24-hour time becomes a widget-wide global; the old new tab layout
+  // fields stay in place (read once by the board migration in main), so nothing is lost.
+  3: (s) => {
+    const nt = isObj(s.newTab) ? (s.newTab as Record<string, Json>) : null
+    if (!nt || typeof nt.hour24 !== 'boolean') return s
+    const g = isObj(s.widgetGlobals) ? (s.widgetGlobals as Record<string, Json>) : {}
+    return { ...s, widgetGlobals: { ...g, hour24: nt.hour24 } }
   }
 }
 
@@ -85,7 +93,7 @@ function cleanPalette(p: unknown): Palette | null {
     name: typeof p.name === 'string' ? p.name.slice(0, 60) : 'Palette',
     accents: p.accents.map((a) => normalizeHex(a as string)) as [string, string, string],
     mode: p.mode === 'single' ? 'single' : 'three',
-    roles: { ...mergeTyped(BUILT_ROLES, p.roles) },
+    roles: { ...mergeTyped(BUILT_ROLES, legacyRoles(p.roles)) },
     bgMix: Array.isArray(p.bgMix) && p.bgMix.length === 3 ? (p.bgMix.map((n) => clamp01(Number(n))) as [number, number, number]) : [0.5, 0.3, 0.2]
   }
   for (const k of Object.keys(base.roles) as (keyof Palette['roles'])[]) {
@@ -93,6 +101,13 @@ function cleanPalette(p: unknown): Palette | null {
   }
   void def
   return base
+}
+
+/** Palettes saved before the widget roles existed used one "widgets" role: it becomes "Widget primary". */
+function legacyRoles(r: unknown): unknown {
+  if (!isObj(r)) return r
+  const { widgets, ...rest } = r as Record<string, unknown>
+  return widgets !== undefined && rest.widgetPrimary === undefined ? { ...rest, widgetPrimary: widgets } : rest
 }
 
 const BUILT_ROLES = {
@@ -105,7 +120,9 @@ const BUILT_ROLES = {
   badges: 3,
   commandPalette: 2,
   siteIcons: 1,
-  widgets: 1,
+  widgetPrimary: 1,
+  widgetData: 2,
+  widgetHighlight: 3,
   aiPanel: 2
 } as Palette['roles']
 
@@ -162,6 +179,14 @@ export function normalizeSettings(raw: unknown): Settings {
   if (!['text', 'visual', 'both'].includes(s.ai.defaultMode)) s.ai.defaultMode = 'text'
   s.ai.neverSend = cleanPatterns(s.ai.neverSend)
   s.ai.panelWidth = Math.min(720, Math.max(300, Math.round(s.ai.panelWidth)))
+  const g = s.widgetGlobals
+  g.name = g.name.slice(0, 60)
+  if (!['metric', 'imperial'].includes(g.units)) g.units = 'metric'
+  if (!['monday', 'sunday'].includes(g.weekStart)) g.weekStart = 'monday'
+  const loc = g.location
+  if (!Number.isFinite(loc.lat) || Math.abs(loc.lat) > 90 || !Number.isFinite(loc.lon) || Math.abs(loc.lon) > 180) g.location = { label: '', lat: 0, lon: 0, timezone: '' }
+  loc.label = loc.label.slice(0, 120)
+  if (!/^[A-Za-z_]+(\/[A-Za-z0-9_+-]+)*$|^$/.test(loc.timezone)) loc.timezone = ''
   return s
 }
 
