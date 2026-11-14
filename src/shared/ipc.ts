@@ -226,6 +226,9 @@ export interface Api {
   'board.put': [[board: Board], boolean]
   'wdata.get': [[instanceId: string], unknown]
   'wdata.set': [[instanceId: string, data: unknown], void]
+  'wdata.copy': [[fromId: string, toId: string], boolean]
+  'board.meta': [[patch: { styleDefaults?: unknown; stylePresets?: unknown; lastBoard?: unknown }], boolean]
+  'board.editing': [[on: boolean], void]
   'ai.key.status': [[], AiKeyStatus]
   'ai.key.set': [[key: string], { ok: boolean; message: string }]
   'ai.key.clear': [[], void]
@@ -333,7 +336,7 @@ export const PERMISSIONS: Record<ApiMethod, SenderKind[]> = {
   'downloads.list': ['downloads', 'overlay', 'chrome'],
   'downloads.act': ['downloads', 'overlay'],
   'newtab.data': ['newtab'],
-  'background.pickImage': ['settings'],
+  'background.pickImage': ['settings', 'newtab'],
   'import.sources': ['settings'],
   'import.run': ['settings'],
   'defaultBrowser.open': ['settings', 'about'],
@@ -375,6 +378,9 @@ export const PERMISSIONS: Record<ApiMethod, SenderKind[]> = {
   'board.put': ['newtab'],
   'wdata.get': ['newtab'],
   'wdata.set': ['newtab'],
+  'wdata.copy': ['newtab'],
+  'board.meta': ['newtab', 'settings'],
+  'board.editing': ['newtab'],
   'ai.key.status': ['settings'],
   'ai.key.set': ['settings'],
   'ai.key.clear': ['settings'],

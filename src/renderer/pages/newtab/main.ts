@@ -7,6 +7,7 @@ import { h } from '../../common/dom'
 import { icons } from '../../common/icons'
 import { activeBackground, type ResolvedTheme } from '@shared/theme'
 import { Runtime } from './runtime/runtime'
+import { Editor } from './edit/editor'
 
 const board = document.getElementById('board')!
 const dock = document.getElementById('dock')!
@@ -17,6 +18,7 @@ const renderer = new BackgroundRenderer(canvas)
 let st: ThemeState
 let theme: ResolvedTheme
 let rt: Runtime | null = null
+let editor: Editor | null = null
 let lastBg = ''
 
 function paintBackground(): void {
@@ -45,6 +47,7 @@ function paintBackground(): void {
 
 function renderDock(): void {
   dock.replaceChildren(
+    ...(editor && !rt?.isPrivate ? [editor.dockButton()] : []),
     h('button.icon-btn', {
       type: 'button',
       title: 'New background (reshuffle)',
@@ -76,6 +79,8 @@ async function main(): Promise<void> {
   rt = new Runtime(board, st, data, ctx.private)
   rt.setTheme(st, theme)
   rt.setDoc(docRes.doc, docRes.rev)
+  editor = new Editor(rt)
+  renderDock()
   // Another new tab (or Settings) changed the boards: follow along.
   vx.on('boards', (e) => rt?.setDoc(e.doc, e.rev))
   document.addEventListener('visibilitychange', async () => {

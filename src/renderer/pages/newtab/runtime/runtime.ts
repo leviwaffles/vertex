@@ -4,7 +4,7 @@
 import { vx } from '../../../common/vx'
 import { widgetDef } from '@shared/widgets/catalog'
 import { breakpointFor, colsFor, deriveLayout, bottomOf, type Item } from '@shared/widgets/layout'
-import { newInstance, type Board, type BoardsDoc, type Rect, type WidgetInstance } from '@shared/widgets/model'
+import { newInstance, type Board, type BoardsDoc, type Breakpoint, type Rect, type WidgetInstance } from '@shared/widgets/model'
 import type { NewTabData } from '@shared/ipc'
 import type { Settings } from '@shared/types'
 import type { ResolvedTheme } from '@shared/theme'
@@ -18,7 +18,7 @@ import { WidgetHost } from './host'
 /** How far outside the viewport a widget mounts (and keeps running) before it's actually visible. */
 const NEAR = '400px 0px 400px 0px'
 /** Clean mode's search bar when the board has none of its own (not saved anywhere). */
-const CLEAN_SEARCH_ID = 'clean-search'
+export const CLEAN_SEARCH_ID = 'clean-search'
 
 export interface PxRect {
   x: number
@@ -34,9 +34,22 @@ export class Runtime {
   board!: Board
   rev = 0
   readonly hosts = new Map<string, WidgetHost>()
-  /** Pixel rectangles of the widgets as last laid out (used by edit mode and tests). */
+  /** Pixel rectangles of the widgets as last laid out, relative to the board element. */
   readonly px = new Map<string, PxRect>()
+  /** Grid rectangles at the current width, as last laid out. */
+  readonly grid = new Map<string, Rect>()
   cols = 12
+  bp: Breakpoint = 'normal'
+  /** Distance from the board's top edge to row 0. */
+  top = 0
+  /** Edit mode: everything shows (clean mode is ignored), the top offset stays put, and spare rows are added below. */
+  editing = false
+  extraRows = 0
+  private frozenTop: number | null = null
+  /** Called after every layout pass (edit mode redraws its overlay). */
+  readonly onLayout = new Set<() => void>()
+  /** Edit mode takes over removals so they can be undone. */
+  onRemove: ((id: string) => void) | null = null
   private io: IntersectionObserver
   private resolved!: ResolvedTheme
   /** The settings object last seen (bootTheme swaps in a new object on every settings change). */
@@ -57,7 +70,10 @@ export class Runtime {
     let t: ReturnType<typeof setTimeout> | undefined
     window.addEventListener('resize', () => {
       clearTimeout(t)
-      t = setTimeout(() => this.layout(), 60)
+      t = setTimeout(() => {
+        this.frozenTop = null
+        this.layout()
+      }, 60)
     })
   }
 
@@ -110,6 +126,7 @@ export class Runtime {
 
   setDoc(doc: BoardsDoc, rev: number): void {
     if (rev && rev < this.rev) return // an older broadcast arriving late
+    const stylesChanged = this.doc && JSON.stringify(this.doc.styleDefaults) !== JSON.stringify(doc.styleDefaults)
     this.doc = doc
     this.rev = rev
     const current = this.board && doc.boards.find((b) => b.id === this.board.id)
@@ -117,6 +134,7 @@ export class Runtime {
     this.lastSettings = this.st.settings
     this.bus.emit(CH_SETTINGS, this.st.settings)
     this.bus.emit(CH_GLOBALS, this.globals())
+    if (stylesChanged) for (const host of this.hosts.values()) host.applyStyle()
     this.render()
   }
 
@@ -129,9 +147,20 @@ export class Runtime {
     void vx.invoke('board.put', board)
   }
 
+  /** Save another board (move a widget to it). */
+  putOther(board: Board): void {
+    this.doc = { ...this.doc, boards: this.doc.boards.map((b) => (b.id === board.id ? board : b)) }
+    void vx.invoke('board.put', board)
+  }
+
   removeWidget(id: string): void {
     if (id === CLEAN_SEARCH_ID) return
+    if (this.onRemove) return this.onRemove(id)
     this.put({ ...this.board, widgets: this.board.widgets.filter((w) => w.id !== id) })
+  }
+
+  instance(id: string): WidgetInstance | undefined {
+    return this.board.widgets.find((w) => w.id === id)
   }
 
   // ---------- rendering ----------
@@ -139,7 +168,7 @@ export class Runtime {
   visibleWidgets(): WidgetInstance[] {
     let list = this.board.widgets.filter((w) => widgetDef(w.type))
     if (this.isPrivate) list = list.filter((w) => !widgetDef(w.type)!.personal)
-    if (this.st.settings.newTab.clean) {
+    if (this.st.settings.newTab.clean && !this.editing) {
       const searches = list.filter((w) => w.type === 'search')
       list = searches.length ? searches : [newInstance('search', { x: 2, y: 0 }, { id: CLEAN_SEARCH_ID, style: { surface: 'ghost', padding: 0 } })]
     }
@@ -169,11 +198,17 @@ export class Runtime {
     this.layout()
   }
 
-  /** Grid rectangles for the current window width (hand-placed rects win; others are derived). */
+  get freeform(): boolean {
+    return this.board.mode === 'freeform'
+  }
+
+  /** Rectangles for the current window width (hand-placed rects win; others are derived). Grid units, or px in freeform. */
   gridRects(widgets: WidgetInstance[] = this.visibleWidgets()): Map<string, Rect> {
     const bp = breakpointFor(window.innerWidth)
+    this.bp = bp
     const base = this.board.grid.cols
-    this.cols = colsFor(base, bp)
+    this.cols = this.freeform ? base : colsFor(base, bp)
+    if (this.freeform) return new Map(widgets.map((w) => [w.id, (bp !== 'normal' && w.layouts?.[bp]) || w.rect]))
     const items: (Item & { override?: Rect })[] = widgets.map((w) => ({
       id: w.id,
       rect: w.rect,
@@ -197,34 +232,64 @@ export class Runtime {
     return { left: (window.innerWidth - width) / 2, width, colW, rowH: b.grid.row, gap }
   }
 
+  /** Grid (or freeform) rect → px rect relative to row 0. */
   toPx(r: Rect): PxRect {
+    if (this.freeform) return { ...r }
     const { colW, rowH, gap } = this.geometry()
     return { x: r.x * (colW + gap), y: r.y * (rowH + gap), w: r.w * colW + (r.w - 1) * gap, h: r.h * rowH + (r.h - 1) * gap }
+  }
+
+  /** Content height in px (bottom of the lowest widget). */
+  contentHeight(rects: Iterable<Rect> = this.grid.values()): number {
+    const list = [...rects]
+    if (this.freeform) return list.reduce((m, r) => Math.max(m, r.y + r.h), 0)
+    const { rowH, gap } = this.geometry()
+    const rows = bottomOf(list.map((rect, i) => ({ id: String(i), rect })))
+    return rows ? rows * (rowH + gap) - gap : 0
+  }
+
+  /** Place one host at a px rect (relative to row 0). */
+  place(id: string, p: PxRect): void {
+    const host = this.hosts.get(id)
+    if (!host) return
+    const s = host.el.style
+    s.left = `${p.x}px`
+    s.top = `${p.y + this.top}px`
+    s.width = `${p.w}px`
+    s.height = `${p.h}px`
+  }
+
+  setEditing(on: boolean): void {
+    this.editing = on
+    this.extraRows = 0
+    // Keep the board still while editing (a centered board would jump as its height changes).
+    this.frozenTop = on ? this.top : null
+    this.render()
   }
 
   layout(): void {
     if (!this.board) return
     const rects = this.gridRects()
     const { width, rowH, gap } = this.geometry()
-    const rows = bottomOf([...rects].map(([id, rect]) => ({ id, rect })))
-    const contentH = rows ? rows * (rowH + gap) - gap : 0
+    const contentH = this.contentHeight(rects.values())
     const margin = this.board.margin
+    const extra = this.editing ? this.extraRows * (this.freeform ? 100 : rowH + gap) + (this.freeform ? 300 : 3 * (rowH + gap)) : 0
     // Short boards sit in the middle of the window (like the old page); long ones start at the top and scroll.
-    const top = this.board.align === 'center' && contentH + margin * 2 < window.innerHeight ? Math.max(margin, (window.innerHeight - contentH) / 2 - 20) : margin
+    const top =
+      this.frozenTop ?? (this.board.align === 'center' && contentH + margin * 2 < window.innerHeight ? Math.max(margin, (window.innerHeight - contentH) / 2 - 20) : margin)
+    this.top = top
     this.root.style.width = `${width}px`
-    this.root.style.height = `${top + contentH + margin}px`
+    this.root.style.setProperty('--board-w', `${width}px`)
+    this.root.style.height = `${top + contentH + extra + margin}px`
     this.px.clear()
+    this.grid.clear()
     for (const [id, rect] of rects) {
-      const host = this.hosts.get(id)
-      if (!host) continue
+      if (!this.hosts.has(id)) continue
       const p = this.toPx(rect)
-      p.y += top
+      this.grid.set(id, rect)
       this.px.set(id, p)
-      const s = host.el.style
-      s.left = `${p.x}px`
-      s.top = `${p.y}px`
-      s.width = `${p.w}px`
-      s.height = `${p.h}px`
+      this.place(id, p)
     }
+    for (const fn of this.onLayout) fn()
   }
 }
