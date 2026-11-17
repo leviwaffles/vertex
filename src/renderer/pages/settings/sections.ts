@@ -75,7 +75,7 @@ function themeCard(t: Theme, activeId: string, dark: boolean): HTMLElement {
         html: icons.close,
         onclick: async (e: MouseEvent) => {
           e.stopPropagation()
-          if (!(await confirmDlg('Delete theme?', `â€œ${t.name}â€ will be removed.`, 'Delete', true))) return
+          if (!(await confirmDlg('Delete theme?', `“${t.name}” will be removed.`, 'Delete', true))) return
           await set('themes', ctx.settings.themes.filter((x) => x.id !== t.id))
           if (ctx.settings.appearance.themeId === t.id) await set('appearance.themeId', 'paper')
         }
@@ -100,7 +100,7 @@ function surpriseTheme(): void {
     await set('palettes', [...ctx.settings.palettes, palette])
     await set('themes', [...ctx.settings.themes, theme])
     await vx.invoke('action.run', 'theme.apply', theme.id)
-    toast(`Applied â€œ${theme.name}â€ â€” saved in your themes`)
+    toast(`Applied “${theme.name}” — saved in your themes`)
   })()
 }
 
@@ -120,8 +120,8 @@ export function appearance(): HTMLElement {
       )
     )
   }
-  const codeOut = h('input.input', { readonly: true, placeholder: 'Click â€œCopy codeâ€ to generate', style: 'flex:1' }) as HTMLInputElement
-  const codeIn = h('input.input', { placeholder: 'Paste a theme code (VX1-â€¦)', style: 'flex:1' }) as HTMLInputElement
+  const codeOut = h('input.input', { readonly: true, placeholder: 'Click “Copy code” to generate', style: 'flex:1' }) as HTMLInputElement
+  const codeIn = h('input.input', { placeholder: 'Paste a theme code (VX1-…)', style: 'flex:1' }) as HTMLInputElement
   return h(
     'div',
     group(
@@ -163,14 +163,14 @@ export function appearance(): HTMLElement {
               if (!th) throw new Error()
               await importBundle(th, pal, raw.background)
             } catch {
-              toast('That file isnâ€™t a Vertex theme')
+              toast('That file isn’t a Vertex theme')
             }
           })
         ),
         { key: 'surprise' }
       )
     ),
-    group('Theme colors', 'tokens', h('p.note', t.builtIn ? `Editing a built-in theme saves your changes as a new custom theme.` : `Editing â€œ${t.name}â€.`), h('div.token-cols', tokenEditor('light'), tokenEditor('dark'))),
+    group('Theme colors', 'tokens', h('p.note', t.builtIn ? `Editing a built-in theme saves your changes as a new custom theme.` : `Editing “${t.name}”.`), h('div.token-cols', tokenEditor('light'), tokenEditor('dark'))),
     group(
       'Share',
       'themecode',
@@ -237,7 +237,7 @@ async function importBundle(theme: Theme, palette: Palette | null, background?: 
   if (pal) await set('palettes', [...s.palettes, pal])
   await set('themes', [...ctx.settings.themes, th])
   await vx.invoke('action.run', 'theme.apply', th.id)
-  toast(`Loaded â€œ${th.name}â€`)
+  toast(`Loaded “${th.name}”`)
 }
 
 function cssEditor(): HTMLElement {
@@ -324,7 +324,7 @@ export function accents(): HTMLElement {
       h('div.pad', paletteGenerator(p))
     ),
     group('Accent colors', 'colors', accentRow(0), single ? null : accentRow(1), single ? null : accentRow(2)),
-    group('Accent roles', 'roles', single ? h('p.note', 'Switch to â€œThree accentsâ€ to assign accents to roles.') : null, ...roleRows),
+    group('Accent roles', 'roles', single ? h('p.note', 'Switch to “Three accents” to assign accents to roles.') : null, ...roleRows),
     group(
       'Geometric background shapes',
       'shapes',
@@ -361,9 +361,9 @@ export function accents(): HTMLElement {
               const copy = { ...pal, id: uid('pal'), builtIn: undefined }
               await set('palettes', [...ctx.settings.palettes, copy])
               await set('accents.activePaletteId', copy.id)
-              toast(`Imported â€œ${copy.name}â€`)
+              toast(`Imported “${copy.name}”`)
             } catch {
-              toast('That file isnâ€™t a Vertex palette')
+              toast('That file isn’t a Vertex palette')
             }
           })
         )
@@ -502,7 +502,7 @@ function paletteGenerator(p: Palette): HTMLElement {
             await set('palettes', [...ctx.settings.palettes, copy])
             gen.fromPalette = copy.id
             await set('accents.activePaletteId', copy.id)
-            toast(`Saved â€œ${name}â€`)
+            toast(`Saved “${name}”`)
           }
         }, 'Save as new'),
         h('button.btn.small.primary', {
@@ -550,7 +550,7 @@ function paletteGenerator(p: Palette): HTMLElement {
 }
 
 function paletteRow(p: Palette, on: boolean): HTMLElement {
-  const el = h(`div.pal-row${on ? '.on' : ''}`, swatches(p.accents, 18), h('span.pal-name', p.name, p.builtIn ? h('span.muted', ' Â· starter') : null), h('div', { style: 'flex:1' }))
+  const el = h(`div.pal-row${on ? '.on' : ''}`, swatches(p.accents, 18), h('span.pal-name', p.name, p.builtIn ? h('span.muted', ' · starter') : null), h('div', { style: 'flex:1' }))
   if (!on) el.append(button('Use', () => set('accents.activePaletteId', p.id), 'small'))
   else el.append(h('span.badge-on', 'In use'))
   if (!p.builtIn) {
@@ -567,7 +567,7 @@ function paletteRow(p: Palette, on: boolean): HTMLElement {
         title: 'Delete',
         html: icons.trash,
         onclick: async () => {
-          if (!(await confirmDlg('Delete palette?', `â€œ${p.name}â€ will be removed.`, 'Delete', true))) return
+          if (!(await confirmDlg('Delete palette?', `“${p.name}” will be removed.`, 'Delete', true))) return
           if (on) await set('accents.activePaletteId', 'vertex')
           await set('palettes', ctx.settings.palettes.filter((x) => x.id !== p.id))
         }
@@ -640,14 +640,14 @@ export function background(): HTMLElement {
   )
   return h(
     'div',
-    group('Style', 'style', h('div.pad', styleGrid), row('Shape color', segmented('background.colorMode', [{ value: 'accents', label: 'My accents' }, { value: 'white', label: 'White' }]), { help: 'Which accents and how much of each is set under Accents â†’ Geometric background shapes.' })),
+    group('Style', 'style', h('div.pad', styleGrid), row('Shape color', segmented('background.colorMode', [{ value: 'accents', label: 'My accents' }, { value: 'white', label: 'White' }]), { help: 'Which accents and how much of each is set under Accents → Geometric background shapes.' })),
     group(
       'Shape',
       'sliders',
       row('Density', slider(b('density'), 0, 1, 0.01, pct)),
       row('Smallest size', slider(b('sizeMin'), 4, 120, 1, px)),
       row('Largest size', slider(b('sizeMax'), 4, 240, 1, px)),
-      row('Rotation', slider(b('rotation'), 0, 180, 1, (v) => `Â±${v}Â°`)),
+      row('Rotation', slider(b('rotation'), 0, 180, 1, (v) => `±${v}°`)),
       row('Faintest', slider(b('intensityMin'), 0.05, 1, 0.01, pct)),
       row('Strongest', slider(b('intensityMax'), 0.05, 1, 0.01, pct)),
       row('Blur', slider(b('blur'), 0, 24, 1, px)),
@@ -659,7 +659,7 @@ export function background(): HTMLElement {
     group(
       'Seed',
       'seed',
-      row('Seed', h('div.inline', seedInput, button('Reshuffle', () => set('background.seed', Math.floor(Math.random() * 1_000_000))), button('â™¥ Save to favorites', async () => {
+      row('Seed', h('div.inline', seedInput, button('Reshuffle', () => set('background.seed', Math.floor(Math.random() * 1_000_000))), button('♥ Save to favorites', async () => {
         const name = await prompt('Name this background', `${STYLES.find((x) => x.id === bg.style)?.label} ${bg.seed}`)
         if (name) await set('backgroundFavorites', [...ctx.settings.backgroundFavorites, { id: uid('fav'), name, settings: { ...ctx.settings.background } }])
       })), { help: 'The same seed always draws the same picture.' }),
@@ -674,7 +674,7 @@ export function background(): HTMLElement {
         'Image',
         h(
           'div.inline',
-          button('Upload imageâ€¦', async () => {
+          button('Upload image…', async () => {
             try {
               const name = await vx.invoke('background.pickImage')
               if (name) await set('background', { ...ctx.settings.background, kind: 'image', imagePath: name })
@@ -705,7 +705,7 @@ function toolbarEditor(): HTMLElement {
   let drag: ToolbarButton | null = null
   const save = (list: ToolbarButton[]) => set('layout.toolbar', list.includes('address') ? list : [...list, 'address'])
   const chip = (b: ToolbarButton, inUse: boolean) => {
-    const el = h(`div.tb-chip${b === 'address' ? '.wide' : ''}`, { draggable: 'true', title: inUse ? 'Drag to reorder Â· double-click to remove' : 'Drag into the toolbar Â· double-click to add' }, h('span', { html: icons.drag, style: 'width:14px;display:grid;opacity:.5' }), TOOLBAR_LABELS[b])
+    const el = h(`div.tb-chip${b === 'address' ? '.wide' : ''}`, { draggable: 'true', title: inUse ? 'Drag to reorder · double-click to remove' : 'Drag into the toolbar · double-click to add' }, h('span', { html: icons.drag, style: 'width:14px;display:grid;opacity:.5' }), TOOLBAR_LABELS[b])
     el.addEventListener('dragstart', (e) => {
       drag = b
       e.dataTransfer!.effectAllowed = 'move'
@@ -764,7 +764,7 @@ export function layout(): HTMLElement {
       row('Elevation', slider('layout.elevation', 0, 4, 1, (v) => ['None', 'Subtle', 'Soft', 'Medium', 'Strong'][v]))
     ),
     group('Toolbar', 'toolbar', h('div.pad', toolbarEditor()), row('Bookmarks bar', toggle('layout.bookmarksBar'), { key: 'bookmarksbar' })),
-    group('Site icons', 'icons', row('Themed site icons', toggle('icons.themed'), { help: 'Redraws site icons as monochrome glyphs in your â€œThemed site iconsâ€ accent, like themed app icons. Keep a siteâ€™s original icon under Advanced â†’ Site settings.' }))
+    group('Site icons', 'icons', row('Themed site icons', toggle('icons.themed'), { help: 'Redraws site icons as monochrome glyphs in your “Themed site icons” accent, like themed app icons. Keep a site’s original icon under Advanced → Site settings.' }))
   )
 }
 
@@ -788,13 +788,13 @@ export function workspaces(): HTMLElement {
     return h(
       'div.ws-card.card',
       h('div.ws-head', h('span.ws-num', String(i + 1)), name, h('span.muted.small', `Ctrl+Alt+${i + 1}`), h('div', { style: 'flex:1' }), w.id === s.activeWorkspaceId ? h('span.badge-on', 'Active') : button('Switch', () => vx.invoke('action.run', 'workspace.switch', w.id), 'small'), s.workspaces.length > 1 ? h('button.icon-btn', { title: 'Delete workspace', html: icons.trash, onclick: async () => {
-        if (!(await confirmDlg('Delete workspace?', `â€œ${w.name}â€ and its pinned sites will be removed. Open tabs move to the remaining workspace when you switch.`, 'Delete', true))) return
+        if (!(await confirmDlg('Delete workspace?', `“${w.name}” and its pinned sites will be removed. Open tabs move to the remaining workspace when you switch.`, 'Delete', true))) return
         const rest = ctx.settings.workspaces.filter((x) => x.id !== w.id)
         if (ctx.settings.activeWorkspaceId === w.id) await vx.invoke('action.run', 'workspace.switch', rest[0].id)
         await set('workspaces', rest)
       } }) : null),
       h('div.ws-grid', h('label', 'Palette', pal), h('label', 'Background', bgSel), h('label.ws-iso', h('span.toggle', iso, h('span')), h('span', 'Isolated (own cookies and logins)'))),
-      h('div.muted.small', `${w.pinned.length} pinned site${w.pinned.length === 1 ? '' : 's'} â€” edit them on the new tab page or under New Tab.`)
+      h('div.muted.small', `${w.pinned.length} pinned site${w.pinned.length === 1 ? '' : 's'} — edit them on the new tab page or under New Tab.`)
     )
   })
   return h(
@@ -802,7 +802,7 @@ export function workspaces(): HTMLElement {
     group(
       'Workspaces',
       'list',
-      h('p.note', 'Each workspace keeps its own tabs, palette, background and pinned sites. Switch from the title bar, the sidebar, Ctrl+Alt+1â€“9 or the command palette (Ctrl+K).'),
+      h('p.note', 'Each workspace keeps its own tabs, palette, background and pinned sites. Switch from the title bar, the sidebar, Ctrl+Alt+1–9 or the command palette (Ctrl+K).'),
       h('div.pad.ws-list', ...list),
       row('Add', button('New workspace', async () => {
         const name = await prompt('Workspace name', ['School', 'Projects', 'Work', 'Reading'][ctx.settings.workspaces.length % 4])
@@ -896,7 +896,7 @@ export function newtab(): HTMLElement {
     widgetStyleDefaults(),
     group('Clean mode', 'clean', row('Only the background and search bar', toggle('newTab.clean'))),
     group(
-      `Pinned sites â€” ${ws.name}`,
+      `Pinned sites — ${ws.name}`,
       'pinned',
       h('div.pad', pinnedList),
       row('Add site', h('div.inline.grow', nu, button('Add', () => {
@@ -907,7 +907,7 @@ export function newtab(): HTMLElement {
           const url = new URL(u)
           void set('workspaces', ctx.settings.workspaces.map((x) => (x.id === ws.id ? { ...x, pinned: [...x.pinned, { id: uid('p'), title: url.hostname.replace(/^www\./, ''), url: url.href }] } : x)))
         } catch {
-          toast('That doesnâ€™t look like a web address')
+          toast('That doesn’t look like a web address')
         }
       })))
     )
@@ -925,21 +925,21 @@ const ago = (t: number) => {
 }
 
 function threatStatusRow(): HTMLElement {
-  const text = h('span.muted', 'Checkingâ€¦')
+  const text = h('span.muted', 'Checking…')
   const btn = button('Update now', async () => {
     btn.setAttribute('disabled', '')
-    text.textContent = 'Downloading listsâ€¦'
+    text.textContent = 'Downloading lists…'
     const ok = await vx.invoke('threats.update')
-    if (!ok) toast('Couldnâ€™t download the lists. Check your connection.')
+    if (!ok) toast('Couldn’t download the lists. Check your connection.')
     await show()
     btn.removeAttribute('disabled')
   }, 'small')
   const show = async () => {
     const st = await vx.invoke('threats.status')
     text.textContent = st.updatedAt
-      ? `${st.phishing.toLocaleString()} phishing and ${st.malware.toLocaleString()} malware sites Â· updated ${ago(st.updatedAt)}`
+      ? `${st.phishing.toLocaleString()} phishing and ${st.malware.toLocaleString()} malware sites · updated ${ago(st.updatedAt)}`
       : st.updating
-        ? 'Downloading listsâ€¦'
+        ? 'Downloading lists…'
         : 'Lists not downloaded yet'
   }
   void show()
@@ -961,10 +961,10 @@ export function passwords(): HTMLElement {
       ...shown.map((l) =>
         h(
           'div.row.pw-row',
-          h('div.label', h('div', l.origin.replace(/^https:\/\//, '')), h('div.help', l.username || '(no username)', l.lastUsed ? ` Â· last used ${ago(l.lastUsed)}` : '')),
+          h('div.label', h('div', l.origin.replace(/^https:\/\//, '')), h('div.help', l.username || '(no username)', l.lastUsed ? ` · last used ${ago(l.lastUsed)}` : '')),
           h(
             'div.inline',
-            button('Copy password', async () => toast((await vx.invoke('passwords.copy', l.id)) ? 'Copied. The clipboard clears in 30 seconds.' : 'Couldnâ€™t read this password'), 'small'),
+            button('Copy password', async () => toast((await vx.invoke('passwords.copy', l.id)) ? 'Copied. The clipboard clears in 30 seconds.' : 'Couldn’t read this password'), 'small'),
             h('button.icon-btn', {
               title: 'Delete',
               'aria-label': `Delete password for ${l.origin}`,
@@ -1001,7 +1001,7 @@ export function passwords(): HTMLElement {
       })
     ),
     group('Saved passwords', 'list', h('div.pad.inline', search, h('div', { style: 'flex:1' }), button('Delete all', async () => {
-      if (!(await confirmDlg('Delete all saved passwords?', 'Every saved sign-in will be removed from Vertex. This canâ€™t be undone.', 'Delete all', true))) return
+      if (!(await confirmDlg('Delete all saved passwords?', 'Every saved sign-in will be removed from Vertex. This can’t be undone.', 'Delete all', true))) return
       await vx.invoke('passwords.remove', 'all')
       toast('All passwords deleted')
     }, 'small danger')), listHost)
@@ -1012,7 +1012,7 @@ let offExtensions: (() => void) | undefined
 export function extensions(): HTMLElement {
   const listHost = h('div')
   const draw = (list: ExtensionInfo[]) => {
-    if (!list.length) return listHost.replaceChildren(h('p.note', { style: 'padding:14px 16px' }, 'No extensions yet. Open the Chrome Web Store, pick an extension and click â€œAdd to Chromeâ€; Vertex shows what it can access before anything is installed.'))
+    if (!list.length) return listHost.replaceChildren(h('p.note', { style: 'padding:14px 16px' }, 'No extensions yet. Open the Chrome Web Store, pick an extension and click “Add to Chrome”; Vertex shows what it can access before anything is installed.'))
     listHost.replaceChildren(
       ...list.map((e) => {
         const sw = h('label.toggle', { title: e.enabled ? 'Turn off' : 'Turn on' }) as HTMLElement
@@ -1031,7 +1031,7 @@ export function extensions(): HTMLElement {
               ? h(
                   'div.ext-keys',
                   ...e.commands.map((c) => {
-                    const btn = h(`button.kbd-btn${c.conflict ? '.conflict' : ''}`, { title: c.conflict ?? 'Click to change' }, c.shortcut || 'â€”')
+                    const btn = h(`button.kbd-btn${c.conflict ? '.conflict' : ''}`, { title: c.conflict ?? 'Click to change' }, c.shortcut || '—')
                     btn.addEventListener('click', () =>
                       capture(btn, (sc) => vx.invoke('extensions.setShortcut', e.id, c.name, sc).catch((err: Error) => toast(err.message.replace(/^.*Error: /, ''))))
                     )
@@ -1043,7 +1043,7 @@ export function extensions(): HTMLElement {
               ? h(
                   'div.ext-pending',
                   h('b', 'Needs your approval: '),
-                  e.pending.length ? `it now also asks to ${e.pending.map((p) => p.charAt(0).toLowerCase() + p.slice(1)).join('; ')}. ` : 'it wasnâ€™t installed through Vertex. ',
+                  e.pending.length ? `it now also asks to ${e.pending.map((p) => p.charAt(0).toLowerCase() + p.slice(1)).join('; ')}. ` : 'it wasn’t installed through Vertex. ',
                   'It stays off until you approve it.',
                   h('div.inline', { style: 'margin-top:8px' }, button('Approve', () => vx.invoke('extensions.approve', e.id), 'small primary'))
                 )
@@ -1057,7 +1057,7 @@ export function extensions(): HTMLElement {
               'aria-label': `Remove ${e.name}`,
               html: icons.trash,
               onclick: async () => {
-                if (!(await confirmDlg(`Remove â€œ${e.name}â€?`, 'The extension and its data are deleted from Vertex.', 'Remove', true))) return
+                if (!(await confirmDlg(`Remove “${e.name}”?`, 'The extension and its data are deleted from Vertex.', 'Remove', true))) return
                 await vx.invoke('extensions.remove', e.id)
                 toast('Extension removed')
               }
@@ -1077,10 +1077,10 @@ export function extensions(): HTMLElement {
       'Extensions',
       'enabled',
       row('Turn on extensions', toggle('extensions.enabled'), {
-        help: 'Chrome Web Store extensions (Manifest V3). They never run in private windows or isolated workspaces, and canâ€™t see Vertexâ€™s own pages or the AI panel.'
+        help: 'Chrome Web Store extensions (Manifest V3). They never run in private windows or isolated workspaces, and can’t see Vertex’s own pages or the AI panel.'
       }),
       row('Get extensions', button('Open Chrome Web Store', () => vx.invoke('extensions.openStore'), 'small'), {
-        help: 'Click â€œAdd to Chromeâ€ on an extensionâ€™s page. Vertex asks before installing and lists what it can access. Some extensions use Chrome features Vertex doesnâ€™t have yet and may not work fully.'
+        help: 'Click “Add to Chrome” on an extension’s page. Vertex asks before installing and lists what it can access. Some extensions use Chrome features Vertex doesn’t have yet and may not work fully.'
       })
     ),
     group('Installed', 'list', listHost),
@@ -1109,7 +1109,7 @@ export function ai(): HTMLElement {
   }, 'small')
   const drawKey = (k: { set: boolean; encryption: boolean }) => {
     keyState.textContent = !k.encryption
-      ? 'Windows encryption isnâ€™t available, so Vertex canâ€™t store a key.'
+      ? 'Windows encryption isn’t available, so Vertex can’t store a key.'
       : k.set
         ? 'A key is saved, encrypted with your Windows account. Paste a new one to replace it.'
         : 'No key yet.'
@@ -1172,7 +1172,7 @@ export function ai(): HTMLElement {
   // ---- model: a listed one or any id you type ----
   const cur = get<string>('ai.model')
   const listed = AI_MODELS.some((m) => m.id === cur)
-  const modelSel = h('select.input', ...AI_MODELS.map((m) => h('option', { value: m.id }, m.label)), h('option', { value: '__custom' }, 'Other modelâ€¦')) as HTMLSelectElement
+  const modelSel = h('select.input', ...AI_MODELS.map((m) => h('option', { value: m.id }, m.label)), h('option', { value: '__custom' }, 'Other model…')) as HTMLSelectElement
   const custom = h('input.input', { placeholder: 'e.g. gemini-3.8-flash', value: listed ? '' : cur, style: 'width:220px', 'aria-label': 'Model id' }) as HTMLInputElement
   modelSel.value = listed ? cur : '__custom'
   custom.style.display = listed ? 'none' : ''
@@ -1183,7 +1183,7 @@ export function ai(): HTMLElement {
   })
   custom.addEventListener('change', () => {
     const id = custom.value.trim()
-    if (!/^[a-z0-9][a-z0-9.\-]{1,62}$/i.test(id)) return toast('Model ids look like â€œgemini-3.8-flashâ€.')
+    if (!/^[a-z0-9][a-z0-9.\-]{1,62}$/i.test(id)) return toast('Model ids look like “gemini-3.8-flash”.')
     void set('ai.model', id)
   })
 
@@ -1214,7 +1214,7 @@ export function ai(): HTMLElement {
       'AI features',
       'enabled',
       row('Turn on AI features', toggle('ai.enabled'), {
-        help: 'The AI panel (Ctrl+Shift+A) answers questions about the page youâ€™re on using Googleâ€™s Gemini. Turning this off hides the panel and its toolbar button everywhere.'
+        help: 'The AI panel (Ctrl+Shift+A) answers questions about the page you’re on using Google’s Gemini. Turning this off hides the panel and its toolbar button everywhere.'
       })
     ),
     group(
@@ -1226,21 +1226,21 @@ export function ai(): HTMLElement {
       connectBox,
       h('div.pad', keyState, h('div.inline', { style: 'margin-top:8px' }, testBtn, removeBtn)),
       row('Or paste a key', h('div.inline', keyInput, button('Save', saveKey, 'small')), {
-        help: 'The key is encrypted with your Windows account and stored in its own file. Itâ€™s never in settings.json or settings backups, and Vertexâ€™s pages never see it.'
+        help: 'The key is encrypted with your Windows account and stored in its own file. It’s never in settings.json or settings backups, and Vertex’s pages never see it.'
       }),
       h(
         'div.pad.help',
         h('a', { href: '#', onclick: (e: Event) => (e.preventDefault(), vx.invoke('tab.open', 'https://ai.google.dev/gemini-api/docs/api-key')) }, 'How Gemini API keys work'),
-        ' Â· Usage may be billed or rate-limited by Google according to your keyâ€™s plan.'
+        ' · Usage may be billed or rate-limited by Google according to your key’s plan.'
       )
     ),
     group(
       'Model and analysis',
       'model',
-      row('Model', h('div.inline', modelSel, custom), { help: 'Flash is fast and capable for most pages. Any Gemini model id from Googleâ€™s model list works too.' }),
+      row('Model', h('div.inline', modelSel, custom), { help: 'Flash is fast and capable for most pages. Any Gemini model id from Google’s model list works too.' }),
       row('Default analysis mode', segmented('ai.defaultMode', [{ value: 'text', label: 'Text' }, { value: 'visual', label: 'Visual' }, { value: 'both', label: 'Text + Visual' }]), {
         key: 'mode',
-        help: 'What the panel prepares to send: the pageâ€™s readable text, a screenshot of whatâ€™s visible, or both. You can switch per message, and nothing is sent until you press send.'
+        help: 'What the panel prepares to send: the page’s readable text, a screenshot of what’s visible, or both. You can switch per message, and nothing is sent until you press send.'
       })
     ),
     group(
@@ -1250,7 +1250,7 @@ export function ai(): HTMLElement {
       row('Never send these sites', null, {
         key: 'neverSend',
         stack: true,
-        help: 'Pages matching any pattern are never attached, even if you ask. A plain domain covers its subdomains; * matches anything; patterns with â€œ/â€ match the path too (*/login* catches sign-in pages). Use the eye button in the panel to add the current site.'
+        help: 'Pages matching any pattern are never attached, even if you ask. A plain domain covers its subdomains; * matches anything; patterns with “/” match the path too (*/login* catches sign-in pages). Use the eye button in the panel to add the current site.'
       }),
       h('div.pad', listHost, h('div.inline', { style: 'margin-top:10px' }, addInput, button('Add', add, 'small'), button('Restore defaults', () => void set('ai.neverSend', [...DEFAULT_NEVER_SEND]).then(drawList), 'small ghost')))
     )
@@ -1275,7 +1275,7 @@ export function privacy(): HTMLElement {
       }),
       threatStatusRow()
     ),
-    group('Ad and tracker blocking', 'adblock', row('Block ads and trackers', toggle('privacy.adblock'), { help: 'Uses Ghosteryâ€™s open-source filter lists. Turn it off for a single site from the shield in the toolbar.' })),
+    group('Ad and tracker blocking', 'adblock', row('Block ads and trackers', toggle('privacy.adblock'), { help: 'Uses Ghostery’s open-source filter lists. Turn it off for a single site from the shield in the toolbar.' })),
     group(
       'Signals and cookies',
       'signals',
@@ -1339,7 +1339,7 @@ export function shortcuts(): HTMLElement {
         cat.toLowerCase(),
         ...ACTIONS.filter((a) => a.category === cat).map((a) => {
           const cur = s.shortcuts[a.id] ?? ''
-          const btn = h(`button.kbd-btn${conflictIds.has(a.id) ? '.conflict' : ''}`, { title: conflictIds.has(a.id) ? 'This shortcut is used more than once' : 'Click to change' }, cur || 'â€”')
+          const btn = h(`button.kbd-btn${conflictIds.has(a.id) ? '.conflict' : ''}`, { title: conflictIds.has(a.id) ? 'This shortcut is used more than once' : 'Click to change' }, cur || '—')
           btn.addEventListener('click', () => capture(btn, (sc) => set(`shortcuts.${a.id}`, sc)))
           return row(a.label, h('div.inline', btn, cur !== a.shortcut ? h('button.icon-btn', { title: `Reset to ${a.shortcut || 'none'}`, html: icons.reload, onclick: () => set(`shortcuts.${a.id}`, a.shortcut) }) : null))
         })
@@ -1350,7 +1350,7 @@ export function shortcuts(): HTMLElement {
 
 /** Click-then-press key capture; `onSet("")` clears the shortcut. */
 function capture(btn: HTMLElement, onSet: (shortcut: string) => unknown): void {
-  btn.textContent = 'Press keysâ€¦'
+  btn.textContent = 'Press keys…'
   btn.classList.add('capturing')
   void vx.invoke('shortcuts.capture', true)
   const done = () => {
@@ -1435,7 +1435,7 @@ function describeSite(s: SiteSettings): string {
   if (s.originalIcon) parts.push('original icon')
   const p = Object.entries(s.permissions ?? {}).filter(([, v]) => v !== 'ask')
   if (p.length) parts.push(p.map(([k, v]) => `${k}: ${v}`).join(', '))
-  return parts.length ? ' Â· ' + parts.join(' Â· ') : ''
+  return parts.length ? ' · ' + parts.join(' · ') : ''
 }
 
 export function advanced(info: SystemInfo): HTMLElement {
@@ -1453,7 +1453,7 @@ export function advanced(info: SystemInfo): HTMLElement {
     const out = h('span.muted.small')
     importBox.append(
       h('div.inline.wrap', sel, h('label.inline', bm, 'Bookmarks'), h('label.inline', hi, 'History'), button('Import', async () => {
-        out.textContent = 'Importingâ€¦'
+        out.textContent = 'Importing…'
         try {
           const r = await vx.invoke('import.run', sources[Number(sel.value)], { bookmarks: bm.checked, history: hi.checked })
           out.textContent = `Imported ${r.bookmarks} bookmarks and ${r.history} history entries.`
@@ -1479,13 +1479,13 @@ export function advanced(info: SystemInfo): HTMLElement {
       })))
     ),
     group('Import', 'import', h('p.note', 'Bring bookmarks and history over from Chrome or Edge. Passwords and cookies are not imported.'), importBox),
-    group('Default browser', 'default', row(info.isDefaultBrowser ? 'Vertex is your default browser' : 'Vertex is not your default browser', info.isDefaultBrowser ? h('span.badge-on', 'Default') : button('Make defaultâ€¦', () => vx.invoke('defaultBrowser.open'), 'primary'), { help: 'Windows asks you to confirm this in Settings â†’ Default apps. Pick Vertex for web browser there.' })),
+    group('Default browser', 'default', row(info.isDefaultBrowser ? 'Vertex is your default browser' : 'Vertex is not your default browser', info.isDefaultBrowser ? h('span.badge-on', 'Default') : button('Make default…', () => vx.invoke('defaultBrowser.open'), 'primary'), { help: 'Windows asks you to confirm this in Settings → Default apps. Pick Vertex for web browser there.' })),
     group(
       'Backup',
       'backup',
-      row('Everything (themes, palettes, workspaces, shortcuts, site settings, new tab)', h('div.inline', button('Export allâ€¦', async () => {
+      row('Everything (themes, palettes, workspaces, shortcuts, site settings, new tab)', h('div.inline', button('Export all…', async () => {
         if (await vx.invoke('settings.export')) toast('Backup saved')
-      }), button('Import allâ€¦', async () => {
+      }), button('Import all…', async () => {
         try {
           const r = await vx.invoke('settings.importPick')
           if (!r) return
@@ -1504,7 +1504,7 @@ export function advanced(info: SystemInfo): HTMLElement {
       row('Spellcheck languages', langs, { key: 'spellcheck', help: 'Comma-separated, e.g. en-US, es' }),
       row('Check for updates automatically', toggle('advanced.checkUpdates'))
     ),
-    group('Reset', 'reset', row('Reset everything', button('Reset all settingsâ€¦', async () => {
+    group('Reset', 'reset', row('Reset everything', button('Reset all settings…', async () => {
       if (await confirmDlg('Reset everything?', 'All settings, themes, palettes and workspaces return to their defaults. Bookmarks and history are kept.', 'Reset everything', true)) {
         await vx.invoke('settings.reset', 'all')
         toast('All settings reset')
@@ -1529,8 +1529,8 @@ function engineAge(info: SystemInfo): HTMLElement {
       h(`span.${stale ? 'badge-warn' : 'muted'}`, days <= 0 ? 'built today' : `built ${days} day${days === 1 ? '' : 's'} ago`),
       {
         help: stale
-          ? `This buildâ€™s Chromium ${info.versions.chrome.split('.')[0]} is over ${ENGINE_STALE_DAYS} days old and likely missing security fixes. Update Electron and rebuild (README â†’ Update Electron).`
-          : 'Vertex gets Chromium security fixes when itâ€™s rebuilt with a newer Electron. Youâ€™ll see a reminder here after 45 days.'
+          ? `This build’s Chromium ${info.versions.chrome.split('.')[0]} is over ${ENGINE_STALE_DAYS} days old and likely missing security fixes. Update Electron and rebuild (README → Update Electron).`
+          : 'Vertex gets Chromium security fixes when it’s rebuilt with a newer Electron. You’ll see a reminder here after 45 days.'
       }
     )
   )
@@ -1541,7 +1541,7 @@ export function about(info: SystemInfo): HTMLElement {
   const upd = h('div.inline')
   const render = (u: UpdateStatus) =>
     upd.replaceChildren(
-      h('span.muted', { style: 'flex:1' }, u.state === 'disabled' ? u.message ?? '' : u.state === 'checking' ? 'Checkingâ€¦' : u.state === 'downloading' ? `Downloading ${u.version ?? ''}â€¦` : u.state === 'ready' ? `Version ${u.version} is ready` : u.state === 'none' ? 'Up to date' : u.state === 'error' ? `Error: ${u.message}` : ''),
+      h('span.muted', { style: 'flex:1' }, u.state === 'disabled' ? u.message ?? '' : u.state === 'checking' ? 'Checking…' : u.state === 'downloading' ? `Downloading ${u.version ?? ''}…` : u.state === 'ready' ? `Version ${u.version} is ready` : u.state === 'none' ? 'Up to date' : u.state === 'error' ? `Error: ${u.message}` : ''),
       u.state === 'ready' ? button('Restart to update', () => vx.invoke('updates.install'), 'primary small') : button('Check now', () => vx.invoke('updates.check'), 'small')
     )
   void vx.invoke('updates.status').then(render)
