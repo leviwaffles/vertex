@@ -48,15 +48,28 @@ export function applyTheme(st: ThemeState, opts: { customCss?: boolean } = {}): 
   return t
 }
 
+let adjust: ((s: Settings) => Settings) | null = null
+let rerun: (() => void) | null = null
+
+/**
+ * Let a page change the settings the theme is computed from (the new tab uses this for a board's own
+ * accent palette). Pages still read the real settings; only colors follow the adjusted ones.
+ */
+export function setThemeAdjust(fn: ((s: Settings) => Settings) | null): void {
+  adjust = fn
+  rerun?.()
+}
+
 /** Load settings + system info, apply the theme, and keep it updated. Calls back on every change. */
 export async function bootTheme(onChange?: (st: ThemeState, theme: ResolvedTheme) => void, opts: { workspace?: boolean } = {}): Promise<ThemeState> {
   const [settings, info] = await Promise.all([vx.invoke('settings.get'), vx.invoke('system.info')])
   const ctx = opts.workspace ? await vx.invoke('page.context').catch(() => null) : null
   const st: ThemeState = { settings, system: { systemDark: info.systemDark, reduceMotion: info.reduceMotion }, workspaceId: ctx?.workspaceId }
   const run = () => {
-    const t = applyTheme(st)
+    const t = applyTheme(adjust ? { ...st, settings: adjust(st.settings) } : st)
     onChange?.(st, t)
   }
+  rerun = run
   vx.on('settings', (s) => {
     st.settings = s
     run()

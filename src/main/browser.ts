@@ -19,7 +19,7 @@ import { getArticle } from './reader'
 import { extensionContextItems, runExtensionsMenu } from './extensions'
 import { copyPassword, detectLogin, fillLogin, generateForPage, listLogins, pageLogins, removeLogin, saveFromPage } from './passwords'
 import type { Tab } from './tab'
-import { isBoardEditing } from './widgets/boards'
+import { backupPayload, isBoardEditing, restoreBackup } from './widgets/boards'
 import { handleShortcut, setShortcutCapture, openInternal, openUrl, pageMenu, runAction, runPageMenu, currentWindow, type PageMenuContext } from './actions'
 import { paletteQuery, suggest } from './palette'
 import * as history from './history'
@@ -267,7 +267,8 @@ function registerHandlers(): void {
     const w = BrowserWin.fromWebContents(c.sender)
     const r = await dialog.showSaveDialog(w?.win as Electron.BaseWindow, { defaultPath: `vertex-backup-${new Date().toISOString().slice(0, 10)}.json`, filters: [{ name: 'Vertex backup', extensions: ['json'] }] })
     if (r.canceled || !r.filePath) return false
-    writeFileAtomic(r.filePath, JSON.stringify({ vertexBackup: 1, exportedAt: new Date().toISOString(), settings: settings.value }, null, 2))
+    // Boards and their widget data come along; API keys never do (they live in safeStorage).
+    writeFileAtomic(r.filePath, JSON.stringify({ vertexBackup: 1, exportedAt: new Date().toISOString(), settings: settings.value, ...backupPayload() }, null, 2))
     return true
   })
   handle('settings.importPick', async (c) => {
@@ -275,20 +276,22 @@ function registerHandlers(): void {
     const r = await dialog.showOpenDialog(w?.win as Electron.BaseWindow, { properties: ['openFile'], filters: [{ name: 'Vertex backup', extensions: ['json'] }] })
     if (r.canceled || !r.filePaths[0]) return null
     const stat = fs.statSync(r.filePaths[0])
-    if (stat.size > 5_000_000) throw new Error('That file is too large to be a Vertex backup.')
+    if (stat.size > 30_000_000) throw new Error('That file is too large to be a Vertex backup.')
     const raw = JSON.parse(fs.readFileSync(r.filePaths[0], 'utf8'))
     const data = raw?.vertexBackup ? raw.settings : raw
     if (!data || typeof data !== 'object') throw new Error('That file isn’t a Vertex backup.')
     const token = uid('imp')
-    pendingImports.set(token, data)
+    pendingImports.set(token, { settings: data, boards: raw?.vertexBackup ? raw.boards : undefined, widgetData: raw?.vertexBackup ? raw.widgetData : undefined })
     const sections = Object.keys(data).filter((k) => k !== 'version' && k in settings.value)
+    if (raw?.vertexBackup && raw.boards) sections.push('boards')
     return { token, sections }
   })
   handle('settings.importApply', (_c, token) => {
-    const data = pendingImports.get(v.str(token, 64))
-    if (!data) return false
+    const pending = pendingImports.get(v.str(token, 64)) as { settings: unknown; boards?: unknown; widgetData?: unknown } | undefined
+    if (!pending) return false
     pendingImports.delete(token)
-    settings.replaceAll(normalizeSettings(data))
+    settings.replaceAll(normalizeSettings(pending.settings))
+    if (pending.boards) restoreBackup(pending.boards, pending.widgetData)
     return true
   })
   handle('system.info', async () => ({

@@ -1,10 +1,11 @@
 // Boards: the new tab's widget layout, stored in userData/boards.json (versioned, validated, with rolling
 // backups), plus each widget instance's own data in userData/widget-data/<id>.json.
-import { webContents } from 'electron'
+import { BaseWindow, dialog, webContents } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
 import { cleanBoard, cleanDoc, loadDoc, migrateLegacy, type Board, type BoardsDoc } from '@shared/widgets/model'
 import { handle, v } from '../ipc'
+import { exportBoards, importBoards, type ImportResult } from '@shared/widgets/collection'
 import { EVENT_CHANNEL } from '@shared/ipc'
 import { settings } from '../settings'
 import { dataPath, readJson, writeFileAtomic } from '../store'
@@ -184,6 +185,7 @@ function putMeta(raw: unknown, fromId: number): boolean {
   if ('styleDefaults' in p) next.styleDefaults = p.styleDefaults
   if ('stylePresets' in p) next.stylePresets = p.stylePresets
   if ('lastBoard' in p) next.lastBoard = p.lastBoard
+  if ('openOn' in p) next.openOn = p.openOn
   const clean = cleanDoc(next)
   if (!clean) return false
   doc = clean
@@ -191,10 +193,148 @@ function putMeta(raw: unknown, fromId: number): boolean {
   return true
 }
 
+// ---------------- several boards: add, duplicate, remove, order, export / import ----------------
+export interface ImportSummary {
+  ids: string[]
+  names: string[]
+  skipped: number
+}
+
+/** Saved data of every widget on these boards, by instance id. */
+function dataOf(boards: Board[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const b of boards)
+    for (const w of b.widgets) {
+      const f = dataFile(w.id)
+      if (fs.existsSync(f)) {
+        const d = readJson(f)
+        if (d !== null) out[w.id] = d
+      }
+    }
+  return out
+}
+
+/** Add validated boards (fresh ids) and their data. */
+function addImported(res: ImportResult, fromId = 0): ImportSummary {
+  const room = Math.max(0, 60 - doc.boards.length)
+  if (!room) throw new Error('You have 60 boards, the most Vertex keeps. Remove one first.')
+  const boards = res.boards.slice(0, room)
+  doc = { ...doc, boards: [...doc.boards, ...boards] }
+  changed(fromId)
+  fs.mkdirSync(DATA_DIR(), { recursive: true })
+  for (const [id, value] of res.data) {
+    if (!instanceType(id)) continue
+    try {
+      setData(id, value)
+    } catch (err) {
+      console.warn('[boards] skipped imported data for', id, err)
+    }
+  }
+  return { ids: boards.map((b) => b.id), names: boards.map((b) => b.name), skipped: res.skipped + (res.boards.length - boards.length) }
+}
+
+function removeBoard(id: string, fromId: number): boolean {
+  const b = doc.boards.find((x) => x.id === id)
+  if (!b || doc.boards.length <= 1) return false
+  for (const w of b.widgets) removedAt.set(w.id, Date.now())
+  const next = cleanDoc({ ...doc, boards: doc.boards.filter((x) => x.id !== id) })
+  if (!next) return false
+  doc = next
+  changed(fromId)
+  return true
+}
+
+function orderBoards(ids: unknown, fromId: number): boolean {
+  if (!Array.isArray(ids)) return false
+  const pos = new Map(ids.filter((x): x is string => typeof x === 'string').map((x, i) => [x, i]))
+  const boards = [...doc.boards].sort((a, b) => (pos.get(a.id) ?? 1e6) - (pos.get(b.id) ?? 1e6))
+  doc = { ...doc, boards }
+  changed(fromId)
+  return true
+}
+
+const safeName = (s: string) => s.replace(/[^\w -]+/g, '').trim().replace(/\s+/g, '-').slice(0, 40) || 'board'
+
+async function exportToFile(sender: Electron.WebContents, ids: unknown, withData: boolean): Promise<boolean> {
+  const want = Array.isArray(ids) ? new Set(ids.filter((x): x is string => typeof x === 'string')) : null
+  const boards = want ? doc.boards.filter((b) => want.has(b.id)) : doc.boards
+  if (!boards.length) return false
+  const day = new Date().toISOString().slice(0, 10)
+  const name = boards.length === 1 ? `vertex-board-${safeName(boards[0].name)}-${day}.json` : `vertex-boards-${day}.json`
+  const win = BaseWindow.getAllWindows().find((w) => w.contentView.children.some((c) => (c as Electron.WebContentsView).webContents === sender)) ?? BaseWindow.getFocusedWindow()
+  const opts = { defaultPath: name, filters: [{ name: 'Vertex boards', extensions: ['json'] }] }
+  const r = win ? await dialog.showSaveDialog(win, opts) : await dialog.showSaveDialog(opts)
+  if (r.canceled || !r.filePath) return false
+  // Widget data never includes API keys: those live in safeStorage, outside widget data.
+  writeFileAtomic(r.filePath, JSON.stringify(exportBoards(boards, withData ? dataOf(boards) : undefined), null, 2))
+  return true
+}
+
+async function importFromFile(sender: Electron.WebContents): Promise<ImportSummary | null> {
+  const win = BaseWindow.getAllWindows().find((w) => w.contentView.children.some((c) => (c as Electron.WebContentsView).webContents === sender)) ?? BaseWindow.getFocusedWindow()
+  const opts: Electron.OpenDialogOptions = { properties: ['openFile'], filters: [{ name: 'Vertex boards', extensions: ['json'] }] }
+  const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
+  if (r.canceled || !r.filePaths[0]) return null
+  if (fs.statSync(r.filePaths[0]).size > 25_000_000) throw new Error('That file is too large to be a board export.')
+  let raw: unknown
+  try {
+    raw = JSON.parse(fs.readFileSync(r.filePaths[0], 'utf8'))
+  } catch {
+    throw new Error('That file isn’t a Vertex board export.')
+  }
+  return addImported(importBoards(raw), sender.id)
+}
+
+/** Boards (and their data) for the full settings backup. */
+export function backupPayload(): { boards: BoardsDoc; widgetData: Record<string, unknown> } {
+  return { boards: doc, widgetData: dataOf(doc.boards) }
+}
+
+/** Restore boards from a full settings backup (replaces the current boards; data for their widgets). */
+export function restoreBackup(rawDoc: unknown, rawData: unknown): boolean {
+  const next = loadDoc(rawDoc)
+  if (!next) return false
+  rotateBackups()
+  const before = liveIds()
+  doc = next
+  changed(0)
+  const live = liveIds()
+  for (const id of before) if (!live.has(id)) removedAt.set(id, Date.now())
+  if (rawData && typeof rawData === 'object' && !Array.isArray(rawData)) {
+    fs.mkdirSync(DATA_DIR(), { recursive: true })
+    for (const [id, value] of Object.entries(rawData as Record<string, unknown>)) {
+      if (!ID.test(id) || !live.has(id)) continue
+      try {
+        setData(id, value)
+      } catch {
+        /* too large: skip */
+      }
+    }
+  }
+  return true
+}
+
 export function initBoardIpc(): void {
   handle('board.doc', () => ({ doc, rev }))
   handle('board.put', (c, board) => putBoard(board, c.sender.id))
   handle('board.meta', (c, patch) => putMeta(patch, c.sender.id))
+  // New boards (blank, starter, from a theme) come in like imports: validated, fresh ids.
+  handle('board.add', (c, board) => addImported(importBoards(exportBoards([v.obj(board) as unknown as Board])), c.sender.id).ids[0] ?? null)
+  handle('board.duplicate', (c, id) => {
+    const b = doc.boards.find((x) => x.id === v.str(id, 64))
+    if (!b) return null
+    const res = importBoards(JSON.parse(JSON.stringify(exportBoards([{ ...b, name: `${b.name} copy`.slice(0, 40) }], dataOf([b])))))
+    return addImported(res, c.sender.id).ids[0] ?? null
+  })
+  handle('board.remove', (c, id) => removeBoard(v.str(id, 64), c.sender.id))
+  handle('board.order', (c, ids) => orderBoards(ids, c.sender.id))
+  handle('board.export', (c, ids, withData) => exportToFile(c.sender, ids, withData === true))
+  handle('board.import', (c) => importFromFile(c.sender))
+  // Share codes are decoded in the page; what comes out is validated here like a file (layout only).
+  handle('board.importRaw', (c, raw) => {
+    const r = v.obj(raw)
+    return addImported(importBoards({ vertexBoards: r.vertexBoards, boards: r.boards }), c.sender.id)
+  })
   handle('board.editing', (c, on) => {
     const id = c.sender.id
     if (on === true) {

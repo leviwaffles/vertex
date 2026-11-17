@@ -116,7 +116,7 @@ const SURFACES = [
 function styleTab(host: PanelHost, list: WidgetInstance[]): HTMLElement {
   const ids = list.map((w) => w.id)
   const s = list[0].style
-  const defaults = host.rt.doc.styleDefaults
+  const defaults = host.rt.styleDefaults()
   /** Set (or clear, with undefined) one style field on every selected widget. */
   const put = (key: keyof WidgetStyle, value: unknown) => {
     host.update(

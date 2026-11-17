@@ -1,10 +1,19 @@
 /* ---------- page ---------- */
-html { height: 100%; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--a-widgetPrimary) 45%, transparent) transparent; }
+/* The scrollbar is a thin accent line that shows while scrolling (or when the pointer is near it). */
+html { height: 100%; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; scrollbar-color: transparent transparent; }
+html.scrolling { scrollbar-color: color-mix(in srgb, var(--a-widgetPrimary) 55%, transparent) transparent; }
+html.board-fit { overflow-y: hidden; }
 body { min-height: 100%; background: var(--bg); overflow: visible; }
-#bg { position: fixed; inset: 0; width: 100%; height: 100%; display: block; animation: vx-fade-in calc(var(--dur) * 2.5) var(--ease) both; }
-#bg-image { position: fixed; inset: 0; background-size: cover; background-position: center; }
+
+/* Background: fixed (default), scroll with content (one tall, seamless background), or parallax. */
+#bg, #bg-image { position: fixed; left: 0; top: 0; width: 100%; height: 100%; }
+#bg { display: block; animation: vx-fade-in calc(var(--dur) * 2.5) var(--ease) both; }
+#bg-image { background-size: cover; background-position: center top; }
+html[data-bgmode="scroll"] #bg, html[data-bgmode="scroll"] #bg-image { position: absolute; height: var(--bg-h, 100vh); }
+html[data-bgmode="parallax"] #bg, html[data-bgmode="parallax"] #bg-image { height: var(--bg-h, 100vh); transform: translate3d(0, var(--bg-y, 0px), 0); will-change: transform; }
 #bg-image .tint { position: absolute; inset: 0; opacity: var(--tint-strength, .5); }
-#board { position: relative; margin: 0 auto; }
+#board { position: relative; margin: 0 auto; transition: opacity var(--dur) var(--ease); }
+#board.switching { opacity: 0; transition: none; }
 
 /* ---------- widget host ---------- */
 section.w { position: absolute; box-sizing: border-box; transition: left var(--dur) var(--ease), top var(--dur) var(--ease), width var(--dur) var(--ease), height var(--dur) var(--ease); }
@@ -128,4 +137,48 @@ textarea.notes:focus-visible { outline: none; }
 
 @media (prefers-reduced-motion: reduce) {
   section.w, section.w > .w-frame { transition: none; animation: none; }
+}
+
+/* ---------- scrolling boards ---------- */
+/* Pinned widgets stay on screen while the board scrolls; what passes under them fades softly. */
+section.w.w-pinned { position: fixed; z-index: 12; transition: none; }
+section.w.w-pinned::before {
+  content: ''; position: absolute; inset: -14px; z-index: 0; border-radius: calc(var(--w-radius) + 14px); pointer-events: none;
+  background: color-mix(in srgb, var(--bg) 72%, transparent); backdrop-filter: blur(10px);
+  -webkit-mask: linear-gradient(to bottom, transparent, #000 14px, #000 calc(100% - 14px), transparent), linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+  -webkit-mask-composite: source-in; mask-composite: intersect;
+  opacity: 0; transition: opacity var(--dur) var(--ease);
+}
+html.board-scrolled section.w.w-pinned::before { opacity: 1; }
+/* The halo sits on its own layer under the widget (a negative layer would paint over a blurred backdrop). */
+section.w.w-pinned > .w-frame { z-index: 1; }
+
+/* Soft fades at the top and bottom edges while there's more board to scroll to. */
+.edge-fade { position: fixed; left: 0; right: 0; height: 28px; z-index: 11; pointer-events: none; opacity: 0; transition: opacity var(--dur) var(--ease); }
+.edge-fade.top { top: 0; background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 70%, transparent), transparent); }
+.edge-fade.bottom { bottom: 0; background: linear-gradient(to top, color-mix(in srgb, var(--bg) 70%, transparent), transparent); }
+.edge-fade.on { opacity: 1; }
+html.board-editing .edge-fade { display: none; }
+
+/* Board switcher dots, fixed at the bottom edge. */
+.board-dots { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 20; display: flex; gap: 4px; padding: 5px 8px; border-radius: 999px; background: color-mix(in srgb, var(--surface) 70%, transparent); backdrop-filter: blur(8px); }
+.board-dots[hidden] { display: none; }
+.board-dots .dot { width: 18px; height: 18px; border: 0; padding: 0; background: transparent; border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
+.board-dots .dot::after { content: ''; width: 7px; height: 7px; border-radius: 50%; background: color-mix(in srgb, var(--text) 30%, transparent); transition: background var(--dur) var(--ease), transform var(--dur) var(--ease); }
+.board-dots .dot:hover::after { background: color-mix(in srgb, var(--text) 55%, transparent); }
+.board-dots .dot.on::after { background: var(--a-widgetPrimary); transform: scale(1.25); }
+.board-dots .dot:focus-visible { outline: 2px solid var(--a-focus); outline-offset: 1px; }
+
+.to-top { position: fixed; left: 16px; bottom: 14px; z-index: 20; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; padding: 0; cursor: pointer; color: var(--text-2); background: color-mix(in srgb, var(--surface) 80%, transparent); backdrop-filter: blur(8px); border: 1px solid var(--border); animation: vx-rise var(--dur) var(--ease) both; }
+.to-top[hidden] { display: none; }
+.to-top:hover { color: var(--text); }
+.to-top svg { width: 16px; height: 16px; }
+
+/* Snap scrolling: the board snaps in screen-height sections. */
+html.board-snap { scroll-snap-type: y mandatory; }
+.snap-layer { position: absolute; left: 0; top: 0; width: 1px; pointer-events: none; }
+.snap-layer i { position: absolute; left: 0; width: 1px; height: 1px; scroll-snap-align: start; }
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-bgmode="parallax"] #bg, html[data-bgmode="parallax"] #bg-image { transform: none; }
 }

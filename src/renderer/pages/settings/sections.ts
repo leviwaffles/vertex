@@ -171,6 +171,7 @@ export function appearance(): HTMLElement {
       )
     ),
     group('Theme colors', 'tokens', h('p.note', t.builtIn ? `Editing a built-in theme saves your changes as a new custom theme.` : `Editing “${t.name}”.`), h('div.token-cols', tokenEditor('light'), tokenEditor('dark'))),
+    t.builtIn ? null : themeBoardGroup(t),
     group(
       'Share',
       'themecode',
@@ -814,6 +815,123 @@ export function workspaces(): HTMLElement {
 
 // ---------------- New tab ----------------
 
+/** Which board new tabs open on (the Boards panel on a new tab has the same controls plus the rest). */
+function boardsGroup(): HTMLElement {
+  const rows = h('div.card.rows', h('div.row', h('div.label', h('div', 'Loading…'))))
+  const el = h('section.group', { dataset: { key: 'boards' } }, h('h3', 'Boards'), rows)
+  const draw = (doc: BoardsDoc) => {
+    const o = doc.openOn
+    const save = (openOn: BoardsDoc['openOn']) =>
+      vx.invoke('board.meta', { openOn }).then(async () => draw((await vx.invoke('board.doc')).doc))
+    const pick = (value: string | undefined, onPick: (id: string) => void) => {
+      const s = h('select.input', ...doc.boards.map((b) => h('option', { value: b.id }, b.name))) as HTMLSelectElement
+      s.value = value && doc.boards.some((b) => b.id === value) ? value : doc.boards[0].id
+      s.addEventListener('change', () => onPick(s.value))
+      return s
+    }
+    const modes = h('div.seg', { role: 'radiogroup' })
+    for (const m of [{ value: 'last', label: 'Last used' }, { value: 'fixed', label: 'One board' }, { value: 'schedule', label: 'By time of day' }] as const) {
+      modes.append(
+        h(`button${o.mode === m.value ? '.on' : ''}`, {
+          role: 'radio',
+          'aria-checked': String(o.mode === m.value),
+          onclick: () =>
+            void save(
+              m.value === 'last'
+                ? { mode: 'last' }
+                : m.value === 'fixed'
+                  ? { mode: 'fixed', boardId: o.boardId ?? doc.boards[0].id }
+                  : { mode: 'schedule', schedule: o.schedule?.length ? o.schedule : [{ from: '08:00', boardId: doc.boards[0].id }] }
+            )
+        }, m.label)
+      )
+    }
+    clear(rows)
+    rows.append(
+      h('p.note', `You have ${doc.boards.length} board${doc.boards.length === 1 ? '' : 's'}. Add, rename, share, import and export them from a new tab: press Ctrl+E, then Boards. Switch boards with the dots at the bottom of a new tab or Alt+1–9.`),
+      row('New tabs open on', modes)
+    )
+    if (o.mode === 'fixed') rows.append(row('Board', pick(o.boardId, (id) => void save({ mode: 'fixed', boardId: id }))))
+    if (o.mode === 'schedule') {
+      const sched = [...(o.schedule ?? [])]
+      sched.forEach((s, i) => {
+        const time = h('input.input', { type: 'time', value: s.from, style: 'width:120px' }) as HTMLInputElement
+        time.addEventListener('change', () => {
+          if (/^\d\d:\d\d$/.test(time.value)) void save({ mode: 'schedule', schedule: sched.map((x, j) => (j === i ? { ...x, from: time.value } : x)) })
+        })
+        rows.append(
+          row(
+            `From ${s.from}`,
+            h(
+              'div.inline',
+              time,
+              pick(s.boardId, (id) => void save({ mode: 'schedule', schedule: sched.map((x, j) => (j === i ? { ...x, boardId: id } : x)) })),
+              h('button.icon-btn', { title: 'Remove', html: icons.close, disabled: sched.length <= 1, onclick: () => void save({ mode: 'schedule', schedule: sched.filter((_, j) => j !== i) }) })
+            )
+          )
+        )
+      })
+      rows.append(row('', button('Add a time', () => save({ mode: 'schedule', schedule: [...sched, { from: '18:00', boardId: doc.boards[0].id }] }), 'small')))
+    }
+  }
+  void vx.invoke('board.doc').then(({ doc }) => draw(doc))
+  return el
+}
+
+/** A custom theme can carry a board and widget style, so sharing the theme shares the whole look. */
+function themeBoardGroup(t: Theme): HTMLElement {
+  const rows = h('div.card.rows', h('div.row', h('div.label', h('div', 'Loading…'))))
+  const el = h('section.group', { dataset: { key: 'theme-board' } }, h('h3', 'Board and widget style'), rows)
+  void vx.invoke('board.doc').then(({ doc }) => {
+    const pick = h('select.input', ...doc.boards.map((b) => h('option', { value: b.id }, b.name))) as HTMLSelectElement
+    rows.append(
+      h('p.note', 'Optional. A theme with widget style restyles your widgets while it’s active; a theme with a board lets anyone who uses it (or its theme code) add that board.'),
+      row(
+        'Widget style',
+        h(
+          'div.inline',
+          button(t.widgetStyle ? 'Replace with my current defaults' : 'Use my current widget style', () => editTheme((x) => ({ ...x, widgetStyle: { ...doc.styleDefaults } })), 'small'),
+          t.widgetStyle ? button('Remove', () => editTheme((x) => ({ ...x, widgetStyle: undefined })), 'small') : null
+        ),
+        { help: t.widgetStyle ? `This theme sets: ${Object.entries(t.widgetStyle).map(([k, v]) => `${k} ${v}`).join(', ')}.` : 'Not set: widgets use Settings › New Tab › Widget style defaults.' }
+      ),
+      row(
+        'Board',
+        h(
+          'div.inline',
+          pick,
+          button(t.board ? 'Replace' : 'Attach', () => {
+            const b = doc.boards.find((x) => x.id === pick.value)
+            if (b) void editTheme((x) => ({ ...x, board: b })).then(() => toast(`“${b.name}” is now part of this theme`))
+          }, 'small')
+        ),
+        { help: t.board ? `Carries “${t.board.name}” (${t.board.widgets.length} widgets, no widget data).` : 'No board attached.' }
+      )
+    )
+    if (t.board) {
+      const tb = t.board
+      rows.append(
+        row(
+          '',
+          h(
+            'div.inline',
+            button('Add this theme’s board to my boards', async () => {
+              try {
+                await vx.invoke('board.add', tb)
+                toast(`Added “${tb.name}” to your boards`)
+              } catch (err) {
+                toast(err instanceof Error ? err.message : 'Couldn’t add the board')
+              }
+            }, 'small'),
+            button('Remove board from theme', () => editTheme((x) => ({ ...x, board: undefined })), 'small')
+          )
+        )
+      )
+    }
+  })
+  return el
+}
+
 /**
  * Global widget style: what every widget uses unless its own Style tab overrides it. Stored with the
  * boards (boards.json), so it goes through the board IPC rather than settings.
@@ -894,6 +1012,7 @@ export function newtab(): HTMLElement {
       row('Week starts on', segmented('widgetGlobals.weekStart', [{ value: 'monday', label: 'Monday' }, { value: 'sunday', label: 'Sunday' }]))
     ),
     widgetStyleDefaults(),
+    boardsGroup(),
     group('Clean mode', 'clean', row('Only the background and search bar', toggle('newTab.clean'))),
     group(
       `Pinned sites — ${ws.name}`,

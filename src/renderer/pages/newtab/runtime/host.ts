@@ -99,7 +99,7 @@ export class WidgetHost {
 
   // ---------- style ----------
   applyStyle(): void {
-    const { cls, vars } = styleOf(this.inst.style, this.rt.doc.styleDefaults)
+    const { cls, vars } = styleOf(this.inst.style, this.rt.styleDefaults())
     this.el.className = ['w', ...cls].join(' ')
     for (const [k, val] of Object.entries(vars)) this.el.style.setProperty(k, val)
     const s = this.inst.style
