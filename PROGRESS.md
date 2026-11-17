@@ -66,3 +66,24 @@ Read this first when resuming. Design: `WIDGETS.md`. Stages are done strictly in
 - Right-click menu on any widget at any time: Settings, Style, Duplicate, Move to board, Lock, Remove. Removing shows an Undo toast; Ctrl+Z also works outside edit mode.
 - Undo/redo: 100 steps of whole-board snapshots; quick repeats of one per-target edit (typing, sliders, nudges) merge into one step.
 - Checks: lint, typecheck, 109 unit tests, build; 25 off-screen interaction checks with real pointer and keyboard input, plus guides and Settings checks; no console errors. Perf: ~122 ms warm (116–133), 129–133 ms cold, page ~112 MB (baseline ~125 ms, ~111 MB).
+
+## Stage 3 — in progress (resume point, 2026-11-17)
+
+Code is written and passes typecheck, lint and unit tests (123). The off-screen e2e script board-s3.cjs passed 42/42 just before the last two fixes. The Stage 2 script board-edit.cjs passed 25/25.
+- Shared: collection.ts (boardsFor, pickBoard with last/fixed/schedule, importBoards with fresh ids and no approval), sharecode.ts (VXB1- codes), starters.ts (six starters, offered once their widgets exist: Minimal and Launcher now), resolveOverlaps, cleanBgPartial, and themes carrying board/widgetStyle.
+- Main: board.add/duplicate/remove/order/export/import/importRaw, openOn in board.meta, and boards plus widget data in the settings backup and restore.
+- Page:
+  - runtime switching, Alt+1–9, dots, per-board palette (setThemeAdjust) and background;
+  - background modes fixed/scroll/parallax (fall back to fixed past 30000/dpr px);
+  - pinned widgets (class w-pinned), snap points, scale to fit (0.35 floor, still scrolls below it);
+  - remember scroll, edge fades, back-to-top, idle scrollbar;
+  - Boards panel; width preview (Auto/Narrow/Normal/Wide) with reset; edit bar clearance of 72px.
+- Settings: Boards group (open-on) under New Tab; "Board and widget style" on custom themes.
+- Fixed: auto-scroll loops doubling every frame; garbled Settings punctuation (commit 5608737).
+
+Still to do:
+- Rebuild, then re-run board-s3.cjs and board-edit.cjs (after the w-pinned rename and halo layer change).
+- Look at the s3-*.png screenshots, including dark mode.
+- Run perf-newtab.cjs.
+- Update the status table and the Known issues. Starters Student/Focus/Dashboard/Studio appear when their widgets land. Pinned widgets are clamped into the window.
+- Commit, then give the Stage 3 summary.

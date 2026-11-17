@@ -205,6 +205,37 @@ export function cleanInstance(v: unknown, freeform: boolean): WidgetInstance | n
   return w
 }
 
+const SHAPES = ['vertices', 'circles', 'triangles', 'hexagons', 'squares', 'lines', 'arcs', 'blobs', 'dots', 'topo', 'mixed'] as const
+
+/** A board's own background: known fields only, each in range. Image names are plain file names. */
+export function cleanBgPartial(v: Record<string, unknown>): Partial<BackgroundSettings> {
+  const o: Partial<BackgroundSettings> = {}
+  const n = (k: keyof BackgroundSettings, min: number, max: number) => {
+    if (typeof v[k] === 'number' && Number.isFinite(v[k])) (o as Record<string, number>)[k] = Math.min(max, Math.max(min, v[k] as number))
+  }
+  if (v.kind === 'generated' || v.kind === 'image') o.kind = v.kind
+  if (SHAPES.includes(v.style as (typeof SHAPES)[number])) o.style = v.style as BackgroundSettings['style']
+  if (v.colorMode === 'accents' || v.colorMode === 'white') o.colorMode = v.colorMode
+  n('seed', 0, 1e9)
+  n('density', 0, 1)
+  n('sizeMin', 1, 800)
+  n('sizeMax', 1, 1600)
+  n('rotation', 0, 180)
+  n('intensityMin', 0.05, 1)
+  n('intensityMax', 0.05, 1)
+  n('blur', 0, 60)
+  n('spacing', 0, 1)
+  n('connectDistance', 0, 1000)
+  n('lineWidth', 0, 20)
+  n('imageFilterStrength', 0, 1)
+  if (typeof v.animate === 'boolean') o.animate = v.animate
+  if (typeof v.daily === 'boolean') o.daily = v.daily
+  if (typeof v.imagePath === 'string' && /^[A-Za-z0-9_-]{1,80}\.(png|jpe?g|webp|gif|avif)$/i.test(v.imagePath)) o.imagePath = v.imagePath
+  if (v.imageFilter === 'none' || v.imageFilter === 'tint' || v.imageFilter === 'duotone') o.imageFilter = v.imageFilter
+  if (o.kind === 'image' && !o.imagePath) delete o.kind
+  return o
+}
+
 export function cleanBoard(v: unknown): Board | null {
   if (!isObj(v) || typeof v.id !== 'string' || !ID.test(v.id)) return null
   const d = BOARD_DEFAULTS
@@ -235,7 +266,10 @@ export function cleanBoard(v: unknown): Board | null {
     locked: v.locked === true,
     widgets
   }
-  if (isObj(bg.settings)) b.background.settings = bg.settings as Partial<BackgroundSettings>
+  if (isObj(bg.settings)) {
+    const s = cleanBgPartial(bg.settings)
+    if (Object.keys(s).length) b.background.settings = s
+  }
   if (typeof v.paletteId === 'string' && v.paletteId.length <= 64) b.paletteId = v.paletteId
   return b
 }

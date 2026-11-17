@@ -1,10 +1,12 @@
 // The board runtime: picks the board, keeps one WidgetHost per visible widget in sync with the stored
 // layout (including live updates from other open new tabs), computes each widget's rectangle for the
-// current window width, and lets the board grow downward and scroll.
+// current window width, and lets the board grow downward and scroll (or scale to fit, per board).
 import { vx } from '../../../common/vx'
 import { widgetDef } from '@shared/widgets/catalog'
-import { breakpointFor, colsFor, deriveLayout, bottomOf, type Item } from '@shared/widgets/layout'
+import { boardsFor, pickBoard } from '@shared/widgets/collection'
+import { breakpointFor, colsFor, deriveLayout, bottomOf, resolveOverlaps, type Item } from '@shared/widgets/layout'
 import { newInstance, type Board, type BoardsDoc, type Breakpoint, type Rect, type WidgetInstance } from '@shared/widgets/model'
+import { activeTheme } from '@shared/theme'
 import type { NewTabData } from '@shared/ipc'
 import type { Settings } from '@shared/types'
 import type { ResolvedTheme } from '@shared/theme'
@@ -19,6 +21,10 @@ import { WidgetHost } from './host'
 const NEAR = '400px 0px 400px 0px'
 /** Clean mode's search bar when the board has none of its own (not saved anywhere). */
 export const CLEAN_SEARCH_ID = 'clean-search'
+/** The narrow layout is previewed at this width in edit mode. */
+const NARROW_PREVIEW = 600
+/** In edit mode the board starts at least this far down, below the edit bar. */
+const EDIT_BAR_CLEARANCE = 72
 
 export interface PxRect {
   x: number
@@ -34,26 +40,33 @@ export class Runtime {
   board!: Board
   rev = 0
   readonly hosts = new Map<string, WidgetHost>()
-  /** Pixel rectangles of the widgets as last laid out, relative to the board element. */
+  /** Pixel rectangles of the widgets as last laid out, relative to row 0 of the board. */
   readonly px = new Map<string, PxRect>()
   /** Grid rectangles at the current width, as last laid out. */
   readonly grid = new Map<string, Rect>()
   cols = 12
   bp: Breakpoint = 'normal'
+  /** Edit mode can preview (and edit) another width's layout without resizing the window. */
+  forceBp: Breakpoint | null = null
   /** Distance from the board's top edge to row 0. */
   top = 0
+  /** Scale to fit: the zoom applied to the board (1 = none). */
+  zoom = 1
   /** Edit mode: everything shows (clean mode is ignored), the top offset stays put, and spare rows are added below. */
   editing = false
   extraRows = 0
   private frozenTop: number | null = null
-  /** Called after every layout pass (edit mode redraws its overlay). */
+  /** Called after every layout pass (edit mode, background sizing). */
   readonly onLayout = new Set<() => void>()
+  /** Called when another board is shown. */
+  readonly onBoard = new Set<(b: Board) => void>()
   /** Edit mode takes over removals so they can be undone. */
   onRemove: ((id: string) => void) | null = null
   private io: IntersectionObserver
   private resolved!: ResolvedTheme
   /** The settings object last seen (bootTheme swaps in a new object on every settings change). */
   private lastSettings: Settings | null = null
+  private snapLayer: HTMLElement
 
   constructor(
     readonly root: HTMLElement,
@@ -67,6 +80,9 @@ export class Runtime {
       },
       { rootMargin: NEAR }
     )
+    this.snapLayer = document.createElement('div')
+    this.snapLayer.className = 'snap-layer'
+    this.snapLayer.setAttribute('aria-hidden', 'true')
     let t: ReturnType<typeof setTimeout> | undefined
     window.addEventListener('resize', () => {
       clearTimeout(t)
@@ -94,6 +110,15 @@ export class Runtime {
     const g = this.st.settings.widgetGlobals
     return { name: g.name, location: g.location, units: g.units, hour24: g.hour24, weekStart: g.weekStart }
   }
+  /** Widget style defaults: yours, with the active theme's widget style on top (if it has one). */
+  styleDefaults(): BoardsDoc['styleDefaults'] {
+    const fromTheme = activeTheme(this.st.settings).widgetStyle
+    return fromTheme ? ({ ...this.doc.styleDefaults, ...fromTheme } as BoardsDoc['styleDefaults']) : this.doc.styleDefaults
+  }
+  /** Boards in this tab's workspace, in order. */
+  boards(): Board[] {
+    return boardsFor(this.doc, this.workspaceId())
+  }
 
   // ---------- inputs ----------
   setTheme(st: ThemeState, theme: ResolvedTheme): void {
@@ -115,35 +140,45 @@ export class Runtime {
     this.bus.emit(CH_APPDATA, data)
   }
 
-  /** Pick which board this tab shows (a fixed board, the last used one for this workspace, or the first). */
-  private chooseBoard(doc: BoardsDoc): Board {
-    const ws = this.workspaceId()
-    const mine = doc.boards.filter((b) => b.workspaces === 'all' || b.workspaces.includes(ws))
-    const list = mine.length ? mine : doc.boards
-    const want = doc.openOn.mode === 'fixed' ? doc.openOn.boardId : doc.lastBoard[ws]
-    return list.find((b) => b.id === want) ?? list[0]
-  }
-
   setDoc(doc: BoardsDoc, rev: number): void {
     if (rev && rev < this.rev) return // an older broadcast arriving late
     const stylesChanged = this.doc && JSON.stringify(this.doc.styleDefaults) !== JSON.stringify(doc.styleDefaults)
+    const prev = this.board
     this.doc = doc
     this.rev = rev
-    const current = this.board && doc.boards.find((b) => b.id === this.board.id)
-    this.board = current ?? this.chooseBoard(doc)
+    // Stay on the current board if it still exists and still belongs to this workspace.
+    const current = prev && this.boards().find((b) => b.id === prev.id)
+    this.board = current ?? pickBoard(doc, this.workspaceId())
     this.lastSettings = this.st.settings
     this.bus.emit(CH_SETTINGS, this.st.settings)
     this.bus.emit(CH_GLOBALS, this.globals())
     if (stylesChanged) for (const host of this.hosts.values()) host.applyStyle()
     this.render()
+    if (!prev || prev.id !== this.board.id || boardLookChanged(prev, this.board)) for (const fn of this.onBoard) fn(this.board)
+  }
+
+  /** Show another board of this workspace (and remember it as the last one used here). */
+  switchTo(id: string): void {
+    const b = this.boards().find((x) => x.id === id)
+    if (!b || b.id === this.board.id) return
+    this.board = b
+    this.frozenTop = null
+    this.forceBp = null
+    this.root.classList.add('switching')
+    this.render()
+    requestAnimationFrame(() => this.root.classList.remove('switching'))
+    for (const fn of this.onBoard) fn(b)
+    if (!this.isPrivate) void vx.invoke('board.meta', { lastBoard: { ...this.doc.lastBoard, [this.workspaceId()]: id } })
   }
 
   // ---------- changes made on this page ----------
   /** Save a new version of the current board (edits, removals). */
   put(board: Board): void {
+    const prev = this.board
     this.board = board
     this.doc = { ...this.doc, boards: this.doc.boards.map((b) => (b.id === board.id ? board : b)) }
     this.render()
+    if (boardLookChanged(prev, board)) for (const fn of this.onBoard) fn(board)
     void vx.invoke('board.put', board)
   }
 
@@ -202,9 +237,13 @@ export class Runtime {
     return this.board.mode === 'freeform'
   }
 
-  /** Rectangles for the current window width (hand-placed rects win; others are derived). Grid units, or px in freeform. */
+  breakpoint(): Breakpoint {
+    return this.forceBp ?? breakpointFor(window.innerWidth)
+  }
+
+  /** Rectangles for the current width (hand-placed rects win; others are derived). Grid units, or px in freeform. */
   gridRects(widgets: WidgetInstance[] = this.visibleWidgets()): Map<string, Rect> {
-    const bp = breakpointFor(window.innerWidth)
+    const bp = this.breakpoint()
     this.bp = bp
     const base = this.board.grid.cols
     this.cols = this.freeform ? base : colsFor(base, bp)
@@ -220,13 +259,15 @@ export class Runtime {
       return t ? widgetDef(t)?.size : undefined
     }
     const laid = bp === 'normal' ? items : deriveLayout(items, base, this.cols, limits)
-    return new Map(laid.map((i) => [i.id, i.rect]))
+    // Whatever was stored, what's shown never overlaps and never falls off the side.
+    return new Map(resolveOverlaps(laid, this.cols, limits).map((i) => [i.id, i.rect]))
   }
 
   /** Board width in px and the size of one grid cell. */
   geometry(): { left: number; width: number; colW: number; rowH: number; gap: number } {
     const b = this.board
-    const width = Math.max(240, Math.min(b.maxWidth, window.innerWidth - b.margin * 2))
+    const avail = window.innerWidth - b.margin * 2
+    const width = Math.max(240, Math.min(b.maxWidth, avail, this.forceBp === 'narrow' ? NARROW_PREVIEW : Infinity))
     const gap = b.grid.gap
     const colW = (width - gap * (this.cols - 1)) / this.cols
     return { left: (window.innerWidth - width) / 2, width, colW, rowH: b.grid.row, gap }
@@ -248,13 +289,29 @@ export class Runtime {
     return rows ? rows * (rowH + gap) - gap : 0
   }
 
+  /** Pinned widgets stay put while the board scrolls (not while editing or scaled to fit). */
+  private pinsActive(): boolean {
+    return !this.editing && this.zoom === 1
+  }
+
   /** Place one host at a px rect (relative to row 0). */
   place(id: string, p: PxRect): void {
     const host = this.hosts.get(id)
     if (!host) return
     const s = host.el.style
-    s.left = `${p.x}px`
-    s.top = `${p.y + this.top}px`
+    const pinned = !!this.instance(id)?.pinned && this.pinsActive()
+    host.el.classList.toggle('w-pinned', pinned)
+    if (pinned) {
+      // Fixed to the window where it sits when the board is scrolled to the top.
+      const r = this.root.getBoundingClientRect()
+      const left = r.left + window.scrollX + p.x
+      const top = Math.min(r.top + window.scrollY + p.y + this.top, Math.max(8, window.innerHeight - p.h - 8))
+      s.left = `${left}px`
+      s.top = `${top}px`
+    } else {
+      s.left = `${p.x}px`
+      s.top = `${p.y + this.top}px`
+    }
     s.width = `${p.w}px`
     s.height = `${p.h}px`
   }
@@ -262,9 +319,16 @@ export class Runtime {
   setEditing(on: boolean): void {
     this.editing = on
     this.extraRows = 0
+    if (!on) this.forceBp = null
     // Keep the board still while editing (a centered board would jump as its height changes).
-    this.frozenTop = on ? this.top : null
+    // Row 0 also has to clear the edit bar at the top of the window.
+    this.frozenTop = on ? Math.max(this.top, EDIT_BAR_CLEARANCE) : null
     this.render()
+  }
+
+  setForceBp(bp: Breakpoint | null): void {
+    this.forceBp = bp
+    this.layout()
   }
 
   layout(): void {
@@ -275,12 +339,19 @@ export class Runtime {
     const margin = this.board.margin
     const extra = this.editing ? this.extraRows * (this.freeform ? 100 : rowH + gap) + (this.freeform ? 300 : 3 * (rowH + gap)) : 0
     // Short boards sit in the middle of the window (like the old page); long ones start at the top and scroll.
-    const top =
-      this.frozenTop ?? (this.board.align === 'center' && contentH + margin * 2 < window.innerHeight ? Math.max(margin, (window.innerHeight - contentH) / 2 - 20) : margin)
-    this.top = top
+    const fits = contentH + margin * 2 < window.innerHeight
+    const top = this.frozenTop ?? (this.board.align === 'center' && fits ? Math.max(margin, (window.innerHeight - contentH) / 2 - 20) : margin)
+    this.top = this.editing ? Math.max(top, EDIT_BAR_CLEARANCE) : top
+    const total = this.top + contentH + extra + margin
+    // Scale to fit: shrink the whole board instead of scrolling (never while editing).
+    this.zoom = this.board.fit === 'fit' && !this.editing && total > window.innerHeight ? Math.max(0.35, window.innerHeight / total) : 1
+    this.root.style.zoom = this.zoom === 1 ? '' : String(this.zoom)
+    // Only lock scrolling when the scaled board really fits (a very long board at the smallest scale still scrolls).
+    document.documentElement.classList.toggle('board-fit', this.zoom !== 1 && total * this.zoom <= window.innerHeight + 1)
     this.root.style.width = `${width}px`
-    this.root.style.setProperty('--board-w', `${width}px`)
-    this.root.style.height = `${top + contentH + extra + margin}px`
+    this.root.style.setProperty('--board-w', `${width * this.zoom}px`)
+    this.root.style.height = `${total}px`
+    this.root.dataset.bp = this.bp
     this.px.clear()
     this.grid.clear()
     for (const [id, rect] of rects) {
@@ -290,6 +361,31 @@ export class Runtime {
       this.px.set(id, p)
       this.place(id, p)
     }
+    this.layoutSnap(total * this.zoom)
     for (const fn of this.onLayout) fn()
   }
+
+  /** Snap scrolling: one snap point per screen height. */
+  private layoutSnap(height: number): void {
+    const on = this.board.snapScroll && !this.editing && this.zoom === 1 && height > window.innerHeight + 4
+    document.documentElement.classList.toggle('board-snap', on)
+    if (!on) {
+      this.snapLayer.remove()
+      return
+    }
+    const n = Math.ceil(height / window.innerHeight)
+    const pts: HTMLElement[] = []
+    for (let i = 0; i < n; i++) {
+      const el = document.createElement('i')
+      el.style.top = `${Math.min(i * window.innerHeight, Math.max(0, height - window.innerHeight))}px`
+      pts.push(el)
+    }
+    this.snapLayer.replaceChildren(...pts)
+    if (!this.snapLayer.isConnected) document.body.append(this.snapLayer)
+  }
+}
+
+/** Board options that change what's around the widgets (background, palette, scroll behavior). */
+function boardLookChanged(a: Board, b: Board): boolean {
+  return a.paletteId !== b.paletteId || JSON.stringify(a.background) !== JSON.stringify(b.background) || a.snapScroll !== b.snapScroll || a.fit !== b.fit
 }

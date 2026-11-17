@@ -172,6 +172,23 @@ export function deriveLayout(
   return settled.map((s) => ({ ...s, locked: items.find((i) => i.id === s.id)!.locked }))
 }
 
+/**
+ * Safety net for any layout about to be shown: every rect inside the columns and within its limits,
+ * and anything still overlapping (e.g. hand-placed narrow rects after the column count changed) moved
+ * down in reading order until nothing overlaps.
+ */
+export function resolveOverlaps(items: Item[], cols: number, limits: (id: string) => Limits | undefined): Item[] {
+  const out = items.map((i) => ({ ...i, rect: clampRect(i.rect, cols, limits(i.id)) }))
+  const settled: Item[] = []
+  for (const it of [...out].sort((a, b) => a.rect.y - b.rect.y || a.rect.x - b.rect.x)) {
+    let hit: Item | undefined
+    let guard = 0
+    while ((hit = settled.find((s) => overlaps(s.rect, it.rect))) && guard++ < 10_000) it.rect.y = hit.rect.y + hit.rect.h
+    settled.push(it)
+  }
+  return out
+}
+
 // ---------------- alignment guides (the Vertex motif: lines that meet at a point) ----------------
 export interface PxRect {
   x: number

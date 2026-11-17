@@ -2,6 +2,7 @@
 import { defaultSettings, SETTINGS_VERSION, DEFAULT_WIDGETS, DEFAULT_SHORTCUTS, DEFAULT_AI_MODEL } from './defaults'
 import { isHex, normalizeHex } from './color'
 import type { Palette, Settings, Theme } from './types'
+import { cleanBoard, cleanStyle } from './widgets/model'
 
 type Json = null | boolean | number | string | Json[] | { [k: string]: Json }
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
@@ -128,6 +129,16 @@ const BUILT_ROLES = {
 
 const clamp01 = (n: number) => (Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0)
 
+/** A theme's optional board and widget style, validated like an import. */
+function themeExtras(t: Record<string, unknown>): Pick<Theme, 'board' | 'widgetStyle'> {
+  const out: Pick<Theme, 'board' | 'widgetStyle'> = {}
+  const b = isObj(t.board) ? cleanBoard(t.board) : null
+  if (b) out.board = b
+  const ws = isObj(t.widgetStyle) ? cleanStyle(t.widgetStyle) : {}
+  if (Object.keys(ws).length) out.widgetStyle = ws
+  return out
+}
+
 function cleanTheme(t: unknown): Theme | null {
   if (!isObj(t) || typeof t.id !== 'string' || !isObj(t.light) || !isObj(t.dark)) return null
   const tok = (o: Record<string, unknown>) => {
@@ -147,7 +158,8 @@ function cleanTheme(t: unknown): Theme | null {
     light,
     dark,
     paletteId: typeof t.paletteId === 'string' ? t.paletteId : undefined,
-    background: isObj(t.background) ? (t.background as Theme['background']) : undefined
+    background: isObj(t.background) ? (t.background as Theme['background']) : undefined,
+    ...themeExtras(t)
   }
 }
 

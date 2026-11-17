@@ -103,6 +103,13 @@ export interface UpdateStatus {
   message?: string
 }
 
+/** Result of importing boards (file or share code). */
+export interface BoardImportSummary {
+  ids: string[]
+  names: string[]
+  skipped: number
+}
+
 export interface NewTabData {
   recentlyClosed: ClosedTab[]
   favicons: Record<string, string>
@@ -227,8 +234,15 @@ export interface Api {
   'wdata.get': [[instanceId: string], unknown]
   'wdata.set': [[instanceId: string, data: unknown], void]
   'wdata.copy': [[fromId: string, toId: string], boolean]
-  'board.meta': [[patch: { styleDefaults?: unknown; stylePresets?: unknown; lastBoard?: unknown }], boolean]
+  'board.meta': [[patch: { styleDefaults?: unknown; stylePresets?: unknown; lastBoard?: unknown; openOn?: unknown }], boolean]
   'board.editing': [[on: boolean], void]
+  'board.add': [[board: Board], string | null]
+  'board.duplicate': [[boardId: string], string | null]
+  'board.remove': [[boardId: string], boolean]
+  'board.order': [[boardIds: string[]], boolean]
+  'board.export': [[boardIds: string[] | null, withData: boolean], boolean]
+  'board.import': [[], BoardImportSummary | null]
+  'board.importRaw': [[raw: unknown], BoardImportSummary]
   'ai.key.status': [[], AiKeyStatus]
   'ai.key.set': [[key: string], { ok: boolean; message: string }]
   'ai.key.clear': [[], void]
@@ -381,6 +395,13 @@ export const PERMISSIONS: Record<ApiMethod, SenderKind[]> = {
   'wdata.copy': ['newtab'],
   'board.meta': ['newtab', 'settings'],
   'board.editing': ['newtab'],
+  'board.add': ['newtab', 'settings'],
+  'board.duplicate': ['newtab'],
+  'board.remove': ['newtab', 'settings'],
+  'board.order': ['newtab', 'settings'],
+  'board.export': ['newtab', 'settings'],
+  'board.import': ['newtab', 'settings'],
+  'board.importRaw': ['newtab', 'settings'],
   'ai.key.status': ['settings'],
   'ai.key.set': ['settings'],
   'ai.key.clear': ['settings'],

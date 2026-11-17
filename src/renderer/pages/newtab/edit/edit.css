@@ -1,5 +1,6 @@
 /* ---------- edit mode: board ---------- */
 .board-editing #board { user-select: none; }
+html.board-editing { scroll-padding-top: 72px; scroll-padding-bottom: 48px; }
 .board-editing section.w .w-body { pointer-events: none; }
 .board-editing section.w { cursor: grab; outline: none; }
 .board-dragging, .board-dragging * { cursor: grabbing !important; }
@@ -210,5 +211,34 @@ svg.guides .gd { fill: var(--a-focus); }
 }
 
 /* An open side panel would cover the right side of the board: slide the board left into the free space. */
-#board { transition: transform calc(var(--dur) * 1.1) var(--ease); }
-.panel-open #board { transform: translateX(calc(-1 * clamp(0px, (100vw - var(--board-w, 1100px)) / 2 - 12px, 186px))); }
+#board { transition: transform calc(var(--dur) * 1.1) var(--ease), opacity var(--dur) var(--ease); }
+.board-editing.panel-open #board { transform: translateX(calc(-1 * clamp(0px, (100vw - var(--board-w, 1100px)) / 2 - 12px, 186px))); }
+
+/* pin state on the widget toolbar */
+.wt.on { color: var(--a-focus); }
+
+/* width preview in the edit bar */
+.ebwidth { display: inline-flex; gap: 1px; padding: 2px; border-radius: var(--radius-sm); background: var(--bg); border: 1px solid var(--border); }
+.ebwidth button { border: 0; background: transparent; color: var(--text-2); font: inherit; font-size: 11.5px; padding: 3px 8px; border-radius: calc(var(--radius-sm) - 2px); cursor: pointer; }
+.ebwidth button:hover { color: var(--text); }
+.ebwidth button.on { background: var(--surface); color: var(--text); box-shadow: inset 0 -2px 0 var(--a-controls); }
+/* While previewing a narrower layout, show where the window edge would be. */
+.board-editing #board[data-bp='narrow'] { box-shadow: 0 0 0 1px color-mix(in srgb, var(--a-focus) 40%, transparent); border-radius: var(--radius); }
+
+/* Boards panel */
+.blist { display: grid; gap: 4px; margin-bottom: 10px; }
+.brow { display: flex; align-items: center; gap: 2px; padding: 2px 2px 2px 4px; border-radius: var(--radius-sm); border: 1px solid transparent; }
+.brow.on { border-color: var(--border); background: var(--hover); }
+.brow .bname { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 12.5px; padding: 6px 4px; cursor: pointer; text-align: left; }
+.brow .bname span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brow .bdot { width: 7px; height: 7px; border-radius: 50%; background: color-mix(in srgb, var(--text) 25%, transparent); flex: none; }
+.brow.on .bdot { background: var(--a-widgetPrimary); }
+.brow .bkey { font-size: 10.5px; color: var(--text-2); margin-left: auto; }
+.brow .btag { font-size: 10.5px; color: var(--text-2); white-space: nowrap; padding: 0 4px; }
+.brow .icon-btn { width: 26px; height: 26px; }
+.brow .icon-btn svg { width: 13px; height: 13px; }
+.brow .icon-btn.armed { color: #B3261E; background: color-mix(in srgb, #B3261E 12%, transparent); }
+.board-panel .inline { margin-top: 6px; }
+.board-panel .inline .input { flex: 1; min-width: 0; }
+.board-panel .sched .input.time { width: 110px; flex: none; }
+.board-panel select.input { width: 100%; }

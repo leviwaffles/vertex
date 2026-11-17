@@ -97,6 +97,10 @@ export interface Theme {
   dark: ColorTokens
   paletteId?: string
   background?: Partial<BackgroundSettings>
+  /** Optional new tab board that comes with the theme (added to your boards on request). */
+  board?: import('./widgets/model').Board
+  /** Optional widget style defaults used while the theme is active (over your own defaults). */
+  widgetStyle?: import('./widgets/model').WidgetStyle
 }
 
 export type WidgetId = 'search' | 'pinned' | 'clock' | 'notes' | 'recent' | 'greeting' | 'logo'

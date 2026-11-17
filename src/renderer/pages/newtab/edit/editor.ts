@@ -23,16 +23,19 @@ import {
   type Item,
   type Limits
 } from '@shared/widgets/layout'
-import { cleanInstance, newId, newInstance, type Board, type Rect, type WidgetInstance } from '@shared/widgets/model'
+import { cleanInstance, newId, newInstance, type Board, type Breakpoint, type Rect, type WidgetInstance } from '@shared/widgets/model'
 import { CLEAN_SEARCH_ID, type PxRect, type Runtime } from '../runtime/runtime'
 import { closeGallery, galleryOpen, openGallery, refreshGallery } from './gallery'
 import { closePanel, openPanel, panelOpen } from './panel'
+import { boardPanelOpen, closeBoardPanel, openBoardPanel, refreshBoardPanel } from './boardpanel'
 import { closeMenu, dismissToast, showMenu, toast, type MenuItem } from './ui'
 
 const CLIP = 'vx-widget-clipboard'
 const HANDLES = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'] as const
 type Dir = (typeof HANDLES)[number]
 const EDGE_ZONE = 56
+/** Fastest auto-scroll while dragging near the top or bottom edge, in px per second. */
+const MAX_SCROLL = 900
 
 const svgIcon = (body: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`
 const ALIGN_ICONS: Record<AlignEdge | 'dx' | 'dy', string> = {
@@ -96,6 +99,18 @@ export class Editor {
     this.bar = h('div.editbar', { role: 'toolbar', 'aria-label': 'Edit board' })
     rt.onLayout.add(() => this.decorate())
     rt.onRemove = (id) => this.remove([id])
+    // Another board: its own undo history and selection start fresh.
+    let shown = ''
+    rt.onBoard.add((b) => {
+      if (b.id === shown) return
+      shown = b.id
+      this.history.clear()
+      this.sel.clear()
+      closePanel()
+      refreshBoardPanel(this.boardHost())
+      refreshGallery(this.rt)
+      this.drawBar()
+    })
 
     document.addEventListener('pointerdown', (e) => this.pointerDown(e))
     document.addEventListener('keydown', (e) => this.key(e))
@@ -141,6 +156,7 @@ export class Editor {
       this.sel.clear()
       closeGallery()
       closePanel()
+      closeBoardPanel()
       this.layer.remove()
       this.marquee.remove()
       this.guides.remove()
@@ -186,6 +202,7 @@ export class Editor {
     this.rt.put(prev)
     this.afterChange()
     this.refreshPanel()
+    refreshBoardPanel(this.boardHost())
   }
 
   redo(): void {
@@ -194,6 +211,7 @@ export class Editor {
     this.rt.put(next)
     this.afterChange()
     this.refreshPanel()
+    refreshBoardPanel(this.boardHost())
   }
 
   private refreshPanel(): void {
@@ -280,7 +298,7 @@ export class Editor {
       }
       const tools = deco.querySelector('.w-tools') as HTMLElement
       const def = inst && widgetDef(inst.type)
-      const key = `${locked}|${!!inst?.locked}|${!!def?.settings.length}|${!!def?.multi}`
+      const key = `${locked}|${!!inst?.locked}|${!!inst?.pinned}|${!!def?.settings.length}|${!!def?.multi}`
       if (tools.dataset.key === key) continue
       tools.dataset.key = key
       const btn = (title: string, icon: string, run: () => void, disabled = false) =>
@@ -301,8 +319,10 @@ export class Editor {
         btn('Style', icons.palette, () => this.openPanel(this.sel.has(id) ? [...this.sel] : [id], 'style')),
         btn('Duplicate', icons.copy, () => this.duplicate([id]), !def?.multi || boardLocked),
         btn(inst?.locked ? 'Unlock' : 'Lock', inst?.locked ? icons.lock : icons.unlock, () => this.update([id], (w) => ({ ...w, locked: !w.locked || undefined }), 'lock'), boardLocked),
+        btn(inst?.pinned ? 'Unpin from screen' : 'Pin to screen (stays put while the board scrolls)', icons.pin, () => this.update([id], (w) => ({ ...w, pinned: !w.pinned || undefined }), 'pin'), boardLocked),
         btn('Remove', icons.trash, () => this.remove([id]), boardLocked)
       )
+      tools.querySelector('.wt:nth-child(5)')?.classList.toggle('on', !!inst?.pinned)
     }
   }
 
@@ -332,8 +352,20 @@ export class Editor {
         b('Remove (Delete)', icons.trash, () => this.remove([...this.sel]), { disabled: locked })
       )
     }
+    // Width: preview and edit the narrow / normal / wide layouts without resizing the window.
+    const bp = this.rt.forceBp
+    const width = h(
+      'div.ebwidth',
+      { role: 'radiogroup', 'aria-label': 'Layout width' },
+      ...([null, 'narrow', 'normal', 'wide'] as const).map((v) =>
+        h(`button${v === bp ? '.on' : ''}`, { type: 'button', role: 'radio', 'aria-checked': String(v === bp), title: v ? `Edit the ${v} layout` : 'Layout for this window’s width', onclick: () => this.setWidth(v) }, v ? v[0].toUpperCase() + v.slice(1) : 'Auto')
+      )
+    )
+    parts.push(sep(), width)
+    if (this.rt.bp !== 'normal' && !this.rt.freeform && this.rt.board.widgets.some((w) => w.layouts?.[this.rt.bp as 'narrow' | 'wide'])) parts.push(b(`Reset the ${this.rt.bp} layout (go back to following the main layout)`, icons.reload, () => this.resetWidth(), { disabled: locked }))
     parts.push(
       sep(),
+      b('Boards', icons.layers, () => this.openBoards(), { text: true }),
       b(locked ? 'Unlock board' : 'Lock board', locked ? icons.lock : icons.unlock, () => this.apply({ ...this.rt.board, locked: !locked }, 'board-lock'), { pressed: locked }),
       b('Done', icons.check, () => this.toggle(false), { text: true, cls: 'done' })
     )
@@ -342,8 +374,32 @@ export class Editor {
   }
 
   // ---------- panels ----------
+  private boardHost() {
+    return { rt: this.rt, apply: (board: Board, key: string) => this.apply(board, key) }
+  }
+
+  openBoards(): void {
+    closeGallery()
+    closePanel()
+    openBoardPanel(this.boardHost())
+  }
+
+  setWidth(bp: Breakpoint | null): void {
+    this.rt.setForceBp(bp)
+    this.sel.clear()
+    this.drawBar()
+  }
+
+  /** Forget hand-placed rects for the width being shown, so it follows the main layout again. */
+  resetWidth(): void {
+    const bp = this.rt.bp
+    if (bp === 'normal') return
+    this.apply({ ...this.rt.board, widgets: this.rt.board.widgets.map((w) => (w.layouts?.[bp] ? { ...w, layouts: dropKey(w.layouts, bp) } : w)) }, 'reset-width')
+  }
+
   openPanel(ids: string[], tab: 'settings' | 'style'): void {
     closeGallery()
+    closeBoardPanel()
     openPanel({ rt: this.rt, update: (i, fn, key) => this.update(i, fn, key), onClose: () => this.rt.root.focus() }, ids, tab)
   }
 
@@ -351,6 +407,7 @@ export class Editor {
     if (!this.on) this.toggle(true)
     if (!this.on || this.rt.board.locked) return
     closePanel()
+    closeBoardPanel()
     openGallery({ rt: this.rt, add: (type) => this.add(type), dragAdd: (type, e) => this.startAddDrag(type, e), onClose: () => undefined })
   }
 
@@ -596,20 +653,38 @@ export class Editor {
   private autoScroll(): void {
     const d = this.drag
     if (!d || d.kind === 'marquee' || this.raf) return
-    const tick = () => {
-      this.raf = 0
+    // Speed is per second (not per frame), up to MAX_SCROLL px/s the deeper the pointer is in the edge zone.
+    let last = performance.now()
+    const tick = (t: number) => {
       const dd = this.drag
-      if (!dd) return
-      const speed = dd.ly > innerHeight - EDGE_ZONE ? Math.ceil((dd.ly - (innerHeight - EDGE_ZONE)) / 4) : dd.ly < EDGE_ZONE ? -Math.ceil((EDGE_ZONE - dd.ly) / 4) : 0
-      if (!speed) return
-      const bottom = document.documentElement.scrollHeight - innerHeight
-      if (speed > 0 && scrollY >= bottom - 2) this.extendBoard()
-      scrollBy(0, speed)
-      this.dragMove()
+      const depth = !dd ? 0 : dd.ly > innerHeight - EDGE_ZONE ? (dd.ly - (innerHeight - EDGE_ZONE)) / EDGE_ZONE : dd.ly < EDGE_ZONE ? -(EDGE_ZONE - dd.ly) / EDGE_ZONE : 0
+      if (!dd || !depth) {
+        this.raf = 0
+        return
+      }
+      // Schedule the next frame first: dragMove() below would otherwise start a second loop.
       this.raf = requestAnimationFrame(tick)
+      const dt = Math.min(50, Math.max(0, t - last)) / 1000
+      last = t
+      const bottom = document.documentElement.scrollHeight - innerHeight
+      // Past the bottom: add rows a couple at a time, never faster than the scroll can show them.
+      if (depth > 0 && scrollY >= bottom - 2 && t - this.lastExtend > 120) {
+        this.lastExtend = t
+        this.extendBoard()
+      }
+      this.scrollCarry += Math.max(-1, Math.min(1, depth)) * MAX_SCROLL * dt
+      const step = Math.trunc(this.scrollCarry)
+      if (step) {
+        this.scrollCarry -= step
+        scrollBy(0, step)
+        this.dragMove()
+      }
     }
     this.raf = requestAnimationFrame(tick)
   }
+
+  private lastExtend = 0
+  private scrollCarry = 0
 
   private extendBoard(): void {
     this.rt.extraRows += 2
@@ -768,6 +843,10 @@ export class Editor {
       if (!set.has(it.id)) this.rt.place(it.id, p)
       else this.ghosts.append(ghost(p, this.rt.top, false))
     }
+    // Keep the board (and its grid) a couple of rows ahead of whatever is being dragged downward.
+    const { rowH, gap } = this.rt.geometry()
+    const lowest = Math.max(0, ...active.map((id) => (px.get(id) ? px.get(id)!.y + px.get(id)!.h : 0)))
+    for (let guard = 0; guard < 50 && lowest + this.rt.top + 2 * (rowH + gap) > parseFloat(this.rt.root.style.height); guard++) this.extendBoard()
     const prim = px.get(d.primary)
     this.drawGuides(prim ? { moving: prim, others: [...px].filter(([id]) => !set.has(id)).map(([, r]) => r) } : null)
   }
@@ -917,7 +996,8 @@ export class Editor {
     switch (e.key) {
       case 'Escape':
         handled()
-        if (panelOpen()) closePanel()
+        if (boardPanelOpen()) closeBoardPanel()
+        else if (panelOpen()) closePanel()
         else if (galleryOpen()) closeGallery()
         else if (this.sel.size) this.select([])
         else this.toggle(false)
@@ -972,6 +1052,7 @@ export class Editor {
         { label: 'Style', icon: 'palette', run: () => this.openPanel([id], 'style') },
         { label: 'Duplicate', icon: 'copy', run: () => this.duplicate([id]), disabled: !def?.multi || locked },
         { label: 'Move to board', icon: 'layers', sub: others.map((b) => ({ label: b.name, run: () => this.moveToBoard(id, b.id) })), disabled: locked },
+        { label: inst.pinned ? 'Unpin from screen' : 'Pin to screen', icon: 'pin', run: () => this.update([id], (w) => ({ ...w, pinned: !w.pinned || undefined }), 'pin'), disabled: locked },
         { label: inst.locked ? 'Unlock' : 'Lock', icon: inst.locked ? 'lock' : 'unlock', run: () => this.update([id], (w) => ({ ...w, locked: !w.locked || undefined }), 'lock'), disabled: locked },
         { separator: true, label: '' },
         { label: 'Remove', icon: 'trash', danger: true, run: () => this.remove([id]), disabled: locked }
@@ -994,6 +1075,12 @@ export class Editor {
         ]
     showMenu(e.clientX, e.clientY, items, 'Board menu')
   }
+}
+
+function dropKey<T extends object>(o: T, k: keyof T): T | undefined {
+  const c = { ...o }
+  delete c[k]
+  return Object.keys(c).length ? c : undefined
 }
 
 const sameRect = (a: Rect, b: Rect) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h
