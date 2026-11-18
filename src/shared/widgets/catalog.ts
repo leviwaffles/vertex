@@ -29,6 +29,17 @@ export const PERMISSION_LABELS: Record<WidgetPermission, string> = {
   tracking: 'Records time spent on sites (on this device only)'
 }
 
+/** The same, as a request: "Weather widget wants to …". */
+export const PERMISSION_ASKS: Record<WidgetPermission, string> = {
+  network: 'connect to the internet',
+  tabs: 'see your open tabs',
+  history: 'read your browsing history',
+  system: 'read system info (CPU, memory, battery)',
+  microphone: 'use your microphone',
+  notifications: 'show Windows notifications',
+  tracking: 'record how long you spend on sites (kept on this device only)'
+}
+
 export interface Size {
   w: number
   h: number
@@ -183,3 +194,8 @@ export const CATALOG: WidgetDef[] = [clock, search, pinned, notes, recent, greet
 
 const byType = new Map(CATALOG.map((d) => [d.type, d]))
 export const widgetDef = (type: string): WidgetDef | undefined => byType.get(type)
+
+/** Off-screen tests only (main process): add a throwaway widget type to exercise the data layer. */
+export function registerTestWidgetDef(d: WidgetDef): void {
+  byType.set(d.type, d)
+}

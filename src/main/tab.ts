@@ -239,6 +239,12 @@ export class Tab {
     wc.on('will-navigate', guard)
     wc.on('will-frame-navigate', (e) => {
       if (!e.isMainFrame) {
+        // Widget boxes: the new tab may load vertex://widgetbox in a frame; a box never navigates away.
+        if (e.frame?.url.startsWith('vertex://widgetbox')) return e.preventDefault()
+        if (/^vertex:\/\/widgetbox\/(\?|$)/.test(e.url)) {
+          if (!e.frame?.parent?.url.startsWith('vertex://newtab')) e.preventDefault()
+          return
+        }
         const target = classifyUrl(e.url)
         if (target === 'internal' || target === 'file' || target === 'blocked') e.preventDefault()
       }

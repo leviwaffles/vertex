@@ -99,7 +99,7 @@ function settingsTab(host: PanelHost, w: WidgetInstance): HTMLElement {
   )
   const f = form(def.settings, w.settings, (vals, key) => {
     host.update([w.id], (x) => ({ ...x, settings: validateSettings(def.settings, vals, false) }), `settings:${w.id}:${key}`)
-  })
+  }, { instanceId: w.id })
   return h('div', about, f)
 }
 

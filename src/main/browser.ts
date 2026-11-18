@@ -20,6 +20,8 @@ import { extensionContextItems, runExtensionsMenu } from './extensions'
 import { copyPassword, detectLogin, fillLogin, generateForPage, listLogins, pageLogins, removeLogin, saveFromPage } from './passwords'
 import type { Tab } from './tab'
 import { backupPayload, isBoardEditing, restoreBackup } from './widgets/boards'
+import { initWidgetDataIpc } from './widgets/dataipc'
+import { setWidgetPrompter } from './widgets/permissions'
 import { handleShortcut, setShortcutCapture, openInternal, openUrl, pageMenu, runAction, runPageMenu, currentWindow, type PageMenuContext } from './actions'
 import { paletteQuery, suggest } from './palette'
 import * as history from './history'
@@ -153,6 +155,20 @@ export function initBrowser(): void {
   hooks.closeWhenEmpty = () => true
   hooks.currentIcon = () => currentIcon
   hooks.reduceMotion = () => systemState().reduceMotion
+
+  // Widget permissions use the same popup, next to the widget that asked.
+  initWidgetDataIpc((wc) => BrowserWin.fromWebContents(wc)?.isPrivate ?? false)
+  setWidgetPrompter(async ({ wc, widgetName, label, anchor, isPrivate }) => {
+    const win = BrowserWin.fromWebContents(wc)
+    if (!win) return null
+    const r = win.contentRect
+    const a = anchor ? { x: r.x + anchor.x, y: r.y + anchor.y, width: anchor.width, height: anchor.height } : { x: r.x + 12, y: r.y + 4, width: 0, height: 0 }
+    return (await win.ask({
+      kind: 'permission',
+      anchor: a,
+      payload: { host: widgetName, label, kind: 'widget', widget: true, remember: isPrivate ? null : 'Remember for this widget', width: 380, height: 168 }
+    })) as { allow: boolean; remember: boolean } | null
+  })
 
   setPermissionAsker(async (wc, host, kind, label) => {
     const win = BrowserWin.fromWebContents(wc)

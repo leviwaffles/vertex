@@ -10,6 +10,7 @@ import { validateSettings } from '@shared/widgets/schema'
 import type { BoardsDoc, WidgetInstance, WidgetStyle } from '@shared/widgets/model'
 import type { SizeClass, WidgetContext, WidgetHandle } from '../../../widgets/api'
 import { loadWidget } from './registry'
+import { refreshLoop, widgetFetch } from './net'
 import type { Runtime } from './runtime'
 
 const SHADOWS = ['none', '0 1px 2px rgba(0,0,0,.04), 0 1px 6px rgba(0,0,0,.04)', '0 1px 3px rgba(0,0,0,.06), 0 4px 14px rgba(0,0,0,.06)', '0 2px 6px rgba(0,0,0,.08), 0 8px 24px rgba(0,0,0,.09)', '0 4px 10px rgba(0,0,0,.12), 0 14px 40px rgba(0,0,0,.14)']
@@ -195,6 +196,26 @@ export class WidgetHost {
         offline: (at) => this.state('offline', ago(at)),
         error: (msg, retry) => this.state('error', msg, retry ? { label: 'Try again', run: retry } : undefined)
       },
+      preview: this.preview,
+      fetch: (url, opts) => widgetFetch(id, this.preview, url, opts),
+      refresh: (fn, opts) =>
+        this.track(
+          refreshLoop(
+            rt.scheduler,
+            this.active,
+            opts?.every ?? (this.def?.refresh || 15 * 60_000),
+            fn,
+            (err, retry) => this.state('error', err instanceof Error ? err.message : 'Something went wrong', { label: 'Try again', run: retry }),
+            onError
+          )
+        ),
+      permission: async (perm) => {
+        if (this.preview || this.destroyed) return false
+        const r = this.el.getBoundingClientRect()
+        const anchor = { x: Math.round(r.left), y: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height) }
+        return vx.invoke('wperm.request', id, perm, anchor)
+      },
+      hasPermission: async (perm) => (this.preview ? false : vx.invoke('wperm.has', id, perm)),
       open: (url, newTab) => {
         if (this.preview) return
         if (newTab) void vx.invoke('tab.open', url, { background: true })
