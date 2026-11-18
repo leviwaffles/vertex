@@ -35,7 +35,9 @@ function place(pop: HTMLElement, a: Rect | undefined, mode: 'below' | 'point' = 
   const vw = window.innerWidth / (zoomCal === 1 ? z : 1)
   const vh = window.innerHeight / (zoomCal === 1 ? z : 1)
   const ax = (a?.x ?? 0) / z, ay = (a?.y ?? 0) / z, aw = (a?.width ?? 0) / z, ah = (a?.height ?? 0) / z
-  requestAnimationFrame(() => {
+  // Synchronous on purpose: reading the size lays the popup out now, so its first frame is already
+  // in the right place (a frame at 0,0 then a jump is the flicker this avoids).
+  {
     const pw = pop.offsetWidth, ph = pop.offsetHeight
     let x = mode === 'point' ? ax : ax + aw - pw
     if (mode === 'below' && aw < 60) x = ax
@@ -45,15 +47,17 @@ function place(pop: HTMLElement, a: Rect | undefined, mode: 'below' | 'point' = 
     if (y + ph > vh - 8) y = mode === 'point' ? Math.max(8, ay - ph) : Math.max(8, ay - ph - 4)
     pop.style.left = `${Math.max(8, x)}px`
     pop.style.top = `${Math.max(8, y)}px`
-  })
+  }
 }
 
+/** Tell main the popup's size (synchronously, so the box is sized before it's revealed). */
 function reportSize(pop: HTMLElement): void {
-  requestAnimationFrame(() => {
-    const r = pop.getBoundingClientRect()
-    void vx.invoke('overlay.size', r.width * zoomCal, r.height * zoomCal)
-  })
+  const r = pop.getBoundingClientRect()
+  void vx.invoke('overlay.size', r.width * zoomCal, r.height * zoomCal)
 }
+
+/** Run after the next frame has been painted. */
+const afterPaint = (fn: () => void) => requestAnimationFrame(() => requestAnimationFrame(fn))
 
 function backdrop(scrim = false): HTMLElement {
   const b = h(`div.backdrop${scrim ? '.scrim' : ''}`)
@@ -112,8 +116,11 @@ function menu(req: OverlayRequest): void {
 
 // ---------- address bar suggestions (bounded) ----------
 function suggestionsView(req: OverlayRequest): void {
-  const p = req.payload as { items: Suggestion[]; selected: number }
+  const p = req.payload as { items: Suggestion[]; selected: number; width?: number }
   const pop = h('div.pop.sugg', { role: 'listbox' })
+  // As wide as the address bar. Not from the viewport: this is laid out (and measured) before the
+  // layer is shown at its new size, when the viewport may still be the previous popup's.
+  if (p.width) pop.style.width = `${p.width / scale()}px`
   p.items.forEach((s, i) => {
     const icon = s.kind === 'search' ? icons.search : s.kind === 'bookmark' ? icons.star : s.kind === 'tab' ? icons.layers : s.kind === 'history' ? icons.clock : icons.globe
     const row = h(`div.row${i === p.selected ? '.sel' : ''}`, { role: 'option' }, h('span', { html: icon }), h('span.t', s.title))
@@ -418,32 +425,59 @@ let cleanup: (() => void) | null = null
 
 let fadeTimer: ReturnType<typeof setTimeout> | undefined
 
+/** The newest message from main; an older one still waiting on IPC is dropped. */
+let latest: OverlayRequest | null = null
+
 async function show(req: OverlayRequest): Promise<void> {
-  cleanup?.()
-  cleanup = null
-  keyHandler = null
+  latest = req
   clearTimeout(fadeTimer)
   const p = req.payload as { close?: boolean } | undefined
   if (p?.close) {
+    cleanup?.()
+    cleanup = null
+    keyHandler = null
     current = null
-    // Fade out; main hides the layer right after.
-    root.classList.add('closing')
-    fadeTimer = setTimeout(() => {
+    // Small popups clear at once; full-window ones fade first. Once the empty page has actually been
+    // painted, main hides the layer, so the next popup never flashes this one.
+    const done = () => {
       clear(root)
       root.classList.remove('closing')
-    }, 130)
+      afterPaint(() => {
+        if (latest === req) void vx.invoke('overlay.cleared')
+      })
+    }
+    if (document.body.classList.contains('bounded')) done()
+    else {
+      root.classList.add('closing')
+      fadeTimer = setTimeout(done, 130)
+    }
     return
   }
-  root.classList.remove('closing')
-  clear(root)
-  current = req
-  document.body.classList.toggle('bounded', BOUNDED.has(req.kind))
-  // Follow the window's workspace palette.
+  // Follow the window's workspace palette. Asked before touching what's on screen, so an update
+  // (suggestions while you type) swaps old content for new in one frame, never via a blank one.
   const ctx = await vx.invoke('page.context').catch(() => null)
+  if (latest !== req) return
   if (ctx && ctx.workspaceId !== st.workspaceId) {
     st.workspaceId = ctx.workspaceId
     theme = applyTheme(st)
   }
+  cleanup?.()
+  cleanup = null
+  keyHandler = null
+  // Updating what is already showing (suggestions while you type, a moved selection) swaps the
+  // content without replaying the entrance animation, which would blink on every keystroke.
+  const updating = !!current && current.kind === req.kind && root.childElementCount > 0
+  root.classList.toggle('steady', updating)
+  root.classList.remove('closing')
+  clear(root)
+  current = req
+  document.body.classList.toggle('bounded', BOUNDED.has(req.kind))
+  // Popups that load data first (site info, downloads…) are revealed once drawn too.
+  await render(req)
+  if (latest === req) void vx.invoke('overlay.shown')
+}
+
+function render(req: OverlayRequest): void | Promise<void> {
   switch (req.kind) {
     case 'menu':
     case 'tabmenu':

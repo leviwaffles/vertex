@@ -28,7 +28,7 @@ html, body { background: transparent !important; height: 100%; overflow: hidden;
 .menu .sep { height: 1px; background: var(--border); margin: 6px 8px; }
 
 /* suggestions */
-.sugg { width: calc(100vw - 32px); padding: 6px; }
+.sugg { width: calc(100vw - 32px); padding: 6px; box-sizing: border-box; }
 .sugg .row { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; border-radius: var(--radius-sm); cursor: default; }
 .sugg .row.sel { background: var(--hover); box-shadow: inset 2px 0 0 var(--a-focus); }
 .sugg .row svg { width: 15px; height: 15px; color: var(--text-2); flex: none; }
@@ -111,6 +111,8 @@ html, body { background: transparent !important; height: 100%; overflow: hidden;
 .dl .foot { display: flex; justify-content: space-between; padding: 6px 8px 2px; }
 .dl .empty { padding: 20px; text-align: center; color: var(--text-2); }
 
+/* updates of an open popup appear in place (no entrance animation) */
+#root.steady .pop, #root.steady .backdrop.scrim { animation: none; }
 /* closing: fade out before the layer hides */
 #root.closing .pop, #root.closing .backdrop.scrim { animation: none; transition: opacity calc(var(--dur) * .65) var(--ease), transform calc(var(--dur) * .65) var(--ease); opacity: 0; pointer-events: none; }
 #root.closing .pop:not(.centered):not(.palette) { transform: translateY(-3px) scale(.985); }

@@ -164,6 +164,8 @@ export interface Api {
   // overlay
   'overlay.close': [[], void]
   'overlay.ready': [[], void]
+  'overlay.shown': [[], void]
+  'overlay.cleared': [[], void]
   'overlay.size': [[width: number, height: number], void]
   'overlay.resolve': [[id: number, value: unknown], void]
   'palette.query': [[text: string], PaletteItem[]]
@@ -332,6 +334,8 @@ export const PERMISSIONS: Record<ApiMethod, SenderKind[]> = {
   'overlay.open': ['chrome'],
   'overlay.close': UI,
   'overlay.ready': ['overlay'],
+  'overlay.shown': ['overlay'],
+  'overlay.cleared': ['overlay'],
   'overlay.size': ['overlay'],
   'page.context': [...PAGES, 'chrome', 'overlay', 'aipanel'],
   'overlay.resolve': ['overlay'],

@@ -60,6 +60,10 @@ export class BrowserWin implements TabHost {
   private overlayVisible = false
   private overlayBounded = false
   private overlayHideTimer?: ReturnType<typeof setTimeout>
+  private overlayShowTimer?: ReturnType<typeof setTimeout>
+  /** The overlay view is actually on screen (overlayVisible is whether it should be). */
+  private overlayOnScreen = false
+  private overlayKind = ''
   private veil?: View
   private veilTimer?: ReturnType<typeof setInterval>
   private overlayReady: Promise<void>
@@ -463,6 +467,14 @@ export class BrowserWin implements TabHost {
     if (open && !this.aiAvailable()) return
     this.aiOpen = open
     if (!this.isPrivate && settings.value.ai.panelOpen !== open) settings.set('ai.panelOpen', open)
+    // Closing: let the page take the panel's space right away instead of leaving a gap until the
+    // browser UI reports the new layout (the page then grows once, without a flash of empty space).
+    if (!open && this.aiRect && this.contentRect) {
+      const c = this.contentRect
+      const a = this.aiRect
+      const left = Math.min(c.x, a.x)
+      this.contentRect = { x: left, y: c.y, width: Math.max(c.x + c.width, a.x + a.width) - left, height: c.height }
+    }
     if (open) this.ensureAiView()
     // The chrome draws (or removes) the dock on the next state push and reports where it is.
     this.pushState()
@@ -482,7 +494,8 @@ export class BrowserWin implements TabHost {
     if (this.aiView && !this.aiView.webContents.isDestroyed()) return this.aiView
     const view = new WebContentsView({ webPreferences: { ...webPrefs(session.defaultSession, chromePreload()), spellcheck: true } })
     registerUi(view.webContents, 'aipanel')
-    view.setBackgroundColor(this.backgroundColor())
+    // The panel's own surface color, so it never shows a different color before its page paints.
+    view.setBackgroundColor(this.theme().tokens.surface)
     view.setVisible(false)
     const wc = view.webContents
     wc.on('before-input-event', (e, input) => {
@@ -558,20 +571,47 @@ export class BrowserWin implements TabHost {
     if (req.id === undefined && this.askingModal) return
     const bounded = BOUNDED.has(req.kind)
     if (this.overlayVisible && this.overlayBounded !== bounded) this.resolveAll()
+    // Updating what's already showing (suggestions while you type): keep its size; the overlay page
+    // reports the new size itself, so the box never jumps to a guessed height first.
+    const updating = this.overlayVisible && this.overlayOnScreen && this.overlayKind === req.kind && bounded
     this.overlayBounded = bounded
+    this.overlayKind = req.kind
     if (bounded) {
       const a = req.anchor ?? { x: 0, y: 0, width: 300, height: 0 }
       const p = (req.payload ?? {}) as { width?: number; height?: number }
-      this.setOverlayBounds(a.x, a.y + a.height, p.width ?? a.width, p.height ?? 80)
+      const cur = this.overlay.getBounds()
+      const h = updating ? cur.height - OVERLAY_MARGIN * 2 : (p.height ?? 80)
+      this.setOverlayBounds(a.x, a.y + a.height, p.width ?? a.width, h)
     } else {
       this.overlay.setBounds(this.fullBounds())
     }
     clearTimeout(this.overlayHideTimer)
     this.win.contentView.addChildView(this.overlay) // move to top
-    this.overlay.setVisible(true)
     this.overlayVisible = true
     send(this.overlay.webContents, 'overlay', req)
+    // A hidden view shows its last frame for a moment when revealed, so it's revealed only once the
+    // overlay page has drawn this content (overlay.shown), with a short fallback.
+    if (!this.overlayOnScreen) {
+      clearTimeout(this.overlayShowTimer)
+      this.overlayShowTimer = setTimeout(() => this.overlayDrawn(), 150)
+    }
     if (!bounded) this.overlay.webContents.focus()
+  }
+
+  /** The overlay page has drawn what it was sent: reveal it. */
+  overlayDrawn(): void {
+    clearTimeout(this.overlayShowTimer)
+    if (!this.overlayVisible || this.overlayOnScreen || this.win.isDestroyed()) return
+    this.overlay.setVisible(true)
+    this.overlayOnScreen = true
+  }
+
+  /** The overlay page has cleared itself after closing: hide it (its last frame is now empty). */
+  overlayCleared(): void {
+    clearTimeout(this.overlayHideTimer)
+    if (this.overlayVisible || this.win.isDestroyed()) return
+    this.overlay.setVisible(false)
+    this.overlayOnScreen = false
   }
 
   private setOverlayBounds(x: number, y: number, w: number, h: number): void {
@@ -586,6 +626,13 @@ export class BrowserWin implements TabHost {
 
   resizeOverlay(w: number, h: number): void {
     if (!this.overlayVisible || !this.overlayBounded) return
+    if (!this.overlayOnScreen) {
+      // First size report of a new popup: place it and reveal it in one step.
+      const b = this.overlay.getBounds()
+      this.setOverlayBounds(b.x + OVERLAY_MARGIN, b.y + OVERLAY_MARGIN, w, h)
+      this.overlayDrawn()
+      return
+    }
     const b = this.overlay.getBounds()
     this.setOverlayBounds(b.x + OVERLAY_MARGIN, b.y + OVERLAY_MARGIN, w, h)
   }
@@ -622,14 +669,13 @@ export class BrowserWin implements TabHost {
   closeOverlay(): void {
     if (!this.overlayVisible) return
     this.overlayVisible = false
-    // Full-window popups fade out first (the overlay page animates on the close message);
-    // suggestions and other small ones vanish at once since they close while you type.
+    // The overlay page fades full-window popups out (small ones clear at once), then reports
+    // overlay.cleared and the view is hidden. Hiding only after it's empty means the next popup
+    // never flashes the previous one. The timer is a fallback.
     clearTimeout(this.overlayHideTimer)
-    if (this.overlayBounded) this.overlay.setVisible(false)
-    else
-      this.overlayHideTimer = setTimeout(() => {
-        if (!this.overlayVisible && !this.win.isDestroyed()) this.overlay.setVisible(false)
-      }, 120)
+    clearTimeout(this.overlayShowTimer)
+    if (!this.overlayOnScreen) this.overlay.setVisible(false)
+    else this.overlayHideTimer = setTimeout(() => this.overlayCleared(), 400)
     this.resolveAll()
     send(this.overlay.webContents, 'overlay', { kind: 'menu', payload: { close: true } })
     const t = this.active
@@ -714,10 +760,9 @@ export class BrowserWin implements TabHost {
 
   applyTheme(): void {
     if (this.win.isDestroyed()) return
-    const bg = this.backgroundColor()
     this.win.setBackgroundColor(this.theme().frame)
     for (const t of this.tabs) t.applyBackground()
-    this.aiView?.setBackgroundColor(bg)
+    this.aiView?.setBackgroundColor(this.theme().tokens.surface)
     this.applyTitleBar()
   }
 
@@ -777,6 +822,7 @@ export class BrowserWin implements TabHost {
   private onClosed(): void {
     clearInterval(this.veilTimer)
     clearTimeout(this.overlayHideTimer)
+    clearTimeout(this.overlayShowTimer)
     BrowserWin.all.delete(this)
     if (BrowserWin.lastFocused === this) BrowserWin.lastFocused = [...BrowserWin.all].pop() ?? null
     this.resolveAll()
