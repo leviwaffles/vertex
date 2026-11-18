@@ -449,6 +449,8 @@ function registerHandlers(): void {
   // (download approval, confirm) only closes when answered or dismissed with Esc.
   handle('overlay.close', (c) => winFor(c.sender).closeTransientOverlay())
   handle('overlay.ready', (c) => winFor(c.sender).overlayIsReady())
+  handle('overlay.shown', (c) => winFor(c.sender).overlayDrawn())
+  handle('overlay.cleared', (c) => winFor(c.sender).overlayCleared())
   handle('overlay.size', (c, w, h) => winFor(c.sender).resizeOverlay(v.num(w), v.num(h)))
   handle('overlay.resolve', (c, id, value) => {
     const w = winFor(c.sender)

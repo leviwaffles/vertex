@@ -178,7 +178,13 @@ function chip(icon: string, label: string, onRemove?: () => void, cls = ''): HTM
 }
 
 function drawChips(): void {
+  const before = chipsKey
   chips.replaceChildren()
+  // Same chips as last time: redraw without the fade-in.
+  queueMicrotask(() => {
+    chipsKey = chips.textContent ?? ''
+    chips.classList.toggle('steady', chipsKey === before)
+  })
   if (!ctx || !canUse()) return
   if (ctx.noCapture) {
     chips.append(h('div.chip.warn', ctx.noCapture))
@@ -314,6 +320,10 @@ function renderMessage(m: AiMessage, last: boolean): HTMLElement {
   return el
 }
 
+let shownIds = new Set<string>()
+let shownTab: number | null | undefined
+let chipsKey = ''
+
 function drawMessages(): void {
   const stick = nearBottom()
   msgEls.clear()
@@ -322,7 +332,20 @@ function drawMessages(): void {
   if (!ctx.hasKey) return void msgs.replaceChildren(notice('Connect Gemini', 'The AI panel uses Google’s Gemini with your own free API key. In Settings, click “Get a key with Google”: you sign in to Google AI Studio and have one in about a minute. It’s stored encrypted on this computer and only used when you press send.', 'Get a key with Google'))
   if (!ctx.messages.length) return void msgs.replaceChildren(emptyState())
   const list = ctx.messages
-  msgs.replaceChildren(...list.map((m, i) => renderMessage(m, i === list.length - 1)))
+  // Only messages that are new since the last draw rise in; redrawing the rest (opening the panel,
+  // switching tabs, an answer finishing) must not replay their animation, which reads as a flicker.
+  if (ctx.tabId !== shownTab) {
+    shownTab = ctx.tabId
+    shownIds = new Set(list.map((m) => m.id))
+  }
+  msgs.replaceChildren(
+    ...list.map((m, i) => {
+      const el = renderMessage(m, i === list.length - 1)
+      if (shownIds.has(m.id)) el.classList.add('seen')
+      return el
+    })
+  )
+  for (const m of list) shownIds.add(m.id)
   if (stick) toBottom()
 }
 
