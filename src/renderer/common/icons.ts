@@ -65,7 +65,19 @@ export const icons = {
   drag: wrap('<circle cx="9" cy="6" r="1" fill="currentColor"/><circle cx="15" cy="6" r="1" fill="currentColor"/><circle cx="9" cy="12" r="1" fill="currentColor"/><circle cx="15" cy="12" r="1" fill="currentColor"/><circle cx="9" cy="18" r="1" fill="currentColor"/><circle cx="15" cy="18" r="1" fill="currentColor"/>'),
   private: wrap('<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><path d="M4 4l16 16"/>'),
   moon2: wrap('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'),
-  info: wrap('<circle cx="12" cy="12" r="8"/><path d="M12 11v5M12 8v.5"/>')
+  info: wrap('<circle cx="12" cy="12" r="8"/><path d="M12 11v5M12 8v.5"/>'),
+  calendar: wrap('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>'),
+  timer: wrap('<circle cx="12" cy="13" r="7"/><path d="M12 13V9M10 3h4M18 6l1.5-1.5"/>'),
+  hourglass: wrap('<path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/>'),
+  chart: wrap('<path d="M4 20h16M7 16v-5M12 16V7M17 16v-8"/>'),
+  receipt: wrap('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3"/>'),
+  play: wrap('<path d="M8 5l11 7-11 7z"/>'),
+  pause: wrap('<path d="M8 5v14M16 5v14"/>'),
+  tabs: wrap('<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M3 11h18M7 7V4h10v3"/>'),
+  target: wrap('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="0.5"/>'),
+  flag: wrap('<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>'),
+  world: wrap('<circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c3 3 3 13 0 16M12 4c-3 3-3 13 0 16"/>'),
+  progress: wrap('<rect x="3" y="6" width="18" height="4" rx="2"/><rect x="3" y="14" width="11" height="4" rx="2"/>')
 }
 
 export type IconName = keyof typeof icons

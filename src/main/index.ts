@@ -9,6 +9,7 @@ import { initDownloads, flushDownloads } from './downloads'
 import { initPasswords, flushPasswords } from './passwords'
 import { initAi } from './ai'
 import { flushBoards, initBoardIpc, initBoards } from './widgets/boards'
+import { flushStats } from './widgets/stats'
 import { initExtensionIpc, initExtensions } from './extensions'
 import { hardenDefaultSessions } from './security'
 import { initBrowser, restoreOrOpen } from './browser'
@@ -79,6 +80,7 @@ if (!app.requestSingleInstanceLock()) {
     flushDownloads()
     flushPasswords()
     flushBoards()
+    flushStats()
     L('downloads')
     closeHistory()
     L('history')

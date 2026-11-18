@@ -222,6 +222,8 @@ export interface Settings {
     approveDownloads: boolean // show details and ask before any download starts saving
     safeBrowsing: boolean // block known phishing and malware sites (lists checked locally)
     passwords: boolean // offer to save and fill sign-ins
+    /** Record time spent on sites for the Browsing receipt / Usage widgets (only once one is allowed to). */
+    siteTime: boolean
   }
   reader: {
     font: 'mono' | 'serif' | 'sans'

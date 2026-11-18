@@ -880,6 +880,41 @@ function boardsGroup(): HTMLElement {
   return el
 }
 
+/** Widget location: search a city (Open-Meteo, no key) or clear it. Used by Sun and moon (and Weather later). */
+function locationRow(): HTMLElement {
+  const cur = () => ctx.settings.widgetGlobals.location
+  const shown = h('div.wk-loc', cur().label || 'Not set')
+  const input = h('input.input', { placeholder: 'Search a city', 'aria-label': 'Search a city', spellcheck: 'false', style: 'flex:1' }) as HTMLInputElement
+  const results = h('div.list.loc-results')
+  const save = (loc: { label: string; lat: number; lon: number; timezone: string }) => {
+    set('widgetGlobals.location', loc)
+    shown.textContent = loc.label || 'Not set'
+    clear(results)
+    input.value = ''
+  }
+  let seq = 0
+  const search = debounce(async () => {
+    const q = input.value.trim()
+    const my = ++seq
+    if (q.length < 2) return clear(results)
+    try {
+      const places = await vx.invoke('geo.search', q)
+      if (my !== seq) return
+      clear(results)
+      if (!places.length) results.append(h('div.li', h('div.main', h('div.s', 'No places found'))))
+      for (const p of places) results.append(h('button.li.pick', { type: 'button', onclick: () => save(p) }, h('div.main', h('div.t', p.label), h('div.s', `${p.lat.toFixed(2)}, ${p.lon.toFixed(2)}${p.timezone ? ' · ' + p.timezone : ''}`))))
+    } catch {
+      if (my === seq) {
+        clear(results)
+        results.append(h('div.li', h('div.main', h('div.s', 'City search isn’t reachable right now'))))
+      }
+    }
+  }, 300)
+  input.addEventListener('input', search)
+  const el = h('div', { dataset: { key: 'location' } }, row('Location', h('div.inline.grow', shown, input, button('Clear', () => save({ label: '', lat: 0, lon: 0, timezone: '' }), 'small')), { help: 'For Sun and moon (and Weather). Searching sends the city name to Open-Meteo’s free geocoding service.' }), results)
+  return el
+}
+
 /** What widgets were allowed or blocked, and which hosts on your own network widgets may reach. */
 let offWidgetPerms: (() => void) | null = null
 function widgetPermsGroup(): HTMLElement {
@@ -1048,6 +1083,7 @@ export function newtab(): HTMLElement {
       'widgets',
       h('p.note', 'To arrange, add or style widgets, open a new tab and press Ctrl+E (or right-click the page, or hover the bottom-right corner and click the grid button). Each widget has its own settings there.'),
       row('Your name', textInput('widgetGlobals.name', { live: true, width: '240px' }), { help: 'Used by widgets such as Greeting ({name}).' }),
+      locationRow(),
       row('24-hour time', toggle('widgetGlobals.hour24')),
       row('Units', segmented('widgetGlobals.units', [{ value: 'metric', label: 'Metric' }, { value: 'imperial', label: 'Imperial' }])),
       row('Week starts on', segmented('widgetGlobals.weekStart', [{ value: 'monday', label: 'Monday' }, { value: 'sunday', label: 'Sunday' }]))
@@ -1437,6 +1473,13 @@ export function privacy(): HTMLElement {
       threatStatusRow()
     ),
     group('Ad and tracker blocking', 'adblock', row('Block ads and trackers', toggle('privacy.adblock'), { help: 'Uses Ghostery’s open-source filter lists. Turn it off for a single site from the shield in the toolbar.' })),
+    group(
+      'Time on sites',
+      'siteTime',
+      row('Record time on sites for new tab widgets', toggle('privacy.siteTime'), {
+        help: 'Only once you allow a widget like Browsing receipt or Usage chart to use it. Counts the site in front while Vertex is focused and you’re active; kept only on this computer, never in private windows. Clearing browsing history clears it too.'
+      })
+    ),
     group(
       'Signals and cookies',
       'signals',

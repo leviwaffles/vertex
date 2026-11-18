@@ -148,6 +148,7 @@ async function main(): Promise<void> {
   paintBackground()
   // Another new tab (or Settings) changed the boards: follow along.
   vx.on('boards', (e) => rt?.setDoc(e.doc, e.rev))
+  vx.on('wdata', (e) => rt?.hosts.get(e.id)?.dataChanged(e.data))
   document.addEventListener('visibilitychange', async () => {
     if (document.hidden || !rt) return
     rt.setAppData(await vx.invoke('newtab.data'))

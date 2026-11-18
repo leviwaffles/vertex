@@ -9,6 +9,8 @@ import { findInstance, onInstanceCopied, onInstanceGone } from './boards'
 import { resetFetchState, setTestCa, widgetFetch } from './fetch'
 import { hasPermission, permissionState, requestPermission, resetGrants, setGrant, setLocalHosts } from './permissions'
 import { copySecrets, dropSecrets, secretNames, secretsAvailable, setSecret } from './secrets'
+import { runWsys, WSYS_OPS } from './system'
+import { searchPlaces } from './geo'
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/
 const PERMS = Object.keys(PERMISSION_LABELS) as WidgetPermission[]
@@ -47,8 +49,11 @@ export function initWidgetDataIpc(isPrivate: (wc: WebContents) => boolean): void
       addType: (d: WidgetDef) => registerTestWidgetDef(d),
       localHosts: (list: string[]) => setLocalHosts(list, changed),
       ca: (pem: string | undefined) => setTestCa(pem),
-      reset: () => resetFetchState()
+      reset: () => resetFetchState(),
+      grant: (type: string, perm: WidgetPermission) => setGrant(type, perm, 'allow', changed)
     }
   }
+  handle('wsys', (c, id, op, args) => runWsys(c.sender, instanceId(id), v.oneOf(op, WSYS_OPS), Array.isArray(args) ? args : []))
+  handle('geo.search', (_c, q) => searchPlaces(v.str(q, 100)))
   handle('wsecret.names', (_c, id) => ({ names: secretNames(instanceId(id)), encryption: secretsAvailable() }))
 }

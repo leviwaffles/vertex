@@ -377,10 +377,14 @@ export function initBoardIpc(): void {
     if (!ID.test(i) || !instanceType(i)) return null
     return getData(i)
   })
-  handle('wdata.set', (_c, id, data) => {
+  handle('wdata.set', (c, id, data) => {
     const i = v.str(id, 64)
     if (!ID.test(i) || !instanceType(i)) throw new Error('Unknown widget')
     setData(i, data)
+    // Other open new tabs showing this widget follow along (a timer started in one tab runs in all).
+    for (const wc of webContents.getAllWebContents()) {
+      if (wc !== c.sender && !wc.isDestroyed() && wc.getURL().startsWith('vertex://newtab')) wc.send(EVENT_CHANNEL, 'wdata', { id: i, data })
+    }
   })
 }
 

@@ -60,6 +60,8 @@ export const SETTINGS_INDEX: SettingRef[] = [
   { section: 'newtab', key: 'greeting', label: 'Greeting text', keywords: 'hello message' },
   { section: 'newtab', key: 'pinned', label: 'Pinned sites', keywords: 'shortcuts favorites tiles' },
   { section: 'privacy', key: 'adblock', label: 'Ad and tracker blocking', keywords: 'ads trackers blocker ghostery' },
+  { section: 'privacy', key: 'siteTime', label: 'Time on sites', keywords: 'receipt usage tracking time spent' },
+  { section: 'newtab', key: 'location', label: 'Location for widgets', keywords: 'city weather sunrise sunset sun moon' },
   { section: 'privacy', key: 'signals', label: 'Do Not Track / Global Privacy Control', keywords: 'dnt gpc' },
   { section: 'privacy', key: 'cookies', label: 'Third-party cookies', keywords: 'cookies block' },
   { section: 'privacy', key: 'clear', label: 'Clear browsing data', keywords: 'history cookies cache delete' },

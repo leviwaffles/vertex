@@ -74,6 +74,7 @@ export class WidgetHost {
   private size: SizeClass = 'medium'
   private saveTimer: ReturnType<typeof setTimeout> | null = null
   private pending: unknown = undefined
+  private watchers = new Set<(v: unknown) => void>()
   readonly def: WidgetDef | undefined
   // "mounting" counts too, so a widget's first `every(..., { immediate })` inside mount() runs right away.
   readonly active = (): boolean => this.inView && (this.mounted || this.mounting) && !this.crashed && !this.destroyed
@@ -180,6 +181,10 @@ export class WidgetHost {
       },
       data: {
         get: async <T,>() => (this.preview || (rt.isPrivate && this.def?.personal) ? null : ((await vx.invoke('wdata.get', id)) as T | null)),
+        watch: <T,>(fn: (value: T) => void) => {
+          this.watchers.add(fn as (v: unknown) => void)
+          return this.track(() => this.watchers.delete(fn as (v: unknown) => void))
+        },
         set: (value: unknown) => {
           if (rt.isPrivate || this.preview) return // private windows record nothing
           this.pending = value
@@ -216,6 +221,10 @@ export class WidgetHost {
         return vx.invoke('wperm.request', id, perm, anchor)
       },
       hasPermission: async (perm) => (this.preview ? false : vx.invoke('wperm.has', id, perm)),
+      sys: async <T,>(op: Parameters<WidgetContext['sys']>[0], ...args: unknown[]) => {
+        if (this.preview) throw new Error('Not in previews')
+        return (await vx.invoke('wsys', id, op, args)) as T
+      },
       open: (url, newTab) => {
         if (this.preview) return
         if (newTab) void vx.invoke('tab.open', url, { background: true })
@@ -261,6 +270,12 @@ export class WidgetHost {
       if (this.handle?.update) this.safe(() => this.handle!.update!())
       else void this.reload()
     }
+  }
+
+  /** Another new tab saved this widget's data. */
+  dataChanged(value: unknown): void {
+    if (!this.mounted || this.preview || this.pending !== undefined) return
+    for (const fn of this.watchers) this.safe(() => fn(value))
   }
 
   themeChanged(): void {

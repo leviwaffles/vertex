@@ -6,6 +6,7 @@ import { sameExtension } from '@shared/extensions'
 import type { TabState } from '@shared/types'
 import { guardNavigation, openExternalSafely, webPrefs } from './security'
 import { settings } from './settings'
+import { isFocusBlocked } from './widgets/focusblock'
 import { hooks } from './hooks'
 
 let nextId = 1
@@ -128,7 +129,7 @@ export class Tab {
 
   private isSiteBlocked(url: string): boolean {
     const h = hostOf(url)
-    return !!h && !!settings.value.sites[h]?.blocked
+    return !!h && (!!settings.value.sites[h]?.blocked || isFocusBlocked(h))
   }
 
   private showErrorPage(url: string, title: string, message: string): void {

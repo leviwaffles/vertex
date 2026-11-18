@@ -6,6 +6,7 @@ import { hostOf } from '@shared/url'
 import { settings } from './settings'
 import { setRequestFilter } from './security'
 import { dataPath } from './store'
+import { countBlocked } from './widgets/stats'
 import { BrowserWin } from './window'
 
 let blocker: ElectronBlocker | null = null
@@ -53,6 +54,7 @@ export async function initAdblock(): Promise<void> {
 }
 
 function count(wcId?: number): void {
+  countBlocked()
   if (!wcId) return
   for (const w of BrowserWin.all) {
     const tab = w.tabs.find((t) => t.wc?.id === wcId)

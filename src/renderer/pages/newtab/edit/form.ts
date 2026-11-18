@@ -91,6 +91,11 @@ export function accentEl(value: unknown, onPick: (v: 'inherit' | 1 | 2 | 3) => v
 /** One control for one schema field. `set` receives the coerced value. */
 function control(f: Field, value: unknown, set: (v: unknown) => void, id: string, ctx: FormContext): HTMLElement {
   switch (f.type) {
+    case 'date': {
+      const i = h('input.input', { id, type: f.time ? 'datetime-local' : 'date', value: String(value ?? '') }) as HTMLInputElement
+      i.addEventListener('change', () => set(coerceField(f, i.value.slice(0, 16))))
+      return i
+    }
     case 'secret':
       return secretEl(f.key, f.label, f.placeholder ?? 'Paste the key', id, ctx.instanceId)
     case 'text':

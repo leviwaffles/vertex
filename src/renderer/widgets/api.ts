@@ -1,7 +1,7 @@
 // The contract between the board and a widget. A widget module exports `mount(ctx)` and returns a
 // handle; it never touches the board, other widgets, timers or the network directly — everything goes
 // through `ctx`, so the board can pause it, restyle it, and keep a crash contained.
-import type { NewTabData, WFetchOptions, WFetchResult } from '@shared/ipc'
+import type { NewTabData, WFetchOptions, WFetchResult, WsysOp } from '@shared/ipc'
 import type { WidgetPermission } from '@shared/widgets/catalog'
 import type { Settings } from '@shared/types'
 import type { ResolvedTheme } from '@shared/theme'
@@ -83,6 +83,8 @@ export interface WidgetContext<S extends Record<string, unknown> = Record<string
     get<T>(): Promise<T | null>
     /** Saves after a short pause (several quick calls make one write). */
     set(value: unknown): void
+    /** Called when another new tab changes this widget's data (so open tabs stay in step). */
+    watch<T>(fn: (value: T) => void): () => void
   }
   /**
    * Run `fn` every `ms` from the board's single shared scheduler. `align: 'second' | 'minute'` fires on
@@ -113,6 +115,11 @@ export interface WidgetContext<S extends Record<string, unknown> = Record<string
   permission(perm: WidgetPermission): Promise<boolean>
   /** Whether the permission is already granted (never prompts). */
   hasPermission(perm: WidgetPermission): Promise<boolean>
+  /**
+   * Browser and system data from main (open tabs, history, downloads, notifications…). Each operation
+   * needs a permission the widget type declares; ask with ctx.permission first. Rejects in previews.
+   */
+  sys<T = unknown>(op: WsysOp, ...args: unknown[]): Promise<T>
   /** Open a URL in this tab, or a new background tab. */
   open(url: string, newTab?: boolean): void
 }

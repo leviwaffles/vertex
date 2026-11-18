@@ -59,7 +59,7 @@ describe('validation of stored or imported boards', () => {
     const out = cleanDoc(doc)!.boards[0].widgets.find((x) => x.type === 'clock')!
     expect(out.rect.w).toBe(widgetDef('clock')!.size.max.w)
     expect(out.rect.h).toBe(1)
-    expect(out.settings).toEqual({ style: 'minimal', hour: 'global', showDate: true })
+    expect(out.settings).toEqual({ style: 'minimal', seconds: false, zone: 'local', hour: 'global', showDate: true, showZone: true })
   })
 
   it('rejects junk and an empty board list', () => {

@@ -2,6 +2,9 @@
 // enforce each type's permissions and network hosts, and the gallery can list widgets without
 // loading their code. Each type's code lives in src/renderer/widgets/<type>.ts and is lazy-loaded.
 import type { SettingsSchema } from './schema'
+import { CITY_OPTIONS } from './cities'
+import { TIME_WIDGETS } from './catalog-time'
+import { BROWSER_WIDGETS } from './catalog-browser'
 
 export type WidgetCategory = 'time' | 'focus' | 'browser' | 'info' | 'tools' | 'ai' | 'blocks' | 'fun'
 
@@ -68,7 +71,7 @@ export interface WidgetDef {
 const clock: WidgetDef = {
   type: 'clock',
   name: 'Clock',
-  description: 'The time, digital or analog, with the date.',
+  description: 'The time: digital, analog, in words or as a flip clock, here or in another city.',
   category: 'time',
   icon: 'clock',
   size: { default: { w: 6, h: 3 }, min: { w: 1, h: 1 }, max: { w: 12, h: 8 } },
@@ -81,11 +84,17 @@ const clock: WidgetDef = {
       options: [
         { value: 'minimal', label: 'Digital' },
         { value: 'stacked', label: 'Stacked' },
-        { value: 'analog', label: 'Analog' }
+        { value: 'flip', label: 'Flip' },
+        { value: 'analog', label: 'Analog' },
+        { value: 'analogMin', label: 'Minimal analog' },
+        { value: 'words', label: 'In words' }
       ]
     },
+    { key: 'seconds', label: 'Show seconds', type: 'toggle', default: false, showIf: { key: 'style', is: ['minimal', 'stacked', 'flip', 'analog', 'analogMin'] } },
+    { key: 'zone', label: 'Time zone', type: 'select', default: 'local', options: [{ value: 'local', label: 'This computer' }, ...CITY_OPTIONS] },
     { key: 'hour', label: 'Hours', type: 'select', default: 'global', options: [{ value: 'global', label: 'Use my setting' }, { value: '12', label: '12-hour' }, { value: '24', label: '24-hour' }] },
-    { key: 'showDate', label: 'Show the date', type: 'toggle', default: true }
+    { key: 'showDate', label: 'Show the date', type: 'toggle', default: true },
+    { key: 'showZone', label: 'Show the city name', type: 'toggle', default: true, showIf: { key: 'zone', is: CITY_OPTIONS.map((c) => c.value) } }
   ],
   permissions: [],
   refresh: 0,
@@ -113,9 +122,27 @@ const search: WidgetDef = {
         { value: 'brave', label: 'Brave' }
       ]
     },
-    { key: 'placeholder', label: 'Placeholder text', type: 'text', default: 'Search the web or type a URL', max: 80 }
+    { key: 'placeholder', label: 'Placeholder text', type: 'text', default: 'Search the web or type a URL', max: 80 },
+    { key: 'switcher', label: 'Engine switcher', type: 'toggle', default: true, help: 'Click the engine name to search somewhere else this once.' },
+    { key: 'suggest', label: 'Suggestions from your history, bookmarks and tabs', type: 'toggle', default: true },
+    { key: 'remote', label: 'Suggestions from the search engine', type: 'toggle', default: false, help: 'Sends what you type to the engine as you type. Off by default.' },
+    { key: 'keywords', label: 'Shortcuts like “yt cats”', type: 'toggle', default: true, help: 'yt YouTube, w Wikipedia, gh GitHub, m Maps, a Amazon, r Reddit, d DuckDuckGo, g Google, plus your own.' },
+    {
+      key: 'custom',
+      label: 'Your own shortcuts',
+      type: 'list',
+      itemLabel: 'Shortcut',
+      maxItems: 20,
+      default: [],
+      showIf: { key: 'keywords', is: [true] },
+      item: [
+        { key: 'key', label: 'Keyword', type: 'text', default: '', max: 12, placeholder: 'npm' },
+        { key: 'url', label: 'Address, with %s for the search', type: 'text', default: '', max: 300, placeholder: 'https://www.npmjs.com/search?q=%s' }
+      ]
+    }
   ],
-  permissions: [],
+  permissions: ['network'],
+  hosts: ['suggestqueries.google.com', 'duckduckgo.com', 'api.bing.com', 'search.brave.com'],
   refresh: 0,
   multi: true
 }
@@ -127,7 +154,11 @@ const pinned: WidgetDef = {
   category: 'browser',
   icon: 'pin',
   size: { default: { w: 8, h: 3 }, min: { w: 2, h: 1 }, max: { w: 12, h: 10 } },
-  settings: [{ key: 'labels', label: 'Show names', type: 'toggle', default: true }],
+  settings: [
+    { key: 'look', label: 'Look', type: 'select', default: 'grid', options: [{ value: 'grid', label: 'Grid' }, { value: 'list', label: 'List' }, { value: 'dock', label: 'Dock' }] },
+    { key: 'labels', label: 'Show names', type: 'toggle', default: true },
+    { key: 'source', label: 'Sites', type: 'select', default: 'workspace', options: [{ value: 'workspace', label: 'This workspace’s pinned sites' }, { value: 'own', label: 'This widget’s own list (with folders)' }], help: 'The workspace list is the same one Settings › New Tab edits.' }
+  ],
   permissions: [],
   refresh: 0,
   multi: true
@@ -190,7 +221,7 @@ const logo: WidgetDef = {
   multi: true
 }
 
-export const CATALOG: WidgetDef[] = [clock, search, pinned, notes, recent, greeting, logo]
+export const CATALOG: WidgetDef[] = [clock, search, pinned, notes, recent, greeting, logo, ...TIME_WIDGETS, ...BROWSER_WIDGETS]
 
 const byType = new Map(CATALOG.map((d) => [d.type, d]))
 export const widgetDef = (type: string): WidgetDef | undefined => byType.get(type)

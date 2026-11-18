@@ -21,7 +21,11 @@ import { copyPassword, detectLogin, fillLogin, generateForPage, listLogins, page
 import type { Tab } from './tab'
 import { backupPayload, isBoardEditing, restoreBackup } from './widgets/boards'
 import { initWidgetDataIpc } from './widgets/dataipc'
-import { setWidgetPrompter } from './widgets/permissions'
+import { permissionState, setWidgetPrompter } from './widgets/permissions'
+import { captureThumb, clearThumbs } from './widgets/thumbs'
+import { clearSiteTime, startSiteTime } from './widgets/stats'
+import { foregroundUrl } from './widgets/system'
+import { initNotify } from './widgets/notify'
 import { handleShortcut, setShortcutCapture, openInternal, openUrl, pageMenu, runAction, runPageMenu, currentWindow, type PageMenuContext } from './actions'
 import { paletteQuery, suggest } from './palette'
 import * as history from './history'
@@ -615,7 +619,11 @@ function registerHandlers(): void {
   handle('privacy.clear', async (_c, kinds, since) => {
     const k = new Set(Array.isArray(kinds) ? kinds : [])
     const s = v.num(since)
-    if (k.has('history')) history.clearHistory(s)
+    if (k.has('history')) {
+      history.clearHistory(s)
+      clearThumbs()
+      clearSiteTime()
+    }
     if (k.has('downloads')) clearDownloadList()
     for (const ses of allSessions()) {
       if (k.has('cookies')) await ses.clearStorageData({ storages: ['cookies', 'localstorage', 'indexdb', 'serviceworkers', 'cachestorage', 'filesystem', 'shadercache'] })
@@ -674,7 +682,23 @@ function registerHandlers(): void {
     tab.login = await detectLogin(tab.wc)
     BrowserWin.findTab(tab.id)?.win.pushState()
   }
-  hooks.onPageLoaded = (tab) => void refreshLogin(tab)
+  hooks.onPageLoaded = (tab) => {
+    void refreshLogin(tab)
+    // Thumbnails for Jump back in (never in private windows).
+    const w = tab.wc ? BrowserWin.fromWebContents(tab.wc) : undefined
+    if (tab.wc && w && !w.isPrivate) captureThumb(tab.wc, tab.url)
+  }
+  startSiteTime({
+    current: foregroundUrl,
+    enabled: () => settings.value.privacy.siteTime && Object.values(permissionState().grants).some((g) => g.tracking === 'allow')
+  })
+  initNotify(() => {
+    const w = BrowserWin.lastFocused ?? [...BrowserWin.all][0]
+    if (w) {
+      if (w.win.isMinimized()) w.win.restore()
+      w.win.focus()
+    }
+  })
   handle('passwords.list', () => listLogins())
   handle('passwords.remove', (_c, id) => {
     removeLogin(id === 'all' ? 'all' : v.str(id, 100))
