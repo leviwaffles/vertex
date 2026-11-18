@@ -9,7 +9,7 @@ Read this first when resuming. Design: `WIDGETS.md`. Stages are done strictly in
 | 0 Read codebase, design | done |
 | 1 Framework, layout engine, migration | done |
 | 2 Edit mode, gallery, settings, style, undo, multi-select | done |
-| 3 Boards, responsive, workspaces, themes, export/import, starters | not started |
+| 3 Boards, responsive, workspaces, themes, export/import, starters | done |
 | 4 Data layer: fetch, permissions, scheduler, storage, sandbox | not started |
 | 5 Widgets: Time + Browser | not started |
 | 6 Widgets: Focus/Productivity + Building blocks | not started |
@@ -37,7 +37,10 @@ Read this first when resuming. Design: `WIDGETS.md`. Stages are done strictly in
 ## Known issues / open questions
 
 - Edit mode is off in private windows (personal widgets are hidden there, so the layout would be edited half-blind). The right-click menu still works.
-- Narrow windows (<760 px) halve every widget's width. Editing at that width now saves a hand-placed narrow layout; Stage 3 adds a way to preview and edit each width without resizing the window.
+- Narrow windows (<760 px) halve every widget's width unless the board has a hand-placed narrow layout (edit it with the Narrow preview).
+- Starters Student, Focus, Dashboard and Studio are hidden until their widgets exist (Stages 5–8).
+- Pinned widgets are clamped inside the window, so a pinned widget placed far down a long board shows at the bottom edge.
+- A board scrolled very far (past ~30000 px / device scale) switches parallax and scroll backgrounds to fixed, a Chromium layer-size limit.
 - Off-screen test windows won't shrink below ~860 px; narrow layout is checked with device emulation on the tab instead.
 
 
@@ -67,23 +70,16 @@ Read this first when resuming. Design: `WIDGETS.md`. Stages are done strictly in
 - Undo/redo: 100 steps of whole-board snapshots; quick repeats of one per-target edit (typing, sliders, nudges) merge into one step.
 - Checks: lint, typecheck, 109 unit tests, build; 25 off-screen interaction checks with real pointer and keyboard input, plus guides and Settings checks; no console errors. Perf: ~122 ms warm (116–133), 129–133 ms cold, page ~112 MB (baseline ~125 ms, ~111 MB).
 
-## Stage 3 — in progress (resume point, 2026-11-17)
+## Stage 3 — done (2026-11-18)
 
-Code is written and passes typecheck, lint and unit tests (123). The off-screen e2e script board-s3.cjs passed 42/42 just before the last two fixes. The Stage 2 script board-edit.cjs passed 25/25.
-- Shared: collection.ts (boardsFor, pickBoard with last/fixed/schedule, importBoards with fresh ids and no approval), sharecode.ts (VXB1- codes), starters.ts (six starters, offered once their widgets exist: Minimal and Launcher now), resolveOverlaps, cleanBgPartial, and themes carrying board/widgetStyle.
-- Main: board.add/duplicate/remove/order/export/import/importRaw, openOn in board.meta, and boards plus widget data in the settings backup and restore.
-- Page:
-  - runtime switching, Alt+1–9, dots, per-board palette (setThemeAdjust) and background;
-  - background modes fixed/scroll/parallax (fall back to fixed past 30000/dpr px);
-  - pinned widgets (class w-pinned), snap points, scale to fit (0.35 floor, still scrolls below it);
-  - remember scroll, edge fades, back-to-top, idle scrollbar;
-  - Boards panel; width preview (Auto/Narrow/Normal/Wide) with reset; edit bar clearance of 72px.
-- Settings: Boards group (open-on) under New Tab; "Board and widget style" on custom themes.
-- Fixed: auto-scroll loops doubling every frame; garbled Settings punctuation (commit 5608737).
-
-Still to do:
-- Rebuild, then re-run board-s3.cjs and board-edit.cjs (after the w-pinned rename and halo layer change).
-- Look at the s3-*.png screenshots, including dark mode.
-- Run perf-newtab.cjs.
-- Update the status table and the Known issues. Starters Student/Focus/Dashboard/Studio appear when their widgets land. Pinned widgets are clamped into the window.
-- Commit, then give the Stage 3 summary.
+- Several boards: add (blank or a starter), rename, reorder, duplicate, delete (second click to confirm), each shown in all workspaces or chosen ones. Switch with the dots at the bottom, Alt+1–9, or the Boards panel.
+- New tabs open on the last-used board per workspace, one fixed board, or a board by time of day.
+- Responsive: preview and edit Narrow / Normal / Wide from the edit bar; moves at a width save a layout for that width only, with a reset.
+- Themes can carry a board background and widget style defaults; a board can have its own accent palette (only the colors change).
+- Export / import as a file (widget data optional; keys and passwords never), share codes (VXB1-…, layout and settings only). Imports get fresh ids, and imported custom code stays off until approved. Settings backup and restore include boards and widget data.
+- Starters: Minimal and Launcher now; the rest appear as their widgets land.
+- Long boards: vertical scroll, background fixed / scroll / parallax, pinned widgets, snap scrolling, scale to fit, remembered scroll, edge fades, back-to-top, quiet scrollbar, lazy mount of far-away widgets.
+- Also in this stage: popups, suggestions and the AI panel no longer flicker (eb16738).
+- Fixed at the end: the New board menu ran past the window (starter descriptions now wrap under the name); the edit bar now moves aside when a side panel is open, so Done isn't covered.
+- Checks: lint, typecheck, 123 unit tests, build; board-s3.cjs 42/42, board-edit.cjs 25/25, flicker checks 11/11; light and dark screenshots; no console errors.
+- Perf, side by side with a Stage 2 build: ~132 ms warm vs ~128 (121–144), cold 161–162 vs 148–158 ms, page ~114 MB vs ~113 MB.
