@@ -4,6 +4,8 @@ import { icons } from '../../../common/icons'
 
 export interface MenuItem {
   label: string
+  /** A second, quieter line under the label. */
+  hint?: string
   icon?: keyof typeof icons
   run?: () => void
   disabled?: boolean
@@ -59,10 +61,10 @@ function build(items: MenuItem[], label: string): HTMLElement {
       continue
     }
     const btn = h(
-      `button.item${it.danger ? '.danger' : ''}`,
+      `button.item${it.danger ? '.danger' : ''}${it.hint ? '.hinted' : ''}`,
       { type: 'button', role: 'menuitem', disabled: it.disabled || (it.sub && !it.sub.length) || undefined, 'aria-haspopup': it.sub ? 'menu' : undefined },
       h('span.ic', { html: it.icon ? icons[it.icon] : '' }),
-      h('span.l', it.label),
+      it.hint ? h('span.l', h('span.t', it.label), h('span.hint', it.hint)) : h('span.l', it.label),
       it.sub ? h('span.more', { html: icons.chevronRight }) : null
     )
     if (it.sub) {

@@ -172,7 +172,7 @@ function boardsTab(host: BoardPanelHost): HTMLElement {
       [
         { label: 'Blank board', icon: 'plus', run: () => void addNew(newBoard(`Board ${all.length + 1}`)) },
         { separator: true, label: '' },
-        ...availableStarters(hasCode).map((s) => ({ label: `${s.name} — ${s.description}`, icon: 'grid' as const, run: () => void addNew(starterBoard(s.id)) }))
+        ...availableStarters(hasCode).map((s) => ({ label: s.name, hint: s.description, icon: 'grid' as const, run: () => void addNew(starterBoard(s.id)) }))
       ],
       'New board'
     )

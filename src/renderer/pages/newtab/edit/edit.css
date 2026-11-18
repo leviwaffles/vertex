@@ -84,6 +84,10 @@ svg.guides .gd { fill: var(--a-focus); }
 .eb.add { color: var(--text); }
 .eb.done { background: var(--a-primaryButtons); color: var(--on-a-primaryButtons); padding: 0 12px; margin-left: 2px; }
 .eb.done:hover { filter: brightness(1.08); background: var(--a-primaryButtons); color: var(--on-a-primaryButtons); }
+/* Keep the edit bar clear of an open side panel (360px + gaps) when there is room beside it. */
+@media (min-width: 900px) {
+  .panel-open .editbar { left: calc((100vw - 384px) / 2); max-width: calc(100vw - 408px); transition: left var(--dur) var(--ease); }
+}
 .ebsep { width: 1px; height: 18px; background: var(--border); margin: 0 4px; }
 .ebcount { font-size: 11.5px; color: var(--text-2); padding: 0 6px; white-space: nowrap; }
 
@@ -188,6 +192,11 @@ svg.guides .gd { fill: var(--a-focus); }
 .vx-menu .ic { width: 16px; display: grid; place-items: center; color: var(--text-2); }
 .vx-menu .ic svg { width: 14px; height: 14px; }
 .vx-menu .l { flex: 1; }
+.vx-menu { max-width: min(320px, calc(100vw - 12px)); }
+.vx-menu .item.hinted { height: auto; min-height: 30px; padding: 7px 10px; align-items: flex-start; }
+.vx-menu .item.hinted .ic { margin-top: 1px; }
+.vx-menu .l .t { display: block; }
+.vx-menu .l .hint { display: block; margin-top: 2px; font-size: 11.5px; line-height: 1.4; color: var(--text-2); white-space: normal; }
 .vx-menu .more svg { width: 12px; height: 12px; color: var(--text-2); }
 .vx-menu .sep { height: 1px; background: var(--border); margin: 4px 6px; }
 .vx-toast {
