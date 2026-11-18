@@ -7,7 +7,7 @@ import { INTERNAL_PAGES } from '@shared/url'
 import { dataPath } from './store'
 
 export const SCHEME = 'vertex'
-const UI_HOSTS = new Set<string>(['chrome', 'overlay', 'aipanel', ...INTERNAL_PAGES])
+const UI_HOSTS = new Set<string>(['chrome', 'overlay', 'aipanel', 'widgetbox', ...INTERNAL_PAGES])
 
 /** Must run before app 'ready'. */
 export function registerSchemePrivileges(): void {
@@ -19,11 +19,27 @@ export function registerSchemePrivileges(): void {
 const rendererDir = () => path.join(__dirname, '../renderer')
 const devUrl = () => process.env['ELECTRON_RENDERER_URL']
 
-const htmlFor = (host: string) => (host === 'chrome' || host === 'overlay' || host === 'aipanel' ? `${host}/index.html` : `pages/${host}/index.html`)
+const htmlFor = (host: string) =>
+  host === 'chrome' || host === 'overlay' || host === 'aipanel' ? `${host}/index.html` : host === 'widgetbox' ? 'sandbox/index.html' : `pages/${host}/index.html`
 
 const CSP =
   "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: vertex: crx:; " +
   "font-src 'self'; connect-src 'self'; media-src 'self' blob:; frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+
+/** The new tab may frame widget boxes (and nothing else). */
+const NEWTAB_CSP = CSP.replace("frame-src 'none'", 'frame-src vertex://widgetbox')
+
+/**
+ * Widget boxes run custom code: scripts from the box itself plus eval for the user's code, and no
+ * network of any kind (connect, images, fonts, media, frames, workers, forms all closed). The page is
+ * framed sandboxed (opaque origin) by the new tab only.
+ */
+const BOX_CSP =
+  "default-src 'none'; script-src vertex://widgetbox 'unsafe-eval'; style-src vertex://widgetbox 'unsafe-inline'; img-src data: blob:; " +
+  "font-src vertex://widgetbox data:; connect-src 'none'; media-src 'none'; frame-src 'none'; child-src 'none'; worker-src 'none'; object-src 'none'; " +
+  "base-uri 'none'; form-action 'none'; frame-ancestors vertex://newtab"
+
+const cspFor = (host: string) => (host === 'reader' ? READER_CSP : host === 'newtab' ? NEWTAB_CSP : host === 'widgetbox' ? BOX_CSP : CSP)
 
 /**
  * Reader mode shows an article's images from the web inside a sandboxed frame (no scripts, no
@@ -102,7 +118,11 @@ async function handle(request: Request): Promise<Response> {
 
   const file = safeJoin(rendererDir(), rel)
   if (!file || !fs.existsSync(file) || fs.statSync(file).isDirectory()) return notFound()
-  return serveFile(file, file.endsWith('.html') ? { 'content-security-policy': host === 'reader' ? READER_CSP : CSP } : {})
+  if (file.endsWith('.html')) return serveFile(file, { 'content-security-policy': cspFor(host) })
+  // A widget box has an opaque origin, so its module scripts and styles load as CORS requests from
+  // origin "null". Only box requests get the header (web pages can't request vertex:// at all).
+  if (host === 'widgetbox' && request.headers.get('origin') === 'null') return serveFile(file, { 'access-control-allow-origin': 'null' })
+  return serveFile(file)
 }
 
 export function handleProtocol(ses: Session): void {

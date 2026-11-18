@@ -15,6 +15,8 @@ import { mulberry32, uid } from '@shared/random'
 import { cleanPalette, cleanTheme } from '@shared/settings'
 import type { ImportSource, SystemInfo, UpdateStatus } from '@shared/ipc'
 import type { BoardsDoc } from '@shared/widgets/model'
+import { PERMISSION_LABELS, widgetDef, type WidgetPermission } from '@shared/widgets/catalog'
+import type { WidgetPermState } from '@shared/ipc'
 
 export type Rerender = () => void
 let rerender: Rerender = () => {}
@@ -878,6 +880,45 @@ function boardsGroup(): HTMLElement {
   return el
 }
 
+/** What widgets were allowed or blocked, and which hosts on your own network widgets may reach. */
+let offWidgetPerms: (() => void) | null = null
+function widgetPermsGroup(): HTMLElement {
+  const rows = h('div.card.rows', h('div.row', h('div.label', h('div', 'Loading…'))))
+  const el = h('section.group', { dataset: { key: 'widget-perms' } }, h('h3', 'Widget permissions'), rows)
+  const draw = (st: WidgetPermState) => {
+    clear(rows)
+    rows.append(h('p.note', 'Widgets ask before they use anything sensitive (your tabs, history, microphone, notifications, system info). Widgets that use the internet can only reach the sites they’re built for, or addresses you type into their settings.'))
+    const types = Object.entries(st.grants).filter(([, g]) => Object.keys(g).length)
+    if (!types.length) rows.append(row('No answers saved yet', h('span')))
+    for (const [type, g] of types) {
+      const name = widgetDef(type)?.name ?? type
+      const desc = (Object.entries(g) as [WidgetPermission, 'allow' | 'deny'][]).map(([p, a]) => `${a === 'allow' ? 'Allowed' : 'Blocked'}: ${PERMISSION_LABELS[p].toLowerCase()}`).join(' · ')
+      rows.append(row(name, button('Reset', () => void vx.invoke('wperm.reset', type), 'small'), { help: desc }))
+    }
+    if (types.length > 1) rows.append(row('', button('Reset all', () => void vx.invoke('wperm.reset', null), 'small')))
+    // Hosts on your own network
+    const input = h('input.input', { placeholder: 'nas.local or 192.168.1.20', style: 'flex:1', spellcheck: 'false', 'aria-label': 'Host on your network' }) as HTMLInputElement
+    const add = async () => {
+      const v = input.value.trim().toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/[/:].*$/, '')
+      if (!v) return
+      const next = await vx.invoke('wperm.localHosts', [...st.localHosts, v])
+      if (!next.includes(v)) toast('That doesn’t look like a host name or address')
+      input.value = ''
+    }
+    input.addEventListener('keydown', (e) => e.key === 'Enter' && void add())
+    rows.append(
+      row('Your own network', h('div.inline.grow', input, button('Allow', () => void add(), 'small')), {
+        help: 'Widgets can’t reach this computer or devices on your network unless you list them here (for a home dashboard, say). Plain http is allowed only for these.'
+      }),
+      ...st.localHosts.map((host) => row(host, button('Remove', () => void vx.invoke('wperm.localHosts', st.localHosts.filter((x) => x !== host)), 'small')))
+    )
+  }
+  void vx.invoke('wperm.state').then(draw)
+  offWidgetPerms?.()
+  offWidgetPerms = vx.on('widgetPerms', (st) => el.isConnected && draw(st))
+  return el
+}
+
 /** A custom theme can carry a board and widget style, so sharing the theme shares the whole look. */
 function themeBoardGroup(t: Theme): HTMLElement {
   const rows = h('div.card.rows', h('div.row', h('div.label', h('div', 'Loading…'))))
@@ -1013,6 +1054,7 @@ export function newtab(): HTMLElement {
     ),
     widgetStyleDefaults(),
     boardsGroup(),
+    widgetPermsGroup(),
     group('Clean mode', 'clean', row('Only the background and search bar', toggle('newTab.clean'))),
     group(
       `Pinned sites — ${ws.name}`,

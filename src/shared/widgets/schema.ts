@@ -2,7 +2,7 @@
 // is generated from it (edit mode), and saved values are always validated against it, so a corrupt or
 // imported board can never hand a widget a value of the wrong type.
 
-export type FieldType = 'text' | 'textarea' | 'number' | 'slider' | 'toggle' | 'select' | 'accent' | 'color' | 'list' | 'file' | 'url'
+export type FieldType = 'text' | 'textarea' | 'number' | 'slider' | 'toggle' | 'select' | 'accent' | 'color' | 'list' | 'file' | 'url' | 'secret'
 
 interface Base {
   key: string
@@ -15,6 +15,8 @@ interface Base {
 export type Field =
   | (Base & { type: 'text' | 'textarea'; default: string; placeholder?: string; max?: number })
   | (Base & { type: 'url'; default: string; placeholder?: string })
+  /** An API key or token. Stored encrypted in main (never in settings, exports or share codes); the value here is always ''. Top level only. */
+  | (Base & { type: 'secret'; default: ''; placeholder?: string })
   | (Base & { type: 'number' | 'slider'; default: number; min: number; max: number; step?: number; unit?: string })
   | (Base & { type: 'toggle'; default: boolean })
   | (Base & { type: 'select'; default: string; options: { value: string; label: string }[] })
@@ -56,6 +58,8 @@ export function coerceField(f: Field, v: unknown): unknown {
       return typeof v === 'string' ? v.slice(0, f.max ?? (f.type === 'text' ? 500 : 100_000)) : f.default
     case 'url':
       return typeof v === 'string' && v.length <= 4000 && validUrl(v.trim()) ? v.trim() : f.default
+    case 'secret':
+      return ''
     case 'file':
       return typeof v === 'string' && v.length <= 500 && !/[\\/]\.\.|^\.\./.test(v) ? v : f.default
     case 'number':

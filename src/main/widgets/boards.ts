@@ -25,6 +25,25 @@ let rev = 0
 let saveTimer: NodeJS.Timeout | null = null
 let lastBackup = 0
 const removedAt = new Map<string, number>()
+const goneListeners: ((id: string) => void)[] = []
+
+/** Called once a removed widget's undo window has closed (its data, keys and cache can go). */
+export function onInstanceGone(fn: (id: string) => void): void {
+  goneListeners.push(fn)
+}
+
+const copyListeners: ((from: string, to: string) => void)[] = []
+
+/** Called when a duplicated or pasted widget takes over the original's data. */
+export function onInstanceCopied(fn: (from: string, to: string) => void): void {
+  copyListeners.push(fn)
+}
+
+/** A widget instance anywhere on any board. */
+export function findInstance(id: string): Board['widgets'][number] | undefined {
+  for (const b of doc.boards) for (const w of b.widgets) if (w.id === id) return w
+  return undefined
+}
 
 const backupFile = (n: number) => `${FILE()}.${n}`
 
@@ -81,6 +100,7 @@ function sweepRemoved(): void {
     else if (now - at > UNDO_WINDOW) {
       removedAt.delete(id)
       fs.rmSync(path.join(DATA_DIR(), `${id}.json`), { force: true })
+      for (const fn of goneListeners) fn(id)
     }
   }
 }
@@ -143,8 +163,7 @@ const dataFile = (id: string) => path.join(DATA_DIR(), `${id}.json`)
 const LEGACY_NOTES_CLAIMED = () => path.join(DATA_DIR(), '_legacy-notes-claimed')
 
 function instanceType(id: string): string | undefined {
-  for (const b of doc.boards) for (const w of b.widgets) if (w.id === id) return w.type
-  return undefined
+  return findInstance(id)?.type
 }
 
 function getData(id: string): unknown {
@@ -347,6 +366,7 @@ export function initBoardIpc(): void {
     const f = v.str(from, 64)
     const t = v.str(to, 64)
     if (!ID.test(f) || !ID.test(t) || f === t || !instanceType(t)) return false
+    for (const fn of copyListeners) fn(f, t)
     const src = dataFile(f)
     if (!fs.existsSync(src) || fs.existsSync(dataFile(t))) return false
     fs.copyFileSync(src, dataFile(t))

@@ -89,8 +89,10 @@ export function accentEl(value: unknown, onPick: (v: 'inherit' | 1 | 2 | 3) => v
 }
 
 /** One control for one schema field. `set` receives the coerced value. */
-function control(f: Field, value: unknown, set: (v: unknown) => void, id: string): HTMLElement {
+function control(f: Field, value: unknown, set: (v: unknown) => void, id: string, ctx: FormContext): HTMLElement {
   switch (f.type) {
+    case 'secret':
+      return secretEl(f.key, f.label, f.placeholder ?? 'Paste the key', id, ctx.instanceId)
     case 'text':
     case 'url': {
       const i = h('input.input', { id, type: f.type === 'url' ? 'url' : 'text', value: String(value ?? ''), placeholder: f.placeholder ?? '', maxlength: f.type === 'text' ? String(f.max ?? 500) : '4000', spellcheck: 'false' }) as HTMLInputElement
@@ -174,6 +176,58 @@ function control(f: Field, value: unknown, set: (v: unknown) => void, id: string
   }
 }
 
+export interface FormContext {
+  /** The widget being edited (needed by key fields). */
+  instanceId?: string
+}
+
+/**
+ * A key field. The key goes straight to main, encrypted there; the page never gets it back, so the
+ * field only shows whether one is saved.
+ */
+function secretEl(name: string, label: string, placeholder: string, id: string, instanceId: string | undefined): HTMLElement {
+  const input = h('input.input', { id, type: 'password', placeholder, autocomplete: 'off', spellcheck: 'false', maxlength: '4096', 'aria-label': label }) as HTMLInputElement
+  const status = h('span.fname', { role: 'status' }, 'Checking…')
+  const save = h('button.btn.small', { type: 'button', disabled: true }, 'Save key') as HTMLButtonElement
+  const remove = h('button.btn.small.ghost', { type: 'button', hidden: true }, 'Remove')
+  const show = (saved: boolean, note?: string) => {
+    status.textContent = note ?? (saved ? 'Saved, encrypted on this device' : 'No key saved')
+    remove.hidden = !saved
+    input.placeholder = saved ? 'Paste a new key to replace it' : placeholder
+  }
+  const put = async (value: string | null) => {
+    if (!instanceId) return
+    try {
+      await vx.invoke('wsecret.set', instanceId, name, value)
+      input.value = ''
+      save.disabled = true
+      show(value !== null)
+    } catch (err) {
+      show(false, err instanceof Error ? err.message.replace(/^.*Error: /, '') : 'Couldn’t save the key')
+    }
+  }
+  input.addEventListener('input', () => (save.disabled = !input.value.trim()))
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && input.value.trim()) void put(input.value.trim())
+  })
+  save.addEventListener('click', () => void put(input.value.trim()))
+  remove.addEventListener('click', () => void put(null))
+  if (!instanceId) {
+    show(false, 'Add the widget to a board first')
+    input.disabled = true
+  } else {
+    vx.invoke('wsecret.names', instanceId)
+      .then((r) => {
+        if (!r.encryption) {
+          show(false, 'Windows encryption isn’t available, so keys can’t be saved')
+          input.disabled = true
+        } else show(r.names.includes(name))
+      })
+      .catch(() => show(false))
+  }
+  return h('div.fsecret', input, h('div.inline', save, remove, status))
+}
+
 /** Rows of sub-forms with add, remove and move up/down. */
 function listEditor(f: Extract<Field, { type: 'list' }>, value: Values[], set: (v: unknown) => void): HTMLElement {
   let rows = value.map((r) => ({ ...r, id: typeof r.id === 'string' ? r.id : Math.random().toString(36).slice(2, 10) }))
@@ -228,7 +282,7 @@ const swap = <T,>(a: T[], i: number, j: number): T[] => {
  * A whole form for a schema. `onChange(values, key)` fires on every change with all values; fields
  * with `showIf` appear and disappear as the values they depend on change.
  */
-export function form(schema: Field[], values: Values, onChange: (values: Values, key: string) => void): HTMLElement {
+export function form(schema: Field[], values: Values, onChange: (values: Values, key: string) => void, ctx: FormContext = {}): HTMLElement {
   const el = h('div.fform')
   let cur = { ...values }
   const rows = new Map<string, HTMLElement>()
@@ -238,8 +292,8 @@ export function form(schema: Field[], values: Values, onChange: (values: Values,
       cur = { ...cur, [f.key]: v }
       onChange(cur, f.key)
       refresh()
-    }, id)
-    const stack = f.type === 'textarea' || f.type === 'list' || f.type === 'text' || f.type === 'url' || f.type === 'slider'
+    }, id, ctx)
+    const stack = f.type === 'secret' || f.type === 'textarea' || f.type === 'list' || f.type === 'text' || f.type === 'url' || f.type === 'slider'
     const row = fieldRow(f.label, ctl, { help: f.help, stack, id })
     rows.set(f.key, row)
     el.append(row)

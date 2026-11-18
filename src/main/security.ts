@@ -105,6 +105,8 @@ export function hardenSession(ses: Session): void {
     if (u.startsWith('file:') || u.startsWith('vertex:')) {
       const initiator = details.frame?.url ?? details.referrer ?? ''
       if (details.resourceType === 'mainFrame') return cb({})
+      // A widget box loading in a frame of the new tab (the frame itself is still blank at this point).
+      if (details.resourceType === 'subFrame' && /^vertex:\/\/widgetbox\/(\?|$)/.test(u)) return cb({ cancel: !details.frame?.parent?.url.startsWith('vertex://newtab') })
       // Web content may never pull in local files or Vertex internals as subresources.
       if (u.startsWith('vertex:')) return cb({ cancel: !initiator.startsWith('vertex:') })
       return cb({ cancel: !initiator.startsWith('file:') })

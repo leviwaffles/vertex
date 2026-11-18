@@ -1,7 +1,8 @@
 // The contract between the board and a widget. A widget module exports `mount(ctx)` and returns a
 // handle; it never touches the board, other widgets, timers or the network directly — everything goes
 // through `ctx`, so the board can pause it, restyle it, and keep a crash contained.
-import type { NewTabData } from '@shared/ipc'
+import type { NewTabData, WFetchOptions, WFetchResult } from '@shared/ipc'
+import type { WidgetPermission } from '@shared/widgets/catalog'
 import type { Settings } from '@shared/types'
 import type { ResolvedTheme } from '@shared/theme'
 
@@ -24,6 +25,33 @@ export interface WidgetState {
   /** Showing cached data: a small "updated 2 h ago" note. */
   offline(updatedAt: number): void
   error(message: string, retry?: () => void): void
+}
+
+/** Why a fetch failed. 'blocked': not allowed to reach that address; 'private': a local address the user hasn't allowed. */
+export type FetchFailure = Extract<WFetchResult, { ok: false }>['kind']
+
+export class WidgetFetchError extends Error {
+  constructor(
+    readonly kind: FetchFailure,
+    message: string,
+    readonly status = 0,
+    /** For 'rate': when the site may be asked again. */
+    readonly retryAt = 0
+  ) {
+    super(message)
+  }
+}
+
+export interface FetchResponse {
+  status: number
+  contentType: string
+  text: string
+  json<T = unknown>(): T
+  /** When the data was fetched (cached copies keep their original time). */
+  fetchedAt: number
+  /** An older copy, shown because the site couldn't be reached. Show ctx.state.offline(fetchedAt). */
+  stale: boolean
+  staleReason?: string
 }
 
 export interface WidgetContext<S extends Record<string, unknown> = Record<string, unknown>> {
@@ -65,6 +93,26 @@ export interface WidgetContext<S extends Record<string, unknown> = Record<string
   /** Per-frame callback for animations (paused like `every`). */
   frame(fn: (t: number) => void): () => void
   state: WidgetState
+  /** Gallery preview: show sample content; fetch, permissions and saved data are unavailable. */
+  readonly preview: boolean
+  /**
+   * Fetch through Vertex's widget network service (the only way a widget reaches the network). Allowed:
+   * https to the hosts the widget type declares, or to a URL the user typed into this widget's settings.
+   * Responses are cached for opts.ttl (default 5 min); when the site can't be reached, the last copy
+   * comes back with stale = true. Throws WidgetFetchError.
+   */
+  fetch(url: string, opts?: WFetchOptions): Promise<FetchResponse>
+  /**
+   * Run `fn` now and then every `every` ms (default: the type's catalog refresh). Paused while the page is
+   * hidden, the widget is scrolled away or the computer is offline; runs again when it comes back
+   * online. After a failure it retries with backoff; an error thrown by `fn` shows the error state with
+   * a Try again button (catch it yourself to keep showing older data). Returns a cancel function.
+   */
+  refresh(fn: () => Promise<void> | void, opts?: { every?: number }): () => void
+  /** Ask for a permission the widget type declares. The user sees Vertex's prompt once; the answer is remembered. */
+  permission(perm: WidgetPermission): Promise<boolean>
+  /** Whether the permission is already granted (never prompts). */
+  hasPermission(perm: WidgetPermission): Promise<boolean>
   /** Open a URL in this tab, or a new background tab. */
   open(url: string, newTab?: boolean): void
 }

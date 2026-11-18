@@ -150,6 +150,7 @@ svg.guides .gd { fill: var(--a-focus); }
 .acc.on { border-color: var(--text); }
 .acc:focus-visible { outline: 2px solid var(--a-focus); outline-offset: 2px; }
 .flist { display: grid; gap: 8px; }
+.fsecret { display: grid; gap: 6px; }
 .fitem { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px; display: grid; gap: 8px; }
 .ftools { display: flex; align-items: center; gap: 2px; }
 .ftools .fidx { flex: 1; font-size: 11px; color: var(--text-2); }

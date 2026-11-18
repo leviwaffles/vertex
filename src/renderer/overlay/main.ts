@@ -204,15 +204,18 @@ function palette(req: OverlayRequest): void {
 
 // ---------- permission prompt (bounded) ----------
 function permission(req: OverlayRequest): void {
-  const p = req.payload as { host: string; label: string }
+  // Sites and new tab widgets both ask here. A widget prompt names the widget; in a private window it
+  // has no Remember box (nothing is recorded there).
+  const p = req.payload as { host: string; label: string; widget?: boolean; remember?: string | null }
   const remember = h('input.check', { type: 'checkbox', checked: true }) as HTMLInputElement
-  const answer = (allow: boolean) => vx.invoke('overlay.resolve', req.id!, { allow, remember: remember.checked })
+  const rememberText = p.remember === undefined ? 'Remember for this site' : p.remember
+  const answer = (allow: boolean) => vx.invoke('overlay.resolve', req.id!, { allow, remember: rememberText ? remember.checked : false })
   const pop = h(
     'div.pop.cardpop',
     { role: 'alertdialog' },
-    h('h3', h('span.host', p.host), ' wants to'),
+    h('h3', h('span.host', p.host), p.widget ? ' widget wants to' : ' wants to'),
     h('p', p.label),
-    h('label.row', remember, h('span', { style: 'font-size:12px' }, 'Remember for this site')),
+    rememberText ? h('label.row', remember, h('span', { style: 'font-size:12px' }, rememberText)) : null,
     h('div.row.end', h('button.btn', { onclick: () => answer(false) }, 'Block'), h('button.btn.primary', { onclick: () => answer(true) }, 'Allow'))
   )
   root.append(pop)

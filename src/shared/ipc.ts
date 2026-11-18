@@ -21,6 +21,7 @@ import type {
   WindowState
 } from './types'
 import type { Board, BoardsDoc } from './widgets/model'
+import type { WidgetPermission } from './widgets/catalog'
 
 export type SenderKind = 'chrome' | 'overlay' | 'aipanel' | 'newtab' | 'settings' | 'history' | 'bookmarks' | 'downloads' | 'about' | 'reader'
 
@@ -245,6 +246,16 @@ export interface Api {
   'board.export': [[boardIds: string[] | null, withData: boolean], boolean]
   'board.import': [[], BoardImportSummary | null]
   'board.importRaw': [[raw: unknown], BoardImportSummary]
+  // widget data layer
+  wfetch: [[instanceId: string, url: string, opts?: WFetchOptions], WFetchResult]
+  'wperm.has': [[instanceId: string, perm: WidgetPermission], boolean]
+  'wperm.request': [[instanceId: string, perm: WidgetPermission, anchor?: { x: number; y: number; width: number; height: number }], boolean]
+  'wperm.state': [[], WidgetPermState]
+  'wperm.set': [[type: string, perm: WidgetPermission, grant: 'allow' | 'deny' | null], void]
+  'wperm.reset': [[type: string | null], void]
+  'wperm.localHosts': [[hosts: string[]], string[]]
+  'wsecret.set': [[instanceId: string, name: string, value: string | null], void]
+  'wsecret.names': [[instanceId: string], { names: string[]; encryption: boolean }]
   'ai.key.status': [[], AiKeyStatus]
   'ai.key.set': [[key: string], { ok: boolean; message: string }]
   'ai.key.clear': [[], void]
@@ -252,6 +263,31 @@ export interface Api {
   'ai.key.connect': [[], void]
   'ai.key.clipboard': [[], { active: boolean; found: boolean }]
   'ai.key.useClipboard': [[], { ok: boolean; message: string }]
+}
+
+/** Options for a widget fetch. Main validates and clamps every field. */
+export interface WFetchOptions {
+  method?: 'GET' | 'POST'
+  /** Only accept, accept-language, content-type, cache-control, if-none-match and x-* headers pass. */
+  headers?: Record<string, string>
+  body?: string
+  /** How long a response stays fresh (ms, default 5 min, max 24 h). Older copies are kept for offline use. */
+  ttl?: number
+  timeout?: number
+  maxBytes?: number
+  /** Skip the fresh cache (a Refresh button). */
+  fresh?: boolean
+  /** Put this widget's stored key into the request: a header (default Authorization: Bearer) or a query parameter. */
+  secret?: { name: string; header?: string; query?: string; prefix?: string }
+}
+
+export type WFetchResult =
+  | { ok: true; status: number; contentType: string; body: string; fetchedAt: number; stale: boolean; fromCache: boolean; staleReason?: string }
+  | { ok: false; kind: 'blocked' | 'private' | 'offline' | 'timeout' | 'http' | 'size' | 'rate' | 'type'; message: string; status: number; retryAt: number }
+
+export interface WidgetPermState {
+  grants: Record<string, Partial<Record<WidgetPermission, 'allow' | 'deny'>>>
+  localHosts: string[]
 }
 
 /** One message from the panel. The page parts are re-validated in main before anything is sent. */
@@ -406,6 +442,15 @@ export const PERMISSIONS: Record<ApiMethod, SenderKind[]> = {
   'board.export': ['newtab', 'settings'],
   'board.import': ['newtab', 'settings'],
   'board.importRaw': ['newtab', 'settings'],
+  wfetch: ['newtab'],
+  'wperm.has': ['newtab'],
+  'wperm.request': ['newtab'],
+  'wperm.state': ['settings', 'newtab'],
+  'wperm.set': ['settings'],
+  'wperm.reset': ['settings'],
+  'wperm.localHosts': ['settings'],
+  'wsecret.set': ['newtab'],
+  'wsecret.names': ['newtab'],
   'ai.key.status': ['settings'],
   'ai.key.set': ['settings'],
   'ai.key.clear': ['settings'],
@@ -431,6 +476,7 @@ export interface Events {
   aiKey: AiKeyStatus
   extensions: ExtensionInfo[]
   boards: { doc: BoardsDoc; rev: number; from: number }
+  widgetPerms: WidgetPermState
 }
 export type EventName = keyof Events
 

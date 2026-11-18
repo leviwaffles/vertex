@@ -10,7 +10,7 @@ Read this first when resuming. Design: `WIDGETS.md`. Stages are done strictly in
 | 1 Framework, layout engine, migration | done |
 | 2 Edit mode, gallery, settings, style, undo, multi-select | done |
 | 3 Boards, responsive, workspaces, themes, export/import, starters | done |
-| 4 Data layer: fetch, permissions, scheduler, storage, sandbox | not started |
+| 4 Data layer: fetch, permissions, scheduler, storage, sandbox | done |
 | 5 Widgets: Time + Browser | not started |
 | 6 Widgets: Focus/Productivity + Building blocks | not started |
 | 7 Widgets: Info + Tools | not started |
@@ -35,6 +35,10 @@ Read this first when resuming. Design: `WIDGETS.md`. Stages are done strictly in
 - In edit mode, the new tab receives Ctrl+C/V/D/Z instead of Vertex's global shortcuts (Ctrl+D is normally "bookmark").
 
 ## Known issues / open questions
+
+- No widget uses the network yet (the first ones arrive in Stages 7–8), so the fetch service is tested with a throwaway widget type that exists only in off-screen test runs.
+- System info, site-time tracking, media and Windows notifications (WIDGETS.md › Data layer) are built with the widgets that need them (Stages 5–8), on top of the permission system from Stage 4.
+- The widget box (vertex://widgetbox) has its runner, protocol and board-side bridge; the Custom code widget that uses it is Stage 8.
 
 - Edit mode is off in private windows (personal widgets are hidden there, so the layout would be edited half-blind). The right-click menu still works.
 - Narrow windows (<760 px) halve every widget's width unless the board has a hand-placed narrow layout (edit it with the Narrow preview).
@@ -83,3 +87,29 @@ Read this first when resuming. Design: `WIDGETS.md`. Stages are done strictly in
 - Fixed at the end: the New board menu ran past the window (starter descriptions now wrap under the name); the edit bar now moves aside when a side panel is open, so Done isn't covered.
 - Checks: lint, typecheck, 123 unit tests, build; board-s3.cjs 42/42, board-edit.cjs 25/25, flicker checks 11/11; light and dark screenshots; no console errors.
 - Perf, side by side with a Stage 2 build: ~132 ms warm vs ~128 (121–144), cold 161–162 vs 148–158 ms, page ~114 MB vs ~113 MB.
+
+## Stage 4 — done (2026-11-18)
+
+- Fetch service in main (`src/main/widgets/fetch.ts`, `fetchcore.ts`, `transport.ts`, `netguard.ts`): the only way a widget reaches the network.
+  - A widget type may reach its declared hosts (https, standard port), or exactly the host and port of a URL typed into that widget's settings.
+  - Local and private addresses (loopback, LAN, link-local, CGNAT, IPv4-mapped IPv6 and so on, plus names like *.local) are refused unless listed in Settings › New Tab › Widget permissions; plain http is allowed only for those.
+  - The address check runs on the resolved address when connecting, so DNS rebinding can't get around it. Redirects are re-checked at every hop.
+  - No cookies, credentials or proxy; 15 s timeout; 2 MB cap (5 MB at most) applied after decompression.
+  - The cache keeps the last copy for offline use (`stale: true`); identical requests in flight are merged.
+  - Each host gets at most 30 requests a minute, with backoff after 429/503/5xx (Retry-After respected).
+- Permissions (`permissions.ts`): a widget asks once through Vertex's own popup, shown next to the widget, with "Remember for this widget" (no Remember in private windows).
+  - Answers live in widget-permissions.json in main, not settings, so no page can grant itself one. Only Settings can change or reset them.
+  - Undeclared permissions are refused without asking.
+- API keys (`secrets.ts`): a new `secret` settings field. Keys are encrypted with DPAPI in widget-secrets.json and never stored in settings, boards, exports or share codes.
+  - The page can set or clear a key and see which keys exist, but never read one back. Main puts the key into that widget's requests (a header or query parameter) and drops it on a redirect to another host.
+  - Duplicates keep the key; a removed widget's keys go when its undo window closes.
+- Widget API: `ctx.fetch`, `ctx.refresh` (on the shared scheduler; paused while hidden, off screen or offline; retries with backoff), `ctx.permission`, `ctx.hasPermission`, `ctx.preview`.
+- Widget box (`vertex://widgetbox`, `src/renderer/sandbox/`, `runtime/sandbox.ts`, `shared/widgets/boxproto.ts`):
+  - The iframe runs with `sandbox="allow-scripts"` (opaque origin, no IPC). Its CSP blocks all network, frames and workers and allows eval only inside the box.
+  - The new tab may frame only boxes; a box can't navigate away (CSP, main's frame guard, and a second load kills it).
+  - Every message is validated in both directions; calls are rate-limited and answered through the widget's own ctx.
+- Settings › New Tab › Widget permissions: saved answers with Reset / Reset all, and hosts on your own network.
+- Checks: lint, typecheck, 153 unit tests (30 new: address guard, URL rules, options, cache, rate limiter, transport against a local server, permission file, key fields, box protocol, refresh loop).
+  - board-s4.cjs 35/35 (local HTTPS test server; fetch rules, cache, merging, size, redirects, backoff, keys, who may call, the prompt, Settings, sandbox isolation and navigation).
+  - board-s3 42/42, board-edit 25/25, flicker 11/11; no console errors.
+- Perf, side by side with a Stage 3 build: ~126 ms warm in both, cold 155–163 vs 170–173 ms, page ~113–114 MB.

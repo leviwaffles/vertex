@@ -54,6 +54,7 @@ export const SETTINGS_INDEX: SettingRef[] = [
   { section: 'layout', key: 'icons', label: 'Themed site icons', keywords: 'favicon monochrome icons' },
   { section: 'workspaces', key: 'list', label: 'Workspaces', keywords: 'workspace school personal projects isolated' },
   { section: 'newtab', key: 'widgets', label: 'New tab widgets', keywords: 'clock search pinned notes recent greeting logo' },
+  { section: 'newtab', key: 'widget-perms', label: 'Widget permissions', keywords: 'allow block reset network local home server tabs history microphone notifications' },
   { section: 'newtab', key: 'clean', label: 'Clean mode', keywords: 'minimal background only' },
   { section: 'newtab', key: 'clock', label: 'Clock style', keywords: '12 24 hour time date' },
   { section: 'newtab', key: 'greeting', label: 'Greeting text', keywords: 'hello message' },

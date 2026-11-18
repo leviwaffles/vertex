@@ -44,7 +44,8 @@ export default defineConfig({
           bookmarks: r('src/renderer/pages/bookmarks/index.html'),
           downloads: r('src/renderer/pages/downloads/index.html'),
           about: r('src/renderer/pages/about/index.html'),
-          reader: r('src/renderer/pages/reader/index.html')
+          reader: r('src/renderer/pages/reader/index.html'),
+          sandbox: r('src/renderer/sandbox/index.html')
         }
       }
     }
