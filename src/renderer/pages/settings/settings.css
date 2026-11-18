@@ -250,3 +250,10 @@ dialog.dlg p { margin: 0; font-size: 12.5px; }
 .ext-key > span:first-child { min-width: 0; flex: 0 1 auto; }
 .ext-clash { font-size: 11px; color: #B3261E; }
 :root[data-dark] .ext-clash { color: #F2B8B5; }
+
+/* widget location */
+.wk-loc { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+.loc-results:empty { display: none; }
+.loc-results { margin: 0 14px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
+.loc-results button.li { width: 100%; border: 0; border-top: 1px solid var(--border); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.loc-results button.li:first-child { border-top: 0; }

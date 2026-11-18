@@ -11,7 +11,7 @@ Read this first when resuming. Design: `WIDGETS.md`. Stages are done strictly in
 | 2 Edit mode, gallery, settings, style, undo, multi-select | done |
 | 3 Boards, responsive, workspaces, themes, export/import, starters | done |
 | 4 Data layer: fetch, permissions, scheduler, storage, sandbox | done |
-| 5 Widgets: Time + Browser | not started |
+| 5 Widgets: Time + Browser | done |
 | 6 Widgets: Focus/Productivity + Building blocks | not started |
 | 7 Widgets: Info + Tools | not started |
 | 8 Widgets: Custom data, Custom code, Embed, AI, Fun | not started |
@@ -31,13 +31,18 @@ Read this first when resuming. Design: `WIDGETS.md`. Stages are done strictly in
 - Accent role `widgets` becomes `widgetPrimary`; `widgetData` and `widgetHighlight` are added.
 - Shortcuts: Ctrl+Alt+1–9 keep switching workspaces; boards use **Alt+1–9 while a new tab is focused** (your choice).
 - Search widget: suggestions from history/bookmarks/tabs; engine suggestions are a per-widget opt-in, off by default (your choice).
-- Libraries approved: ical.js (MPL-2.0) for ICS feeds, qrcode (MIT). Sun/moon math written in-house.
+- Libraries approved: ical.js (MPL-2.0) for ICS feeds, qrcode (MIT). Sun/moon math written in-house. ical.js 2.2.1 installed in Stage 5; it loads only with the Agenda widget.
+- Open-Meteo geocoding (city search for the widget location) checked on 2026-11-18: free, no key.
 - In edit mode, the new tab receives Ctrl+C/V/D/Z instead of Vertex's global shortcuts (Ctrl+D is normally "bookmark").
 
 ## Known issues / open questions
 
-- No widget uses the network yet (the first ones arrive in Stages 7–8), so the fetch service is tested with a throwaway widget type that exists only in off-screen test runs.
-- System info, site-time tracking, media and Windows notifications (WIDGETS.md › Data layer) are built with the widgets that need them (Stages 5–8), on top of the permission system from Stage 4.
+- The fetch service is tested end to end with a throwaway widget type (Stage 4) and with the Agenda widget against a local HTTPS calendar feed (Stage 5).
+- Search's engine suggestions are off by default (they send what you type to the engine); suggestions from history, bookmarks and tabs are on.
+- Downloads and Jump back in use the "history" permission; Open tabs uses "tabs"; Browsing receipt and Usage chart use "tracking". Each asks once.
+- Jump back in only has thumbnails for pages loaded since Stage 5 (taken a couple of seconds after a page loads, never in private windows).
+- Site time is sampled every 5 s (the focused window's active page, skipped when idle for 2 min). It starts only after a widget is allowed to use it.
+- System info and media controls (WIDGETS.md › Data layer) arrive with their widgets in Stage 7. Site time, notifications and focus blocks were built in Stage 5.
 - The widget box (vertex://widgetbox) has its runner, protocol and board-side bridge; the Custom code widget that uses it is Stage 8.
 
 - Edit mode is off in private windows (personal widgets are hidden there, so the layout would be edited half-blind). The right-click menu still works.
@@ -113,3 +118,46 @@ Read this first when resuming. Design: `WIDGETS.md`. Stages are done strictly in
   - board-s4.cjs 35/35 (local HTTPS test server; fetch rules, cache, merging, size, redirects, backoff, keys, who may call, the prompt, Settings, sandbox isolation and navigation).
   - board-s3 42/42, board-edit 25/25, flicker 11/11; no console errors.
 - Perf, side by side with a Stage 3 build: ~126 ms warm in both, cold 155–163 vs 170–173 ms, page ~113–114 MB.
+
+## Stage 5 — done (2026-11-18)
+
+- **Time widgets (10):**
+  - **Clock**, upgraded: digital, stacked, flip, analog, minimal analog, or in words; seconds; any of 59 bundled cities' time zones.
+  - **Date**: five formats, week number, day of the year.
+  - **World clocks**: offset from here, and day / twilight / night from the sun's real altitude at each city.
+  - **Calendar**: month grid; dots from the Agenda and (later) Deadlines; click a day for details.
+  - **Agenda**: iCal feeds through the fetch service, parsed with ical.js (recurrences, exceptions, moved occurrences, time zones), shared with Calendar.
+  - **Countdown**: count down or up.
+  - **Timer and stopwatch**: presets, laps, a chime, a notification.
+  - **Pomodoro**: focus and break lengths, rounds, a daily count, optional site blocking.
+  - **Progress**: day, week, month, year or your own ranges, as bars or dots.
+  - **Sun and moon**: sunrise, sunset and the sun's arc on the place's own clock; moon phase and next full moon. Computed locally.
+- **Browser widgets (13):**
+  - **Search**, upgraded: engine switcher; suggestions from history, bookmarks and tabs; engine suggestions (opt-in); shortcuts like "yt cats" plus your own.
+  - **Pinned sites**, upgraded: grid, list or dock; this workspace's list, or the widget's own list with folders; a custom icon and name per site.
+  - **Bookmarks folder**: any folder, as a list or grid.
+  - **Recently closed**: unchanged.
+  - **Jump back in**: most visited or recent pages, with thumbnails.
+  - **Open tabs**: every window and workspace, searchable; click to switch.
+  - **Workspace switcher**.
+  - **Downloads**: live progress, open, show in folder.
+  - **Privacy stats**: today, this week, all time, and a sparkline.
+  - **Browsing receipt** and **Usage chart**: site time, kept on this device only.
+  - **Palette and theme**: palettes, themes, light / dark / auto.
+  - **Background controls**: shuffle, keep, shape style; follows a workspace's own background.
+- **Main process:** `wsys`, one checked call for browser data. Each operation names its permission; private windows get nothing personal back.
+  - Open tabs and switching; top and recent pages with thumbnails (`vertex://thumb`, Vertex pages only); downloads; daily blocked-request counts; site time; local suggestions; workspace switch.
+  - Notifications scheduled in main, so they survive closing the tab and a restart (pending ones, up to 10 minutes late).
+  - Focus blocks enforced by the tab's site-block check, lifted automatically at the end time.
+- **Settings:** Location (city search via Open-Meteo, or clear) under New Tab › Widgets, and "Time on sites" under Privacy. Clearing history also clears thumbnails and site time.
+- **Widget API:** `ctx.sys(op)`, and `ctx.data.watch()`: a widget's data changed in another new tab, so a timer started in one tab runs in all of them.
+- **Schema:** a `date` field (date, or date and time).
+- **Fixed during checks:**
+  - Sunrise and sunset were shown on this computer's clock instead of the place's.
+  - The moon disc was drawn mirrored, and was named by the nearest eighth (now narrow windows around the quarters).
+  - A closed search dropdown still showed (CSS `display` beat `hidden`).
+  - The dock look drew a second card inside the widget.
+- **Checks:** lint, typecheck, 176 unit tests (time zones and DST, week numbers, time in words, London solstice sunrise and sunset, polar day and night, the 24 Nov 2026 full moon, ICS recurrence with EXDATE and RECURRENCE-ID in Europe/Berlin, shortcuts, presets, sites, ranges, the catalog).
+  - board-s5.cjs 40/40: every widget mounts on two boards; a real feed from a local HTTPS server; timer cross-tab start and pause; notification scheduled in main; stopwatch laps; Pomodoro site block set and lifted; search shortcuts and engine switcher; shuffle; dark mode; gallery previews.
+  - board-s4 35/35, board-s3 42/42, board-edit 25/25, flicker 11/11; no console errors. Light and dark screenshots.
+- **Perf**, side by side with a Stage 4 build: warm ~124 ms vs ~120 (118–134), cold 127–159 vs 148–166 ms, page ~114 MB vs ~113 MB. New tab bundle 155 KB (was 145 KB); each widget is its own small chunk; ical.js (217 KB) loads only with Agenda.

@@ -2,7 +2,7 @@
 // is generated from it (edit mode), and saved values are always validated against it, so a corrupt or
 // imported board can never hand a widget a value of the wrong type.
 
-export type FieldType = 'text' | 'textarea' | 'number' | 'slider' | 'toggle' | 'select' | 'accent' | 'color' | 'list' | 'file' | 'url' | 'secret'
+export type FieldType = 'text' | 'textarea' | 'number' | 'slider' | 'toggle' | 'select' | 'accent' | 'color' | 'list' | 'file' | 'url' | 'secret' | 'date'
 
 interface Base {
   key: string
@@ -17,6 +17,8 @@ export type Field =
   | (Base & { type: 'url'; default: string; placeholder?: string })
   /** An API key or token. Stored encrypted in main (never in settings, exports or share codes); the value here is always ''. Top level only. */
   | (Base & { type: 'secret'; default: ''; placeholder?: string })
+  /** A date (YYYY-MM-DD), or a date and time (YYYY-MM-DDTHH:MM) with `time`. '' = not set. */
+  | (Base & { type: 'date'; default: string; time?: boolean })
   | (Base & { type: 'number' | 'slider'; default: number; min: number; max: number; step?: number; unit?: string })
   | (Base & { type: 'toggle'; default: boolean })
   | (Base & { type: 'select'; default: string; options: { value: string; label: string }[] })
@@ -60,6 +62,8 @@ export function coerceField(f: Field, v: unknown): unknown {
       return typeof v === 'string' && v.length <= 4000 && validUrl(v.trim()) ? v.trim() : f.default
     case 'secret':
       return ''
+    case 'date':
+      return typeof v === 'string' && (v === '' || (f.time ? /^\d{4}-\d\d-\d\d(T\d\d:\d\d)?$/ : /^\d{4}-\d\d-\d\d$/).test(v)) ? v : f.default
     case 'file':
       return typeof v === 'string' && v.length <= 500 && !/[\\/]\.\.|^\.\./.test(v) ? v : f.default
     case 'number':

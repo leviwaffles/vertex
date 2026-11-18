@@ -37,7 +37,12 @@ export function initHistory(): void {
     pruneUrls: db.prepare('DELETE FROM urls WHERE url NOT IN (SELECT DISTINCT url FROM visits)'),
     getIcon: db.prepare('SELECT data FROM favicons WHERE host = ?'),
     setIcon: db.prepare('INSERT OR REPLACE INTO favicons (host, data, updated) VALUES (?, ?, ?)'),
-    importVisit: db.prepare('INSERT INTO visits (url, title, visited_at) VALUES (?, ?, ?)')
+    importVisit: db.prepare('INSERT INTO visits (url, title, visited_at) VALUES (?, ?, ?)'),
+    // Most visited over the last 30 days (by visit rows, so old habits fade).
+    top: db.prepare(
+      `SELECT url, MAX(title) AS title, COUNT(*) AS count, MAX(visited_at) AS at FROM visits WHERE visited_at > ? AND url LIKE 'http%' GROUP BY url ORDER BY count DESC, at DESC LIMIT ?`
+    ),
+    recent: db.prepare(`SELECT url, MAX(title) AS title, MAX(visited_at) AS at FROM visits WHERE url LIKE 'http%' GROUP BY url ORDER BY at DESC LIMIT ?`)
   }
 }
 
@@ -65,6 +70,21 @@ export function suggestHistory(text: string): { url: string; title: string }[] {
   const t = text.trim()
   if (!t) return []
   return st.suggest.all(like(t), like(t), like(t).slice(1)) as unknown as { url: string; title: string }[]
+}
+
+export interface PageRow {
+  url: string
+  title: string
+  count?: number
+  at: number
+}
+
+/** For the Jump back in widget: most visited (30 days) and most recent pages, one row per URL. */
+export function topPages(limit: number): { mostVisited: PageRow[]; recent: PageRow[] } {
+  return {
+    mostVisited: st.top.all(Date.now() - 30 * 86400_000, limit) as unknown as PageRow[],
+    recent: st.recent.all(limit) as unknown as PageRow[]
+  }
 }
 
 export function deleteVisits(ids: number[]): void {

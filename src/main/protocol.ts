@@ -5,6 +5,7 @@ import path from 'node:path'
 import fs from 'node:fs'
 import { INTERNAL_PAGES } from '@shared/url'
 import { dataPath } from './store'
+import { thumbFile } from './widgets/thumbs'
 
 export const SCHEME = 'vertex'
 const UI_HOSTS = new Set<string>(['chrome', 'overlay', 'aipanel', 'widgetbox', ...INTERNAL_PAGES])
@@ -101,6 +102,15 @@ async function handle(request: Request): Promise<Response> {
     const ref = request.headers.get('referer') || request.headers.get('origin') || ''
     if (!ref.startsWith('vertex://')) return forbidden()
     const file = safeJoin(dataPath('backgrounds'), url.pathname)
+    if (!file || !fs.existsSync(file)) return notFound()
+    return serveFile(file)
+  }
+
+  // Page thumbnails (Jump back in): Vertex pages only, like backgrounds.
+  if (host === 'thumb') {
+    const ref = request.headers.get('referer') || request.headers.get('origin') || ''
+    if (!ref.startsWith('vertex://')) return forbidden()
+    const file = thumbFile(url.pathname.replace(/^\/|\.jpg$/g, ''))
     if (!file || !fs.existsSync(file)) return notFound()
     return serveFile(file)
   }

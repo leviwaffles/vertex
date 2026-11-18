@@ -372,7 +372,8 @@ export function defaultSettings(): Settings {
       askWhereToSave: false,
       approveDownloads: false,
       safeBrowsing: true,
-      passwords: true
+      passwords: true,
+      siteTime: true
     },
     reader: { font: 'serif', size: 18, width: 'medium' },
     ai: {

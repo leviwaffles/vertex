@@ -15,3 +15,15 @@ export type AppDataPayload = NewTabData
 /** Widget globals changed (name, location, units, 24h, week start). Payload: Globals. */
 export const CH_GLOBALS = 'board:globals'
 export type GlobalsPayload = Globals
+
+/** The Agenda widget's upcoming events (all its feeds). Calendar shows them as dots. */
+export const CH_AGENDA = 'agenda:events'
+export interface AgendaPayload {
+  events: { title: string; start: number; end: number; allDay: boolean; accent: 1 | 2 | 3 }[]
+}
+
+/** Deadlines (stage 6 widget) by due time. Calendar shows them as dots. */
+export const CH_DEADLINES = 'deadlines:changed'
+export interface DeadlinesPayload {
+  items: { title: string; due: number; tag?: string }[]
+}

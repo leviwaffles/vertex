@@ -256,6 +256,8 @@ export interface Api {
   'wperm.localHosts': [[hosts: string[]], string[]]
   'wsecret.set': [[instanceId: string, name: string, value: string | null], void]
   'wsecret.names': [[instanceId: string], { names: string[]; encryption: boolean }]
+  wsys: [[instanceId: string, op: WsysOp, args?: unknown[]], unknown]
+  'geo.search': [[query: string], GeoPlace[]]
   'ai.key.status': [[], AiKeyStatus]
   'ai.key.set': [[key: string], { ok: boolean; message: string }]
   'ai.key.clear': [[], void]
@@ -284,6 +286,32 @@ export interface WFetchOptions {
 export type WFetchResult =
   | { ok: true; status: number; contentType: string; body: string; fetchedAt: number; stale: boolean; fromCache: boolean; staleReason?: string }
   | { ok: false; kind: 'blocked' | 'private' | 'offline' | 'timeout' | 'http' | 'size' | 'rate' | 'type'; message: string; status: number; retryAt: number }
+
+/** Browser and system data widgets can ask for (each needs the permission main lists for it). */
+export type WsysOp =
+  | 'tabs.list'
+  | 'tabs.activate'
+  | 'history.top'
+  | 'downloads.list'
+  | 'downloads.open'
+  | 'privacy.stats'
+  | 'siteTime.get'
+  | 'siteTime.clear'
+  | 'notify.schedule'
+  | 'notify.cancel'
+  | 'notify.now'
+  | 'focus.block'
+  | 'focus.state'
+  | 'workspace.switch'
+  | 'suggest'
+
+/** A place from city search (Open-Meteo geocoding). */
+export interface GeoPlace {
+  label: string
+  lat: number
+  lon: number
+  timezone: string
+}
 
 export interface WidgetPermState {
   grants: Record<string, Partial<Record<WidgetPermission, 'allow' | 'deny'>>>
@@ -451,6 +479,8 @@ export const PERMISSIONS: Record<ApiMethod, SenderKind[]> = {
   'wperm.localHosts': ['settings'],
   'wsecret.set': ['newtab'],
   'wsecret.names': ['newtab'],
+  wsys: ['newtab'],
+  'geo.search': ['settings', 'newtab'],
   'ai.key.status': ['settings'],
   'ai.key.set': ['settings'],
   'ai.key.clear': ['settings'],
@@ -477,6 +507,8 @@ export interface Events {
   extensions: ExtensionInfo[]
   boards: { doc: BoardsDoc; rev: number; from: number }
   widgetPerms: WidgetPermState
+  /** A widget's saved data changed in another new tab. */
+  wdata: { id: string; data: unknown }
 }
 export type EventName = keyof Events
 
