@@ -29,8 +29,11 @@ import { closeGallery, galleryOpen, openGallery, refreshGallery } from './galler
 import { closePanel, openPanel, panelOpen } from './panel'
 import { boardPanelOpen, closeBoardPanel, openBoardPanel, refreshBoardPanel } from './boardpanel'
 import { closeMenu, dismissToast, showMenu, toast, type MenuItem } from './ui'
+import { containerOf, copyWithMembers, groupInto, isContainer, memberIds, removeWidgets, reorderMember, takeOut, topLevel, MAX_MEMBERS } from '@shared/widgets/groups'
 
 const CLIP = 'vx-widget-clipboard'
+/** A widget on the board itself (not one inside a Group or Stack). */
+const TOP = 'section.w:not(.w-member)'
 const HANDLES = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'] as const
 type Dir = (typeof HANDLES)[number]
 const EDGE_ZONE = 56
@@ -85,6 +88,8 @@ export class Editor {
   private bar: HTMLElement
   private drag: Drag | null = null
   private raf = 0
+  /** A click is focusing a widget (keyboard focus selects it; a click decides for itself). */
+  private pointerFocus = false
 
   constructor(
     readonly rt: Runtime
@@ -116,11 +121,11 @@ export class Editor {
     document.addEventListener('keydown', (e) => this.key(e))
     document.addEventListener('contextmenu', (e) => this.context(e))
     rt.root.addEventListener('focusin', (e) => {
-      const w = (e.target as HTMLElement).closest?.('section.w') as HTMLElement | null
-      if (this.on && w?.dataset.id && !this.sel.has(w.dataset.id) && !this.drag) this.select([w.dataset.id])
+      const w = (e.target as HTMLElement).closest?.(TOP) as HTMLElement | null
+      if (this.on && !this.pointerFocus && w?.dataset.id && !this.sel.has(w.dataset.id) && !this.drag) this.select([w.dataset.id])
     })
     rt.root.addEventListener('dblclick', (e) => {
-      const w = (e.target as HTMLElement).closest('section.w') as HTMLElement | null
+      const w = (e.target as HTMLElement).closest(TOP) as HTMLElement | null
       if (this.on && w?.dataset.id) this.openPanel([w.dataset.id], 'settings')
     })
   }
@@ -245,9 +250,10 @@ export class Editor {
     if (board.compact && !this.rt.freeform) {
       all = new Map(compact([...all].map(([id, rect]) => ({ id, rect, locked: !!board.widgets.find((w) => w.id === id)?.locked }))).map((i) => [i.id, i.rect]))
     }
+    const members = memberIds(board.widgets)
     const widgets = board.widgets.map((w) => {
       const r = all.get(w.id)
-      if (!r) return w
+      if (!r || members.has(w.id)) return w
       if (bp === 'normal') return { ...w, rect: r }
       return { ...w, layouts: { ...w.layouts, [bp]: r } }
     })
@@ -347,6 +353,8 @@ export class Editor {
       if (n >= 2 && !locked) for (const e of ['left', 'center', 'right', 'top', 'middle', 'bottom'] as AlignEdge[]) parts.push(b(ALIGN_LABELS[e], ALIGN_ICONS[e], () => this.align(e)))
       if (n >= 3 && !locked) parts.push(b('Distribute horizontally', ALIGN_ICONS.dx, () => this.distribute('x')), b('Distribute vertically', ALIGN_ICONS.dy, () => this.distribute('y')))
       parts.push(
+        ...(n >= 2 ? [b('Group: put them on one card', icons.group, () => this.group('group'), { disabled: locked || !this.canGroup() }), b('Stack: put them in one spot with tabs', icons.stack, () => this.group('stack'), { disabled: locked || !this.canGroup() })] : []),
+        ...(n === 1 && isContainer(this.rt.instance([...this.sel][0])) ? [b('Ungroup', icons.grid, () => this.ungroup([...this.sel][0]), { disabled: locked })] : []),
         b('Duplicate (Ctrl+D)', icons.copy, () => this.duplicate([...this.sel]), { disabled: locked }),
         b('Style', icons.palette, () => this.openPanel([...this.sel], 'style')),
         b('Remove (Delete)', icons.trash, () => this.remove([...this.sel]), { disabled: locked })
@@ -400,7 +408,21 @@ export class Editor {
   openPanel(ids: string[], tab: 'settings' | 'style'): void {
     closeGallery()
     closeBoardPanel()
-    openPanel({ rt: this.rt, update: (i, fn, key) => this.update(i, fn, key), onClose: () => this.rt.root.focus() }, ids, tab)
+    openPanel(
+      {
+        rt: this.rt,
+        update: (i, fn, key) => this.update(i, fn, key),
+        onClose: () => this.rt.root.focus(),
+        groups: {
+          open: (id, t) => this.openPanel([id], t),
+          takeOut: (cid, id) => (this.takeOutMembers(cid, [id]), this.refreshPanel()),
+          move: (cid, id, d) => (this.moveMember(cid, id, d), this.refreshPanel()),
+          put: (cid, id) => (this.putInto(cid, id), this.refreshPanel())
+        }
+      },
+      ids,
+      tab
+    )
   }
 
   openGallery(): void {
@@ -454,7 +476,7 @@ export class Editor {
     const set = new Set(ids.filter((id) => id !== CLEAN_SEARCH_ID && this.rt.instance(id)))
     if (!set.size || (this.on && this.rt.board.locked)) return
     const names = [...set].map((id) => widgetDef(this.rt.instance(id)!.type)?.name ?? 'Widget')
-    this.apply({ ...this.rt.board, widgets: this.rt.board.widgets.filter((w) => !set.has(w.id)) }, 'remove')
+    this.apply({ ...this.rt.board, widgets: removeWidgets(this.rt.board.widgets, set).widgets }, 'remove')
     toast(set.size === 1 ? `Removed ${names[0]}` : `Removed ${set.size} widgets`, { label: 'Undo', run: () => this.undo() })
   }
 
@@ -466,25 +488,37 @@ export class Editor {
     const added: WidgetInstance[] = []
     const copies: [string, string][] = []
     let skipped = 0
-    for (const s of src) {
+    // Groups and Stacks are copied whole: their members come along and point at the copies.
+    const { items, pairs, members } = copyWithMembers(this.rt.board.widgets, src, () => newId('w'))
+    const fromOf = new Map(pairs.map(([a, b]) => [b, a]))
+    const dropped = new Set<string>()
+    for (const s of items) {
       const def = widgetDef(s.type)
       if (!def || (!def.multi && (this.rt.board.widgets.some((w) => w.type === s.type) || added.some((w) => w.type === s.type)))) {
         skipped++
+        dropped.add(s.id)
         continue
       }
-      const id = newId('w')
+      const id = s.id
+      if (members.has(id)) {
+        // Inside a copied container: not on the grid; keeps its own rect for when it's taken out.
+        added.push({ ...s, locked: undefined, layouts: undefined, pinned: undefined })
+        copies.push([fromOf.get(id)!, id])
+        continue
+      }
       const r = this.rt.freeform ? { ...s.rect, x: s.rect.x + 24, y: s.rect.y + 24 } : this.freeSpot(s.rect.w, s.rect.h, taken)
-      const inst = this.placed({ ...structuredClone(s), id, locked: undefined, layouts: undefined }, r, baseTaken)
+      const inst = this.placed({ ...s, locked: undefined, layouts: undefined }, r, baseTaken)
       taken.push({ id, rect: r })
       baseTaken.push({ id, rect: inst.rect })
       added.push(inst)
-      copies.push([s.id, id])
+      copies.push([fromOf.get(id)!, id])
     }
+    for (const w of added) if (w.children) w.children = w.children.filter((c) => !dropped.has(c))
     if (skipped) toast(skipped === src.length ? 'Only one of that widget fits on a board' : `${skipped} widget${skipped > 1 ? 's' : ''} skipped (only one allowed per board)`)
     if (!added.length) return
     this.apply({ ...this.rt.board, widgets: [...this.rt.board.widgets, ...added] }, 'paste')
     for (const [from, to] of copies) void vx.invoke('wdata.copy', from, to).catch(() => undefined)
-    this.select(added.map((w) => w.id))
+    this.select(added.filter((w) => !members.has(w.id)).map((w) => w.id))
   }
 
   duplicate(ids: string[]): void {
@@ -492,15 +526,17 @@ export class Editor {
   }
 
   copy(cut = false): void {
-    const list = [...this.sel].map((id) => this.rt.instance(id)).filter((w): w is WidgetInstance => !!w)
-    if (!list.length) return
+    const picked = [...this.sel].map((id) => this.rt.instance(id)).filter((w): w is WidgetInstance => !!w)
+    if (!picked.length) return
+    // A Group or Stack is copied with the widgets inside it.
+    const list = [...picked, ...picked.flatMap((w) => (isContainer(w) ? this.rt.membersOf(w) : []))]
     try {
       localStorage.setItem(CLIP, JSON.stringify({ items: list }))
     } catch {
       return toast('Couldn’t copy')
     }
-    if (cut) this.remove(list.map((w) => w.id))
-    else toast(list.length === 1 ? 'Widget copied' : `${list.length} widgets copied`)
+    if (cut) this.remove(picked.map((w) => w.id))
+    else toast(picked.length === 1 ? 'Widget copied' : `${picked.length} widgets copied`)
   }
 
   paste(): void {
@@ -523,12 +559,86 @@ export class Editor {
     if (!inst || !target) return
     const def = widgetDef(inst.type)
     if (def && !def.multi && target.widgets.some((w) => w.type === inst.type)) return toast(`${target.name} already has ${def.name}`)
-    const rect = firstFree(target.widgets.map((w) => ({ id: w.id, rect: w.rect })), inst.rect.w, inst.rect.h, target.grid.cols)
-    this.rt.putOther({ ...target, widgets: [...target.widgets, { ...inst, rect, layouts: undefined }] })
-    this.apply({ ...this.rt.board, widgets: this.rt.board.widgets.filter((w) => w.id !== id) }, 'move-board')
+    const rect = firstFree(topLevel(target.widgets).map((w) => ({ id: w.id, rect: w.rect })), inst.rect.w, inst.rect.h, target.grid.cols)
+    // A Group or Stack takes its members along; a member moves out of its container.
+    const members = isContainer(inst) ? this.rt.membersOf(inst) : []
+    const clash = members.map((m) => widgetDef(m.type)).find((d) => d && !d.multi && target.widgets.some((w) => w.type === d.type))
+    if (clash) return toast(`${target.name} already has ${clash.name}`)
+    const moved = { ...inst, rect, layouts: undefined, children: isContainer(inst) ? members.map((m) => m.id) : undefined }
+    this.rt.putOther({ ...target, widgets: [...target.widgets, moved, ...members] })
+    this.apply({ ...this.rt.board, widgets: removeWidgets(this.rt.board.widgets, [id]).widgets }, 'move-board')
     this.history.clear() // the other board changed too; undoing only half of that would duplicate the widget
     this.drawBar()
     toast(`Moved to ${target.name}`)
+  }
+
+  // ---------- group / stack ----------
+  /** Selected widgets that can go into a new container (not containers, not already inside one). */
+  private groupable(): string[] {
+    const inside = memberIds(this.rt.board.widgets)
+    return [...this.sel].filter((id) => id !== CLEAN_SEARCH_ID && !inside.has(id) && !isContainer(this.rt.instance(id)))
+  }
+
+  canGroup(): boolean {
+    return this.groupable().length >= 2
+  }
+
+  /** Put the selected widgets into a new Group or Stack where they were. */
+  group(type: 'group' | 'stack'): void {
+    const def = widgetDef(type)
+    const ids = this.groupable()
+    if (!def || this.rt.board.locked || ids.length < 2) return
+    if (ids.length > MAX_MEMBERS) toast(`A ${def.name.toLowerCase()} holds up to ${MAX_MEMBERS} widgets; the first ${MAX_MEMBERS} went in`)
+    const next = groupInto(this.rt.board, ids, newInstance(type, { x: 0, y: 0 }), def.size, this.rt.board.grid.cols)
+    if (!next) return
+    const c = next.widgets[next.widgets.length - 1]
+    this.apply(this.settleMain(next, [c.id]), type)
+    this.select([c.id])
+  }
+
+  /** Take everything out of a container and remove it. */
+  ungroup(id: string): void {
+    const c = this.rt.instance(id)
+    if (!c || !isContainer(c) || this.rt.board.locked) return
+    const out = c.children ?? []
+    this.apply(this.settleMain(takeOut(this.rt.board, id), out), 'ungroup')
+    this.select(out.filter((x) => this.rt.instance(x)))
+  }
+
+  /** Take some members out of a container (the container stays, unless it's left empty). */
+  takeOutMembers(containerId: string, ids: string[]): void {
+    if (this.rt.board.locked) return
+    this.apply(this.settleMain(takeOut(this.rt.board, containerId, ids), ids), 'take-out')
+  }
+
+  /** Put a widget from the board into a container. */
+  putInto(containerId: string, id: string): void {
+    const c = this.rt.instance(containerId)
+    const w = this.rt.instance(id)
+    if (!c || !w || !isContainer(c) || isContainer(w) || containerOf(this.rt.board.widgets, id) || (c.children?.length ?? 0) >= MAX_MEMBERS || this.rt.board.locked) return
+    this.apply(
+      { ...this.rt.board, widgets: this.rt.board.widgets.map((x) => (x.id === containerId ? { ...x, children: [...(x.children ?? []), id] } : x.id === id ? { ...x, layouts: undefined, locked: undefined, pinned: undefined } : x)) },
+      'put-in'
+    )
+  }
+
+  moveMember(containerId: string, id: string, delta: -1 | 1): void {
+    this.apply(reorderMember(this.rt.board, containerId, id, delta), `order:${containerId}`)
+  }
+
+  /**
+   * Widgets placed by group/ungroup may land on others: push those down in the main layout (each
+   * width's layout follows the main one unless it was placed by hand).
+   */
+  private settleMain(board: Board, placed: string[]): Board {
+    if (board.mode === 'freeform') return board
+    let items: Item[] = topLevel(board.widgets).map((w) => ({ id: w.id, rect: w.rect, locked: !!w.locked }))
+    for (const id of placed) {
+      const it = items.find((i) => i.id === id)
+      if (it) items = moveWithPush(items, id, it.rect) ?? items
+    }
+    const rects = new Map(items.map((i) => [i.id, i.rect]))
+    return { ...board, widgets: board.widgets.map((w) => (rects.has(w.id) ? { ...w, rect: rects.get(w.id)! } : w)) }
   }
 
   // ---------- align / distribute / nudge ----------
@@ -592,13 +702,16 @@ export class Editor {
     if (!this.on || e.button !== 0 || this.drag) return
     const t = e.target as HTMLElement
     if (t.closest('.wpanel, .gallery, .editbar, .vx-menu, #dock, .vx-toast, dialog')) return
-    const host = t.closest('section.w') as HTMLElement | null
+    const host = t.closest(TOP) as HTMLElement | null
     const id = host?.dataset.id
     const base = { pointerId: e.pointerId, sx: e.clientX, sy: e.clientY, scroll0: scrollY, started: false, start: new Map(), startGrid: new Map(), result: null, lx: e.clientX, ly: e.clientY }
     if (host && id && this.rt.root.contains(host)) {
       if (t.closest('.w-tools')) return
       e.preventDefault()
+      // Focus without the focus handler's "select just this one" (Shift+click adds to the selection below).
+      this.pointerFocus = true
       host.focus({ preventScroll: true })
+      this.pointerFocus = false
       const handle = t.closest('.wh') as HTMLElement | null
       if (e.shiftKey && !handle) {
         if (this.sel.has(id)) this.sel.delete(id)
@@ -1037,7 +1150,7 @@ export class Editor {
     const t = e.target as HTMLElement
     // Text fields, selected text and links keep the normal menu (copy, paste, open in new tab…).
     if (isTyping(t) || t.closest('a[href], .wpanel, .gallery, .editbar, .vx-menu, dialog') || (getSelection()?.toString() ?? '') !== '') return
-    const host = t.closest('section.w') as HTMLElement | null
+    const host = t.closest(TOP) as HTMLElement | null
     const id = host?.dataset.id
     e.preventDefault()
     if (id && this.rt.root.contains(host) && id !== CLEAN_SEARCH_ID) {
@@ -1057,6 +1170,11 @@ export class Editor {
         { separator: true, label: '' },
         { label: 'Remove', icon: 'trash', danger: true, run: () => this.remove([id]), disabled: locked }
       ]
+      const grouping: MenuItem[] = []
+      if (isContainer(inst)) grouping.push({ label: 'Ungroup', icon: 'grid', run: () => this.ungroup(id), disabled: locked })
+      else if (this.on && this.sel.size >= 2 && this.sel.has(id))
+        grouping.push({ label: 'Group', icon: 'group', run: () => this.group('group'), disabled: locked || !this.canGroup() }, { label: 'Stack', icon: 'stack', run: () => this.group('stack'), disabled: locked || !this.canGroup() })
+      if (grouping.length) items.splice(items.length - 2, 0, { separator: true, label: '' }, ...grouping)
       showMenu(e.clientX, e.clientY, items, `${def?.name ?? 'Widget'} menu`)
       return
     }

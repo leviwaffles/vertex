@@ -77,7 +77,7 @@ export function mount(ctx: WidgetContext): WidgetHandle {
         const k = dayKey(d)
         const items = byDay.get(k) ?? []
         const cls = ['day', d.getMonth() !== mo ? 'out' : '', k === today ? 'today' : '', k === picked ? 'picked' : ''].filter(Boolean).join('.')
-        const dots = items.length ? h('span.dots', ...[...new Set(items.map((i) => (i.kind === 'deadline' ? 'd' : String(i.accent))))].slice(0, 3).map((a) => h(`i.a${a}`))) : null
+        const dots = items.length ? h('span.dots', ...[...new Set(items.map((i) => (i.kind === 'deadline' ? 'd' : String(i.accent))))].slice(0, 3).map((a) => h(a === 'd' ? 'i.d' : `i.a${a}`))) : null
         grid.append(
           h(
             `button.${cls}`,

@@ -216,3 +216,8 @@ html.board-snap { scroll-snap-type: y mandatory; }
 .wbar.hi .fill { background: var(--a-widgetHighlight); }
 .wbar .lab { font-size: 10px; color: var(--text-2); text-align: center; flex: none; }
 @container w (max-height: 70px) { .wbar .lab { display: none; } }
+
+/* Widget dialogs with several fields (lib-form.ts). */
+.add-form .af { display: grid; gap: 4px; }
+.add-form .ta { height: auto; min-height: 80px; resize: vertical; padding: 6px 8px; line-height: 1.4; font: inherit; }
+.add-form .row .grow { flex: 1; display: flex; }

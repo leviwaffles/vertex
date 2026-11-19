@@ -176,6 +176,27 @@ function control(f: Field, value: unknown, set: (v: unknown) => void, id: string
       })
       return h('div.inline', pick, clear, name)
     }
+    case 'folder': {
+      const name = h('span.fname', value ? 'Photos chosen' : 'No photos')
+      const pick = h('button.btn.small', { type: 'button', id }, value ? 'Choose another folder…' : 'Choose folder…')
+      if (value) void vx.invoke('wimage.list', String(value)).then((l) => (name.textContent = l.length === 1 ? '1 photo' : `${l.length} photos`), () => undefined)
+      pick.addEventListener('click', async () => {
+        try {
+          name.textContent = 'Copying…'
+          const r = await vx.invoke('wimage.pickFolder')
+          if (!r) {
+            name.textContent = value ? 'Photos chosen' : 'No photos'
+            return
+          }
+          set(coerceField(f, r.set))
+          name.textContent = r.count === 1 ? '1 photo' : `${r.count} photos`
+          pick.textContent = 'Choose another folder…'
+        } catch (err) {
+          name.textContent = err instanceof Error ? err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : 'Couldn’t use that folder'
+        }
+      })
+      return h('div.inline', pick, name)
+    }
     case 'list':
       return listEditor(f, Array.isArray(value) ? (value as Values[]) : [], set)
   }

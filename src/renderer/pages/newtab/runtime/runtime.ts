@@ -7,6 +7,7 @@ import { boardsFor, pickBoard } from '@shared/widgets/collection'
 import { breakpointFor, colsFor, deriveLayout, bottomOf, resolveOverlaps, type Item } from '@shared/widgets/layout'
 import { newInstance, type Board, type BoardsDoc, type Breakpoint, type Rect, type WidgetInstance } from '@shared/widgets/model'
 import { activeTheme } from '@shared/theme'
+import { isContainer, removeWidgets, topLevel } from '@shared/widgets/groups'
 import type { NewTabData } from '@shared/ipc'
 import type { Settings } from '@shared/types'
 import type { ResolvedTheme } from '@shared/theme'
@@ -191,17 +192,35 @@ export class Runtime {
   removeWidget(id: string): void {
     if (id === CLEAN_SEARCH_ID) return
     if (this.onRemove) return this.onRemove(id)
-    this.put({ ...this.board, widgets: this.board.widgets.filter((w) => w.id !== id) })
+    this.put({ ...this.board, widgets: removeWidgets(this.board.widgets, [id]).widgets })
   }
 
   instance(id: string): WidgetInstance | undefined {
     return this.board.widgets.find((w) => w.id === id)
   }
 
+  /** A widget's host, on the board or inside a Group / Stack. */
+  hostFor(id: string): WidgetHost | undefined {
+    const top = this.hosts.get(id)
+    if (top) return top
+    for (const h of this.hosts.values()) {
+      const m = h.members.get(id)
+      if (m) return m
+    }
+    return undefined
+  }
+
+  /** The widgets a container shows (members that exist, minus personal ones in private windows). */
+  membersOf(c: WidgetInstance): WidgetInstance[] {
+    return (c.children ?? [])
+      .map((id) => this.instance(id))
+      .filter((w): w is WidgetInstance => !!w && !!widgetDef(w.type) && !(this.isPrivate && widgetDef(w.type)!.personal))
+  }
+
   // ---------- rendering ----------
   /** The widgets this tab shows: clean mode keeps only search; private windows hide personal ones. */
   visibleWidgets(): WidgetInstance[] {
-    let list = this.board.widgets.filter((w) => widgetDef(w.type))
+    let list = topLevel(this.board.widgets).filter((w) => widgetDef(w.type))
     if (this.isPrivate) list = list.filter((w) => !widgetDef(w.type)!.personal)
     if (this.st.settings.newTab.clean && !this.editing) {
       const searches = list.filter((w) => w.type === 'search')
@@ -222,13 +241,15 @@ export class Runtime {
     }
     for (const inst of want) {
       const host = this.hosts.get(inst.id)
+      let host2 = host
       if (host) host.update(inst)
       else {
-        const nh = new WidgetHost(inst, this)
-        this.hosts.set(inst.id, nh)
-        this.root.append(nh.el)
-        this.io.observe(nh.el)
+        host2 = new WidgetHost(inst, this)
+        this.hosts.set(inst.id, host2)
+        this.root.append(host2.el)
+        this.io.observe(host2.el)
       }
+      if (isContainer(inst)) host2!.setMembers(this.membersOf(inst))
     }
     this.layout()
   }

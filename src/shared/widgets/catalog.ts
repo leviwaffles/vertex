@@ -5,6 +5,9 @@ import type { SettingsSchema } from './schema'
 import { CITY_OPTIONS } from './cities'
 import { TIME_WIDGETS } from './catalog-time'
 import { BROWSER_WIDGETS } from './catalog-browser'
+import { FOCUS_WIDGETS } from './catalog-focus'
+import { BLOCK_WIDGETS } from './catalog-blocks'
+import type { WidgetStyle } from './model'
 
 export type WidgetCategory = 'time' | 'focus' | 'browser' | 'info' | 'tools' | 'ai' | 'blocks' | 'fun'
 
@@ -66,6 +69,8 @@ export interface WidgetDef {
   multi: boolean
   /** Shows personal data: hidden by default in private windows. */
   personal?: boolean
+  /** Style a fresh instance starts with (e.g. dividers and shapes sit straight on the background). */
+  defaultStyle?: WidgetStyle
 }
 
 const clock: WidgetDef = {
@@ -167,11 +172,16 @@ const pinned: WidgetDef = {
 const notes: WidgetDef = {
   type: 'notes',
   name: 'Notes',
-  description: 'Quick notes, saved as you type.',
+  description: 'Notes saved as you type, several as tabs. Write Markdown and see it formatted.',
   category: 'focus',
   icon: 'file',
   size: { default: { w: 4, h: 3 }, min: { w: 2, h: 2 }, max: { w: 12, h: 12 } },
-  settings: [{ key: 'placeholder', label: 'Placeholder text', type: 'text', default: 'Quick notes…', max: 80 }],
+  settings: [
+    { key: 'placeholder', label: 'Placeholder text', type: 'text', default: 'Quick notes…', max: 80 },
+    { key: 'markdown', label: 'Format Markdown', type: 'toggle', default: true, help: '# headings, **bold**, *italic*, - lists, [ ] checkboxes, `code` and links. Click the note to edit.' },
+    { key: 'tabs', label: 'Several notes as tabs', type: 'toggle', default: true },
+    { key: 'mono', label: 'Monospace text while editing', type: 'toggle', default: false }
+  ],
   permissions: [],
   refresh: 0,
   multi: true,
@@ -221,7 +231,7 @@ const logo: WidgetDef = {
   multi: true
 }
 
-export const CATALOG: WidgetDef[] = [clock, search, pinned, notes, recent, greeting, logo, ...TIME_WIDGETS, ...BROWSER_WIDGETS]
+export const CATALOG: WidgetDef[] = [clock, search, pinned, notes, recent, greeting, logo, ...TIME_WIDGETS, ...BROWSER_WIDGETS, ...FOCUS_WIDGETS, ...BLOCK_WIDGETS]
 
 const byType = new Map(CATALOG.map((d) => [d.type, d]))
 export const widgetDef = (type: string): WidgetDef | undefined => byType.get(type)

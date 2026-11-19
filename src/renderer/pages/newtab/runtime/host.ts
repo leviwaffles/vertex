@@ -8,7 +8,8 @@ import { vx } from '../../../common/vx'
 import { widgetDef, type WidgetDef } from '@shared/widgets/catalog'
 import { validateSettings } from '@shared/widgets/schema'
 import type { BoardsDoc, WidgetInstance, WidgetStyle } from '@shared/widgets/model'
-import type { SizeClass, WidgetContext, WidgetHandle } from '../../../widgets/api'
+import type { MemberInfo, SizeClass, WidgetContext, WidgetHandle } from '../../../widgets/api'
+import { isContainer } from '@shared/widgets/groups'
 import { loadWidget } from './registry'
 import { refreshLoop, widgetFetch } from './net'
 import type { Runtime } from './runtime'
@@ -76,6 +77,12 @@ export class WidgetHost {
   private pending: unknown = undefined
   private watchers = new Set<(v: unknown) => void>()
   readonly def: WidgetDef | undefined
+  /** Group / Stack: hosts of the widgets inside this one, in order. */
+  readonly members = new Map<string, WidgetHost>()
+  private memberOrder: string[] = []
+  /** Members the container is showing right now (a Stack shows one at a time). */
+  private memberShown = new Set<string>()
+  private memberFns = new Set<() => void>()
   // "mounting" counts too, so a widget's first `every(..., { immediate })` inside mount() runs right away.
   readonly active = (): boolean => this.inView && (this.mounted || this.mounting) && !this.crashed && !this.destroyed
 
@@ -83,7 +90,9 @@ export class WidgetHost {
     public inst: WidgetInstance,
     private rt: Runtime,
     /** Gallery preview: real widget, but it never reads or writes saved data and links do nothing. */
-    readonly preview = false
+    readonly preview = false,
+    /** The Group or Stack this widget sits in. */
+    readonly parent: WidgetHost | null = null
   ) {
     this.def = widgetDef(inst.type)
     const label = this.def?.name ?? inst.type
@@ -102,13 +111,14 @@ export class WidgetHost {
   // ---------- style ----------
   applyStyle(): void {
     const { cls, vars } = styleOf(this.inst.style, this.rt.styleDefaults())
-    this.el.className = ['w', ...cls].join(' ')
+    this.el.className = ['w', ...cls, ...(this.parent ? ['w-member'] : [])].join(' ')
     for (const [k, val] of Object.entries(vars)) this.el.style.setProperty(k, val)
     const s = this.inst.style
     const title = s.title?.trim() || this.def?.name || ''
     this.titleEl.textContent = title
     this.titleEl.hidden = !s.showTitle
     this.el.setAttribute('aria-label', title || this.inst.type)
+    for (const m of this.members.values()) m.applyStyle()
   }
 
   private measure(): void {
@@ -131,6 +141,46 @@ export class WidgetHost {
       this.safe(() => this.handle?.show?.())
       this.rt.scheduler.wake(this.active)
     } else if (!on && was && this.mounted) this.safe(() => this.handle?.hide?.())
+    for (const [id, m] of this.members) m.setInView(this.active() && this.memberShown.has(id))
+  }
+
+  // ---------- Group / Stack members ----------
+  /** The widgets inside this container (from the board). Creates, updates and removes member hosts. */
+  setMembers(list: WidgetInstance[]): void {
+    const ids = new Set(list.map((w) => w.id))
+    let changed = false
+    for (const [id, m] of this.members) {
+      if (ids.has(id)) continue
+      m.destroy()
+      this.members.delete(id)
+      this.memberShown.delete(id)
+      changed = true
+    }
+    for (const inst of list) {
+      const m = this.members.get(inst.id)
+      if (m) m.update(inst)
+      else {
+        this.members.set(inst.id, new WidgetHost(inst, this.rt, this.preview, this))
+        changed = true
+      }
+    }
+    const order = list.map((w) => w.id)
+    if (order.join() !== this.memberOrder.join()) changed = true
+    this.memberOrder = order
+    if (changed && this.mounted) for (const fn of [...this.memberFns]) this.safe(fn)
+  }
+
+  private memberList(): MemberInfo[] {
+    return this.memberOrder
+      .map((id) => this.members.get(id))
+      .filter((m): m is WidgetHost => !!m)
+      .map((m) => ({ id: m.inst.id, type: m.inst.type, name: m.inst.style.title?.trim() || m.def?.name || m.inst.type, el: m.el }))
+  }
+
+  private showMember(id: string, on: boolean): void {
+    if (on) this.memberShown.add(id)
+    else this.memberShown.delete(id)
+    this.members.get(id)?.setInView(on && this.active())
   }
 
   private async mount(): Promise<void> {
@@ -231,6 +281,15 @@ export class WidgetHost {
         else location.assign(url)
       }
     }
+    if (isContainer(this.inst))
+      ctx.members = {
+        list: () => this.memberList(),
+        show: (mid, on) => this.showMember(mid, on),
+        onChange: (fn) => {
+          this.memberFns.add(fn)
+          return this.track(() => this.memberFns.delete(fn))
+        }
+      }
     return ctx
   }
 
@@ -281,6 +340,7 @@ export class WidgetHost {
   themeChanged(): void {
     this.applyStyle()
     if (this.mounted) this.safe(() => this.handle?.theme?.())
+    for (const m of this.members.values()) m.themeChanged()
   }
 
   // ---------- states ----------
@@ -322,6 +382,7 @@ export class WidgetHost {
     }
     this.handle = null
     this.mounted = false
+    this.hideMembers()
     this.content.replaceChildren()
     this.stateEl.hidden = false
     this.stateEl.className = 'w-state crashed'
@@ -358,10 +419,19 @@ export class WidgetHost {
     this.handle = null
     this.ctx = null
     this.mounted = false
+    this.hideMembers()
     this.content.replaceChildren()
   }
 
+  /** The container's code stopped: its members pause until it shows them again. */
+  private hideMembers(): void {
+    this.memberShown.clear()
+    for (const m of this.members.values()) m.setInView(false)
+  }
+
   destroy(): void {
+    for (const m of this.members.values()) m.destroy()
+    this.members.clear()
     this.teardown()
     this.destroyed = true
     this.ro.disconnect()

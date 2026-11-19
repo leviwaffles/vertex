@@ -122,6 +122,24 @@ export interface WidgetContext<S extends Record<string, unknown> = Record<string
   sys<T = unknown>(op: WsysOp, ...args: unknown[]): Promise<T>
   /** Open a URL in this tab, or a new background tab. */
   open(url: string, newTab?: boolean): void
+  /**
+   * Group and Stack only: the widgets inside. Each member is a whole widget (its own frame, settings
+   * and data); the container places member.el in its layout and says which ones are showing, so hidden
+   * ones (other Stack cards) pause like widgets scrolled out of view.
+   */
+  members?: {
+    list(): MemberInfo[]
+    show(id: string, on: boolean): void
+    onChange(fn: () => void): () => void
+  }
+}
+
+export interface MemberInfo {
+  id: string
+  type: string
+  /** Its title, or the widget's name. */
+  name: string
+  el: HTMLElement
 }
 
 export interface WidgetHandle {

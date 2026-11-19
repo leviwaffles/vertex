@@ -3,6 +3,7 @@
 import type { AccentChoice } from './schema'
 import { validateSettings, defaultsFor } from './schema'
 import { widgetDef, type Size } from './catalog'
+import { cleanMembership } from './groups'
 import type { BackgroundSettings, WidgetLayout } from '../types'
 
 export const BOARD_SCHEMA_VERSION = 1
@@ -140,7 +141,7 @@ export function newInstance(type: string, at: { x: number; y: number }, extra: P
     rect: { x: at.x, y: at.y, w: size.w, h: size.h },
     z: 0,
     settings: def ? defaultsFor(def.settings) : {},
-    style: {},
+    style: def?.defaultStyle ? { ...def.defaultStyle } : {},
     ...extra
   }
 }
@@ -264,7 +265,7 @@ export function cleanBoard(v: unknown): Board | null {
     rememberScroll: v.rememberScroll === true,
     background: { mode: oneOf(bg.mode, ['fixed', 'scroll', 'parallax'] as const, 'fixed') },
     locked: v.locked === true,
-    widgets
+    widgets: cleanMembership(widgets)
   }
   if (isObj(bg.settings)) {
     const s = cleanBgPartial(bg.settings)

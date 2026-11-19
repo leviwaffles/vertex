@@ -221,6 +221,7 @@ export const ACTIONS: ActionDef[] = [
   { id: 'page.devtools', label: 'Developer tools', shortcut: 'F12', category: 'Page' },
   { id: 'page.devtools2', label: 'Developer tools (Ctrl+Shift+I)', shortcut: 'Ctrl+Shift+I', category: 'Page' },
   { id: 'page.bookmark', label: 'Bookmark this page', shortcut: 'Ctrl+D', category: 'Page' },
+  { id: 'page.readLater', label: 'Save to reading list', shortcut: '', category: 'Page' },
   { id: 'page.pip', label: 'Picture-in-picture', shortcut: 'Alt+Shift+V', category: 'Page' },
   { id: 'page.reader', label: 'Reader mode', shortcut: 'F9', category: 'Page' },
   { id: 'page.darkMode', label: 'Dark mode for this site', shortcut: 'Ctrl+Alt+D', category: 'Page' },

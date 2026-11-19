@@ -68,6 +68,15 @@ export interface MenuItem {
   separator?: boolean
 }
 
+/** A page saved to the reading list. */
+export interface ReadingItem {
+  id: string
+  url: string
+  title: string
+  addedAt: number
+  readAt?: number
+}
+
 export interface PaletteItem {
   id: string
   group: string
@@ -258,6 +267,12 @@ export interface Api {
   'wsecret.names': [[instanceId: string], { names: string[]; encryption: boolean }]
   wsys: [[instanceId: string, op: WsysOp, args?: unknown[]], unknown]
   'geo.search': [[query: string], GeoPlace[]]
+  'reading.list': [[], ReadingItem[]]
+  'reading.add': [[url: string, title: string], ReadingItem | null]
+  'reading.remove': [[id: string], void]
+  'reading.mark': [[id: string, read: boolean], void]
+  'wimage.pickFolder': [[], { set: string; count: number } | null]
+  'wimage.list': [[set: string], string[]]
   'ai.key.status': [[], AiKeyStatus]
   'ai.key.set': [[key: string], { ok: boolean; message: string }]
   'ai.key.clear': [[], void]
@@ -481,6 +496,12 @@ export const PERMISSIONS: Record<ApiMethod, SenderKind[]> = {
   'wsecret.names': ['newtab'],
   wsys: ['newtab'],
   'geo.search': ['settings', 'newtab'],
+  'reading.list': ['newtab'],
+  'reading.add': ['newtab'],
+  'reading.remove': ['newtab'],
+  'reading.mark': ['newtab'],
+  'wimage.pickFolder': ['newtab'],
+  'wimage.list': ['newtab'],
   'ai.key.status': ['settings'],
   'ai.key.set': ['settings'],
   'ai.key.clear': ['settings'],
@@ -509,6 +530,8 @@ export interface Events {
   widgetPerms: WidgetPermState
   /** A widget's saved data changed in another new tab. */
   wdata: { id: string; data: unknown }
+  /** The reading list changed (saved from a page menu, the palette or a widget). */
+  reading: ReadingItem[]
 }
 export type EventName = keyof Events
 

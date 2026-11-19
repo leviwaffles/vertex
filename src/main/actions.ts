@@ -11,6 +11,7 @@ import type { Tab } from './tab'
 import * as bookmarks from './bookmarks'
 import { closedTabs } from './state'
 import { allPalettes, allThemes } from '@shared/theme'
+import { addToReading } from './widgets/reading'
 
 export function openWindow(opts: { isPrivate?: boolean; url?: string } = {}): BrowserWin {
   const w = new BrowserWin({ isPrivate: opts.isPrivate, url: opts.url })
@@ -246,6 +247,11 @@ export function runAction(win: BrowserWin | null, id: string, arg?: string, tabI
         void w!.openOverlay({ kind: 'bookmark', payload: { id: bid, title: tab.title, url: tab.url, isNew: !existing } })
       }
       break
+    case 'page.readLater':
+      if (!tab || !/^https?:/.test(tab.url)) break
+      if (tab.isPrivate) notice(w!, 'Private windows don’t save to the reading list.')
+      else if (addToReading(tab.url, tab.title)) notice(w!, 'Saved to your reading list')
+      break
     case 'page.pip':
       if (tab?.wc) void pictureInPicture(tab.wc)
       break
@@ -340,6 +346,7 @@ export function pageMenu(tab: Tab, p: Electron.ContextMenuParams): MenuItem[] {
   }
   if (p.linkURL) {
     items.push({ id: 'ctx.linkTab', label: 'Open link in new tab' }, { id: 'ctx.linkWindow', label: 'Open link in new window' }, { id: 'ctx.linkPrivate', label: 'Open link in private window' }, { id: 'ctx.copyLink', label: 'Copy link address' })
+    if (!tab.isPrivate && /^https?:/i.test(p.linkURL)) items.push({ id: 'ctx.linkReadLater', label: 'Save link to reading list' })
     sep()
   }
   if (p.mediaType === 'image' && p.srcURL) {
@@ -373,6 +380,7 @@ export function pageMenu(tab: Tab, p: Electron.ContextMenuParams): MenuItem[] {
       { id: 'nav.forward', label: 'Forward', shortcut: 'Alt+Right', disabled: !tab.wc?.navigationHistory.canGoForward() },
       { id: 'nav.reload', label: 'Reload', shortcut: 'Ctrl+R' },
       { id: 'page.bookmark', label: 'Bookmark this page', shortcut: 'Ctrl+D' },
+      ...(!tab.isPrivate && /^https?:/.test(tab.url) ? [{ id: 'page.readLater', label: 'Save to reading list' }] : []),
       { id: 'page.print', label: 'Print…', shortcut: 'Ctrl+P' }
     )
     sep()
@@ -386,6 +394,7 @@ export interface PageMenuContext {
   x: number
   y: number
   linkURL: string
+  linkText?: string
   srcURL: string
   selectionText: string
   misspelledWord: string
@@ -415,6 +424,9 @@ export function runPageMenu(win: BrowserWin, id: string, ctx: PageMenuContext): 
       break
     case 'ctx.linkPrivate':
       openWindow({ isPrivate: true, url: ctx.linkURL })
+      break
+    case 'ctx.linkReadLater':
+      if (!tab.isPrivate && addToReading(ctx.linkURL, ctx.linkText || ctx.linkURL)) notice(win, 'Link saved to your reading list')
       break
     case 'ctx.copyLink':
       void clipboard.writeText(ctx.linkURL)

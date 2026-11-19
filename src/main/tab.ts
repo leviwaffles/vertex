@@ -78,6 +78,11 @@ export class Tab {
     return !this.view
   }
 
+  /** In a private window (records nothing). */
+  get isPrivate(): boolean {
+    return this.host.isPrivate
+  }
+
   setHost(host: TabHost): void {
     this.host = host
     hooks.onTabView?.(this)

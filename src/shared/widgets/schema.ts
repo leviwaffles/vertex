@@ -2,7 +2,7 @@
 // is generated from it (edit mode), and saved values are always validated against it, so a corrupt or
 // imported board can never hand a widget a value of the wrong type.
 
-export type FieldType = 'text' | 'textarea' | 'number' | 'slider' | 'toggle' | 'select' | 'accent' | 'color' | 'list' | 'file' | 'url' | 'secret' | 'date'
+export type FieldType = 'text' | 'textarea' | 'number' | 'slider' | 'toggle' | 'select' | 'accent' | 'color' | 'list' | 'file' | 'url' | 'secret' | 'date' | 'folder'
 
 interface Base {
   key: string
@@ -25,6 +25,8 @@ export type Field =
   | (Base & { type: 'accent'; default: AccentChoice })
   | (Base & { type: 'color'; default: string })
   | (Base & { type: 'file'; default: string; accept: 'image' })
+  /** A copied folder of photos (main keeps the copies); the value is the set's name. */
+  | (Base & { type: 'folder'; default: string })
   | (Base & { type: 'list'; default: Record<string, unknown>[]; item: Field[]; maxItems?: number; itemLabel?: string })
 
 /** "inherit" follows the accent role system; 1–3 picks an accent directly. */
@@ -66,6 +68,8 @@ export function coerceField(f: Field, v: unknown): unknown {
       return typeof v === 'string' && (v === '' || (f.time ? /^\d{4}-\d\d-\d\d(T\d\d:\d\d)?$/ : /^\d{4}-\d\d-\d\d$/).test(v)) ? v : f.default
     case 'file':
       return typeof v === 'string' && v.length <= 500 && !/[\\/]\.\.|^\.\./.test(v) ? v : f.default
+    case 'folder':
+      return typeof v === 'string' && (v === '' || /^set[A-Za-z0-9_-]{1,40}$/.test(v)) ? v : f.default
     case 'number':
     case 'slider': {
       const n = typeof v === 'number' ? v : typeof v === 'string' ? Number(v) : NaN

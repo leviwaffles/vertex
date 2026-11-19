@@ -10,6 +10,7 @@ import { initPasswords, flushPasswords } from './passwords'
 import { initAi } from './ai'
 import { flushBoards, initBoardIpc, initBoards } from './widgets/boards'
 import { flushStats } from './widgets/stats'
+import { flushReading } from './widgets/reading'
 import { initExtensionIpc, initExtensions } from './extensions'
 import { hardenDefaultSessions } from './security'
 import { initBrowser, restoreOrOpen } from './browser'
@@ -81,6 +82,7 @@ if (!app.requestSingleInstanceLock()) {
     flushPasswords()
     flushBoards()
     flushStats()
+    flushReading()
     L('downloads')
     closeHistory()
     L('history')
