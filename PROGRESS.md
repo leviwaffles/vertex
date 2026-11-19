@@ -12,7 +12,7 @@ Read this first when resuming. Design: `WIDGETS.md`. Stages are done strictly in
 | 3 Boards, responsive, workspaces, themes, export/import, starters | done |
 | 4 Data layer: fetch, permissions, scheduler, storage, sandbox | done |
 | 5 Widgets: Time + Browser | done |
-| 6 Widgets: Focus/Productivity + Building blocks | not started |
+| 6 Widgets: Focus/Productivity + Building blocks | done |
 | 7 Widgets: Info + Tools | not started |
 | 8 Widgets: Custom data, Custom code, Embed, AI, Fun | not started |
 | 9 Palette actions, board overlay, notifications, peek | not started |
@@ -44,10 +44,13 @@ Read this first when resuming. Design: `WIDGETS.md`. Stages are done strictly in
 - Site time is sampled every 5 s (the focused window's active page, skipped when idle for 2 min). It starts only after a widget is allowed to use it.
 - System info and media controls (WIDGETS.md › Data layer) arrive with their widgets in Stage 7. Site time, notifications and focus blocks were built in Stage 5.
 - The widget box (vertex://widgetbox) has its runner, protocol and board-side bridge; the Custom code widget that uses it is Stage 8.
+- The Image widget's folder slideshow copies up to 100 photos (600 MB) into Vertex's data folder; choose the folder again to pick up new photos. Old copies aren't cleaned up yet when a widget is removed (Stage 10).
+- Notes shows HTML typed into a note as text (Markdown only).
+- Embed, Custom data and Custom code (also building blocks) are Stage 8, as planned.
 
 - Edit mode is off in private windows (personal widgets are hidden there, so the layout would be edited half-blind). The right-click menu still works.
 - Narrow windows (<760 px) halve every widget's width unless the board has a hand-placed narrow layout (edit it with the Narrow preview).
-- Starters Student, Focus, Dashboard and Studio are hidden until their widgets exist (Stages 5–8).
+- Starters Focus, Dashboard and Studio are hidden until their widgets exist (Stages 7–8); Student is available from Stage 6.
 - Pinned widgets are clamped inside the window, so a pinned widget placed far down a long board shows at the bottom edge.
 - A board scrolled very far (past ~30000 px / device scale) switches parallax and scroll backgrounds to fixed, a Chromium layer-size limit.
 - Off-screen test windows won't shrink below ~860 px; narrow layout is checked with device emulation on the tab instead.
@@ -61,7 +64,7 @@ Read this first when resuming. Design: `WIDGETS.md`. Stages are done strictly in
 - Settings › New Tab edits the widget globals (name, 24h, units, week start).
 - Checks: lint, typecheck, 98 unit tests, build. Off-screen screenshots (light, dark, narrow 600 px via emulation), notes kept across restart, no console errors.
 - Perf after: ~129 ms warm (122–138), 152–155 ms cold; new tab renderer ~113 MB; app ~907 MB. Same as baseline within noise.
-- "Group" for a multi-selection arrives with the Group / Stack building blocks in Stage 6. "Customize" in the command palette arrives in Stage 9 (Ctrl+E, right-click and the corner button work now).
+- Group / Stack (Stage 6): select widgets while editing and choose Group or Stack (edit bar or right-click). Members are managed from the container's settings (open their settings, reorder, take out, put a board widget in). Dragging a widget onto a container to put it in isn't supported; use the settings list. "Customize" in the command palette arrives in Stage 9 (Ctrl+E, right-click and the corner button work now).
 - Right-click on a link, a text field or selected text keeps the normal browser menu (open in new tab, copy, paste). Anywhere else on a widget opens the widget menu.
 - "Move to board" clears undo history, since undoing half of a two-board change would duplicate the widget.
 - The editor ships inside the new tab bundle (116 KB total). It made no measurable difference to open time; Stage 10 can split it out if needed.
@@ -161,3 +164,40 @@ Read this first when resuming. Design: `WIDGETS.md`. Stages are done strictly in
   - board-s5.cjs 40/40: every widget mounts on two boards; a real feed from a local HTTPS server; timer cross-tab start and pause; notification scheduled in main; stopwatch laps; Pomodoro site block set and lifted; search shortcuts and engine switcher; shuffle; dark mode; gallery previews.
   - board-s4 35/35, board-s3 42/42, board-edit 25/25, flicker 11/11; no console errors. Light and dark screenshots.
 - **Perf**, side by side with a Stage 4 build: warm ~124 ms vs ~120 (118–134), cold 127–159 vs 148–166 ms, page ~114 MB vs ~113 MB. New tab bundle 155 KB (was 145 KB); each widget is its own small chunk; ical.js (217 KB) loads only with Agenda.
+
+## Stage 6 — done (2026-11-19)
+
+- **Focus and productivity widgets (12):**
+  - **To-do**: several lists, due dates, repeating tasks (daily, weekdays, weekly, monthly; finishing one files a copy under Done and moves it to its next date), drag to reorder, a Done section that can clear itself after a day or a week.
+  - **Notes**, upgraded: several notes as tabs (named from their first line); Markdown shown formatted until you click in, with clickable task boxes and links. Old notes become the first tab.
+  - **Sticky note**: one note on accent-tinted paper.
+  - **Daily focus**: today's one thing, resets each day, past days listed when there's room.
+  - **One line a day**: a sentence per day, past days to scroll, and "a year ago".
+  - **Habit tracker**: streaks (and best streak), a heat-map grid for one habit or all, or a "this week" table.
+  - **Deadlines**: by due date, tagged and filterable by class; urgency as accent strength; publishes to Calendar.
+  - **Timetable**: weekly classes in settings; today (now and next) or the week with a now line; picks by size.
+  - **Kanban**: three columns, drag between them, a limit for the middle one.
+  - **Doodle pad**: pens in ink and the three accents, eraser, undo, clear; saved as points, so it redraws sharp and follows theme changes.
+  - **Reading list**: kept in main (`reading-list.json`); "Save to reading list" in the page menu (and "Save link to reading list" on links) and as a command (palette, shortcuts). Never from private windows.
+  - **Snippets**: click to copy, list or chips.
+- **Building blocks (8):**
+  - **Text and heading**, with {name}, {greeting}, {date}, {weekday}, {time}; shrinks to fit.
+  - **Image and photo frame**: one picture or a folder slideshow (copied set, served by vertex://bg), fit and focus, accent wash / duotone / black and white, caption.
+  - **Link buttons**: open a site, a set of tabs, or any Vertex command; four looks, three arrangements.
+  - **Divider** (solid, dashed, dotted, dots, fading; across or down; a label), **Spacer** (only visible while editing), **Shapes** (nine shapes with gradients, outline, rotation, slow turn, or the Vertex logo).
+  - **Group** and **Stack**: containers holding up to 8 widgets. Members stay whole widgets (own settings, style, data) and are drawn inside the container; Stack mounts only the one showing (tabs, dots, swipe, arrow keys, optional rotation, remembers its place).
+- **Board model:** `children` on Group / Stack, validated on every load (members must exist, belong to one container, not be containers). Grouping, ungrouping, removing, duplicating, copy/paste and moving to another board all keep containers whole. Pure helpers in `src/shared/widgets/groups.ts`.
+- **Edit mode:** Group and Stack buttons for a multi-selection, Ungroup on a container, a "Widgets inside" list in a container's settings, "Back to the container" from a member's panel.
+- **Widget API:** `ctx.members` (containers only), `defaultStyle` in the catalog (dividers and shapes start without a card), a `folder` settings field, a shared dialog helper (`lib-form.ts`).
+- **Fixed during checks:**
+  - User background images and Jump back in thumbnails never loaded: vertex://bg and vertex://thumb required a Referer that Electron doesn't send. Web pages are still kept out (security.ts cancels any vertex: subresource a web page asks for; checked).
+  - Calendar's deadline dots had the wrong class and were invisible (Stage 5).
+  - Shift+click didn't add to a selection in edit mode (focus selected the widget first).
+  - Stage 6 widget styles leaked onto other widgets (`.dl`, `.dragging`); all Stage 6 rules are now scoped to their widget.
+  - Notes task boxes lost their type in the sanitizer; HTML in notes now shows as text.
+  - Kanban and To-do lost the first letters typed right after adding an item.
+  - Logo shape overflowed short widgets; duotone came out nearly black; the labelled fading divider faded both ways.
+- **Checks:** lint, typecheck, 211 unit tests (35 new: groups, membership cleanup, repeat dates, due labels, streaks, urgency, timetable now/next, kanban moves, stroke thinning, fill-ins, slideshow order, tab sets, the reading list file).
+  - board-s6.cjs 65/65: every widget on two boards; Markdown rendering and safety; drag reorder; cross-column drag; doodle; clipboard; the reading list from a real page; a web page can't load vertex://bg; Group / Stack drawing and pausing; grouping, ungrouping, undo, duplicate and remove in edit mode; dark mode; gallery previews.
+
+- **Perf**, side by side with a Stage 5 build (2 runs each): warm ~135 ms vs ~130 (129–140 vs 125–143), cold 169–170 vs 158–161 ms, page ~115 MB vs ~113 MB. New tab bundle 170 KB (was 155 KB): Group / Stack support in the board and editor, the bigger catalog. Each new widget is its own chunk; Markdown (marked + DOMPurify) loads only with Notes. A few ms slower; Stage 10's performance pass should look at splitting the editor out of the new tab bundle.

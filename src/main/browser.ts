@@ -21,6 +21,7 @@ import { copyPassword, detectLogin, fillLogin, generateForPage, listLogins, page
 import type { Tab } from './tab'
 import { backupPayload, isBoardEditing, restoreBackup } from './widgets/boards'
 import { initWidgetDataIpc } from './widgets/dataipc'
+import { initReadingIpc } from './widgets/reading'
 import { permissionState, setWidgetPrompter } from './widgets/permissions'
 import { captureThumb, clearThumbs } from './widgets/thumbs'
 import { clearSiteTime, startSiteTime } from './widgets/stats'
@@ -145,7 +146,7 @@ export function initBrowser(): void {
       if (items.length) items.push({ id: "sep-ext", label: "", separator: true })
       ext.slice(0, 20).forEach((it, i) => items.push({ id: `ext:${i}`, label: String(it.label).slice(0, 80), disabled: !it.enabled }))
     }
-    const ctx: PageMenuContext = { tabId: tab.id, x: p.x, y: p.y, linkURL: p.linkURL, srcURL: p.srcURL, selectionText: p.selectionText, misspelledWord: p.misspelledWord, ext }
+    const ctx: PageMenuContext = { tabId: tab.id, x: p.x, y: p.y, linkURL: p.linkURL, linkText: p.linkText, srcURL: p.srcURL, selectionText: p.selectionText, misspelledWord: p.misspelledWord, ext }
     win.menuContext = ctx
     void win.openOverlay({ kind: 'menu', anchor: { x: view.x + p.x, y: view.y + p.y, width: 0, height: 0 }, payload: { menu: 'page', items } })
   }
@@ -162,6 +163,7 @@ export function initBrowser(): void {
 
   // Widget permissions use the same popup, next to the widget that asked.
   initWidgetDataIpc((wc) => BrowserWin.fromWebContents(wc)?.isPrivate ?? false)
+  initReadingIpc((wc) => BrowserWin.fromWebContents(wc)?.isPrivate ?? false)
   setWidgetPrompter(async ({ wc, widgetName, label, anchor, isPrivate }) => {
     const win = BrowserWin.fromWebContents(wc)
     if (!win) return null

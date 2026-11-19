@@ -9,12 +9,20 @@ import { validateSettings } from '@shared/widgets/schema'
 import type { Runtime } from '../runtime/runtime'
 import { accentEl, fieldRow, form, segmented, sliderEl, switchEl } from './form'
 import { toast } from './ui'
+import { containerOf, isContainer, memberIds, MAX_MEMBERS } from '@shared/widgets/groups'
 
 export interface PanelHost {
   rt: Runtime
   /** Change some instances as one undo step (`key` merges quick repeats). */
   update(ids: string[], fn: (w: WidgetInstance) => WidgetInstance, key: string): void
   onClose(): void
+  /** Group / Stack members: open one's panel, take it out, reorder, or put a board widget in. */
+  groups?: {
+    open(id: string, tab: 'settings' | 'style'): void
+    takeOut(containerId: string, id: string): void
+    move(containerId: string, id: string, delta: -1 | 1): void
+    put(containerId: string, id: string): void
+  }
 }
 
 const STYLE_CLIP = 'vx-style-clipboard'
@@ -65,9 +73,15 @@ export function openPanel(host: PanelHost, ids: string[], tab: 'settings' | 'sty
   if (tab === 'settings') body.append(settingsTab(host, first))
   else body.append(styleTab(host, list))
 
+  // A widget inside a Group or Stack links back to its container.
+  const parent = list.length === 1 ? containerOf(host.rt.board.widgets, first.id) : undefined
+  const back = parent && host.groups
+    ? h('button.pback', { type: 'button', title: 'Back to the container', onclick: () => host.groups!.open(parent.id, 'settings') }, h('span', { html: icons.back }), `In ${parent.style.title?.trim() || widgetDef(parent.type)?.name || 'Group'}`)
+    : null
   const el = h(
     'aside.wpanel',
     { role: 'dialog', 'aria-label': `${title} — ${tab}` },
+    back,
     h('header', h('div.ptitle', title), h('button.icon-btn', { type: 'button', title: 'Close (Esc)', 'aria-label': 'Close', html: icons.close, onclick: () => (closePanel(), host.onClose()) })),
     tabs,
     body
@@ -100,7 +114,39 @@ function settingsTab(host: PanelHost, w: WidgetInstance): HTMLElement {
   const f = form(def.settings, w.settings, (vals, key) => {
     host.update([w.id], (x) => ({ ...x, settings: validateSettings(def.settings, vals, false) }), `settings:${w.id}:${key}`)
   }, { instanceId: w.id })
-  return h('div', about, f)
+  return h('div', about, isContainer(w) && host.groups ? membersSection(host, w) : null, f)
+}
+
+/** Group / Stack: the widgets inside, each with its own settings, plus a way to put more in. */
+function membersSection(host: PanelHost, c: WidgetInstance): HTMLElement {
+  const g = host.groups!
+  const kids = (c.children ?? []).map((id) => host.rt.instance(id)).filter((w): w is WidgetInstance => !!w)
+  const name = (w: WidgetInstance) => w.style.title?.trim() || widgetDef(w.type)?.name || w.type
+  const btn = (label: string, icon: string, run: () => void, disabled = false) => h('button.icon-btn', { type: 'button', title: label, 'aria-label': label, html: icon, disabled, onclick: run })
+  const rows = kids.map((w, i) =>
+    h(
+      'div.pmember',
+      h('span.ic', { html: icons[(widgetDef(w.type)?.icon ?? 'square') as keyof typeof icons] ?? icons.square }),
+      h('button.pmname', { type: 'button', title: 'Settings', onclick: () => g.open(w.id, widgetDef(w.type)?.settings.length ? 'settings' : 'style') }, name(w)),
+      btn('Move up', icons.chevronUp, () => g.move(c.id, w.id, -1), i === 0),
+      btn('Move down', icons.chevronDown, () => g.move(c.id, w.id, 1), i === kids.length - 1),
+      btn('Style', icons.palette, () => g.open(w.id, 'style')),
+      btn('Take out (back onto the board)', icons.upload, () => g.takeOut(c.id, w.id))
+    )
+  )
+  // Widgets on the board that can go in (not containers, not already in one).
+  const inside = memberIds(host.rt.board.widgets)
+  const free = host.rt.board.widgets.filter((w) => !isContainer(w) && !inside.has(w.id))
+  const pick = h('select.input', { 'aria-label': 'Put a widget in' }, h('option', { value: '' }, kids.length >= MAX_MEMBERS ? `Full (${MAX_MEMBERS} widgets)` : 'Put a widget from the board in…'), ...free.map((w) => h('option', { value: w.id }, name(w)))) as HTMLSelectElement
+  pick.disabled = kids.length >= MAX_MEMBERS || !free.length
+  pick.addEventListener('change', () => pick.value && g.put(c.id, pick.value))
+  return h(
+    'div.pmembers',
+    h('div.plabel', 'Widgets inside'),
+    rows.length ? h('div.pmlist', ...rows) : h('p.wk-sub', 'Nothing inside yet. Put widgets in below, or select several on the board and choose Group or Stack.'),
+    pick,
+    h('p.wk-sub', 'Click a name for its settings. Remove the container with Ungroup (right-click it) to put everything back on the board.')
+  )
 }
 
 // ---------------- style ----------------

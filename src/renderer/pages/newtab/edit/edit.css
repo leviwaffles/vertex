@@ -252,3 +252,18 @@ svg.guides .gd { fill: var(--a-focus); }
 .board-panel .inline .input { flex: 1; min-width: 0; }
 .board-panel .sched .input.time { width: 110px; flex: none; }
 .board-panel select.input { width: 100%; }
+
+/* Group / Stack members in the settings panel */
+.pback { display: flex; align-items: center; gap: 6px; margin: 10px 12px 0; padding: 4px 8px; border: 0; border-radius: var(--radius-sm); background: var(--hover); color: var(--text-2); font: inherit; font-size: 11.5px; cursor: pointer; align-self: flex-start; }
+.pback:hover { color: var(--text); }
+.pback svg { width: 12px; height: 12px; }
+.pmembers { display: grid; gap: 8px; margin: 4px 0 16px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+.plabel { font-size: 11px; font-weight: var(--font-weight-strong); color: var(--text-2); text-transform: uppercase; letter-spacing: .06em; }
+.pmlist { display: grid; gap: 2px; }
+.pmember { display: flex; align-items: center; gap: 2px; padding: 2px 2px 2px 6px; border-radius: var(--radius-sm); }
+.pmember:hover { background: var(--hover); }
+.pmember .ic svg { width: 14px; height: 14px; color: var(--text-2); display: block; }
+.pmname { flex: 1; min-width: 0; text-align: left; border: 0; background: none; color: var(--text); font: inherit; font-size: 12.5px; padding: 4px 6px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pmname:hover { text-decoration: underline; }
+.pmember .icon-btn { width: 24px; height: 24px; }
+.pmember .icon-btn svg { width: 13px; height: 13px; }

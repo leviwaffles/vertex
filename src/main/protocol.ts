@@ -91,16 +91,23 @@ async function serveFile(file: string, extra: Record<string, string> = {}): Prom
 }
 
 const notFound = () => new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain' } })
+/** The request names a page that isn't Vertex's own (no Referer/Origin at all is normal here). */
+function fromWeb(request: Request): boolean {
+  const ref = request.headers.get('referer') || request.headers.get('origin') || request.referrer || ''
+  return ref !== '' && ref !== 'about:client' && !ref.startsWith('vertex://')
+}
+
 const forbidden = () => new Response('Forbidden', { status: 403, headers: { 'content-type': 'text/plain' } })
 
 async function handle(request: Request): Promise<Response> {
   const url = new URL(request.url)
   const host = url.hostname
 
-  // User background images: only internal Vertex pages may load them.
+  // User background images, photo sets and page thumbnails: Vertex pages only. That's enforced where
+  // the request starts (security.ts cancels any vertex: subresource a web page asks for), because
+  // requests reach this handler without a Referer. A request that does name a non-Vertex page is refused.
   if (host === 'bg') {
-    const ref = request.headers.get('referer') || request.headers.get('origin') || ''
-    if (!ref.startsWith('vertex://')) return forbidden()
+    if (fromWeb(request)) return forbidden()
     const file = safeJoin(dataPath('backgrounds'), url.pathname)
     if (!file || !fs.existsSync(file)) return notFound()
     return serveFile(file)
@@ -108,8 +115,7 @@ async function handle(request: Request): Promise<Response> {
 
   // Page thumbnails (Jump back in): Vertex pages only, like backgrounds.
   if (host === 'thumb') {
-    const ref = request.headers.get('referer') || request.headers.get('origin') || ''
-    if (!ref.startsWith('vertex://')) return forbidden()
+    if (fromWeb(request)) return forbidden()
     const file = thumbFile(url.pathname.replace(/^\/|\.jpg$/g, ''))
     if (!file || !fs.existsSync(file)) return notFound()
     return serveFile(file)

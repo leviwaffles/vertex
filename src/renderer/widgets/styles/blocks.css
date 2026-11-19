@@ -1,0 +1,121 @@
+/* Building blocks (stage 6): text, image, link buttons, divider, spacer, shapes, Group and Stack. */
+
+/* ---------- text ---------- */
+.wtext { --fit: 1; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.25; color: var(--text); max-height: 100%; }
+.wtext.k-display { font-size: calc(clamp(20px, min(60cqh, 11cqw), 96px) * var(--fit)); font-weight: 300; letter-spacing: -.02em; line-height: 1.05; }
+.wtext.k-heading { font-size: calc(clamp(15px, min(42cqh, 7cqw), 44px) * var(--fit)); font-weight: var(--font-weight-strong); letter-spacing: -.01em; line-height: 1.15; }
+.wtext.k-body { font-size: calc(13.5px * var(--fit)); line-height: 1.5; }
+.wtext.k-caption { font-size: calc(11.5px * var(--fit)); color: var(--text-2); letter-spacing: .02em; }
+.wtext.w-light { font-weight: 300; }
+.wtext.w-regular { font-weight: 400; }
+.wtext.w-bold { font-weight: 700; }
+.wtext.c-muted { color: var(--text-2); }
+.wtext.c-accent { color: var(--w-accent); }
+
+/* ---------- image ---------- */
+.wimage { --tint: var(--w-accent); position: relative; width: 100%; height: 100%; min-height: 0; overflow: hidden; border-radius: calc(var(--w-radius) - var(--w-pad) / 2); background: var(--hover); }
+.w .w-frame:has(.wimage) { overflow: hidden; }
+.wimage .ilayer { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity calc(var(--dur) * 4) var(--ease); user-select: none; }
+.wimage .ilayer.on { opacity: 1; }
+.wimage.fit-cover .ilayer { object-fit: cover; }
+.wimage.fit-contain .ilayer { object-fit: contain; }
+.wimage.fit-fill .ilayer { object-fit: fill; }
+.wimage.at-top .ilayer { object-position: 50% 0; }
+.wimage.at-bottom .ilayer { object-position: 50% 100%; }
+.wimage.at-left .ilayer { object-position: 0 50%; }
+.wimage.at-right .ilayer { object-position: 100% 50%; }
+.wimage.tint-mono .ilayer { filter: grayscale(1); }
+/* Accent wash: the picture's light and dark in the accent's hue. */
+.wimage.tint-accent { background: var(--tint); }
+.wimage.tint-accent .ilayer { filter: grayscale(1) contrast(1.05); mix-blend-mode: luminosity; }
+/* Duotone: the picture's darks become a deep shade of the accent and its lights a pale one. */
+.wimage.tint-duotone { isolation: isolate; background: #fff; }
+.wimage.tint-duotone .ilayer { filter: grayscale(1) contrast(1.1); }
+.wimage.tint-duotone::before, .wimage.tint-duotone::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+.wimage.tint-duotone::before { background: color-mix(in srgb, var(--tint) 35%, #fff); mix-blend-mode: multiply; }
+.wimage.tint-duotone::after { background: color-mix(in srgb, var(--tint) 75%, #000); mix-blend-mode: lighten; }
+.wimage .icap { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 10px 8px; font-size: 12px; color: #fff; background: linear-gradient(transparent, rgba(0,0,0,.55)); z-index: 1; }
+.wimage .icap[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .wimage .ilayer { transition: none; } }
+
+/* ---------- link buttons ---------- */
+.wlinks { --b: var(--w-accent); --on-b: var(--w-on-accent, #fff); display: flex; flex-wrap: wrap; gap: 8px; align-content: center; height: 100%; min-height: 0; }
+.wlinks.lay-column { flex-direction: column; flex-wrap: nowrap; align-content: stretch; justify-content: center; }
+.wlinks.lay-fill { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); grid-auto-rows: 1fr; align-content: stretch; }
+.w.align-center .wlinks { justify-content: center; }
+.w.align-end .wlinks { justify-content: flex-end; }
+.wlinks .lbtn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 32px; padding: 0 14px; border-radius: max(6px, calc(var(--w-radius) - 2px)); border: 1.5px solid transparent; font: inherit; font-size: 12.5px; cursor: pointer; text-decoration: none !important; white-space: nowrap; min-width: 0; transition: filter var(--dur) var(--ease), background var(--dur) var(--ease); }
+.wlinks .lbtn .lt { overflow: hidden; text-overflow: ellipsis; }
+.wlinks .lbtn .ic svg { width: 14px; height: 14px; display: block; }
+.wlinks.lay-fill .lbtn { height: 100%; }
+.look-filled .lbtn { background: var(--b); color: var(--on-b); }
+.look-filled .lbtn:hover { filter: brightness(1.07); }
+.look-soft .lbtn { background: color-mix(in srgb, var(--b) 16%, transparent); color: var(--text); }
+.look-soft .lbtn:hover { background: color-mix(in srgb, var(--b) 26%, transparent); }
+.look-outline .lbtn { border-color: var(--b); color: var(--text); background: transparent; }
+.look-outline .lbtn:hover { background: color-mix(in srgb, var(--b) 10%, transparent); }
+.look-text .lbtn { color: var(--b); background: transparent; padding: 0 4px; min-height: 24px; }
+.look-text .lbtn:hover { text-decoration: underline !important; }
+.wlinks .lbtn:focus-visible { outline: 2px solid var(--b); outline-offset: 2px; }
+
+/* ---------- divider ---------- */
+.wdiv { --dc: var(--w-accent); --dt: 2px; display: flex; align-items: center; gap: 10px; width: 100%; height: 100%; }
+.wdiv.v { flex-direction: column; }
+.wdiv .dl { flex: 1; display: block; }
+.wdiv.h .dl { border-top: var(--dt) solid var(--dc); }
+.wdiv.v .dl { border-left: var(--dt) solid var(--dc); align-self: center; }
+.wdiv.h.dashed .dl { border-top-style: dashed; }
+.wdiv.v.dashed .dl { border-left-style: dashed; }
+.wdiv.h.dotted .dl { border-top-style: dotted; }
+.wdiv.v.dotted .dl { border-left-style: dotted; }
+.wdiv.dots .dl { border: 0 !important; background: radial-gradient(circle, var(--dc) calc(var(--dt) * 1.2), transparent calc(var(--dt) * 1.2 + .5px)) center / calc(var(--dt) * 6) calc(var(--dt) * 6) round no-repeat; height: calc(var(--dt) * 6); }
+.wdiv.v.dots .dl { background-repeat: no-repeat round; width: calc(var(--dt) * 6); height: auto; align-self: stretch; }
+.wdiv.h.fade .dl { border: 0; height: var(--dt); background: linear-gradient(90deg, transparent, var(--dc), transparent); }
+/* With a label, each half fades away from it. */
+.wdiv.h.fade .dl:first-child:not(:last-child) { background: linear-gradient(90deg, transparent, var(--dc)); }
+.wdiv.h.fade .dlab + .dl { background: linear-gradient(90deg, var(--dc), transparent); }
+.wdiv.v.fade .dl { border: 0; width: var(--dt); background: linear-gradient(transparent, var(--dc), transparent); align-self: stretch; height: auto; }
+.wdiv.v .dl { width: 0; }
+.wdiv .dlab { font-size: 11px; color: var(--text-2); text-transform: uppercase; letter-spacing: .1em; white-space: nowrap; flex: none; }
+
+/* ---------- spacer: only seen while editing ---------- */
+.wspacer { height: 100%; display: none; place-items: center; border: 1.5px dashed color-mix(in srgb, var(--text) 25%, transparent); border-radius: 6px; background: repeating-linear-gradient(45deg, transparent 0 6px, color-mix(in srgb, var(--text) 5%, transparent) 6px 12px); font-size: 10.5px; color: var(--text-2); text-transform: uppercase; letter-spacing: .08em; }
+.board-editing .wspacer { display: grid; }
+/* Whatever its style, a spacer's card stays invisible outside edit mode. */
+html:not(.board-editing) section.w[data-type=spacer] > .w-frame  { visibility: hidden; }
+
+/* ---------- shapes ---------- */
+.wshape { --rot: 0deg; width: 100%; height: 100%; display: grid; place-items: center; min-height: 0; }
+.wshape svg { width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); display: block; transform: rotate(var(--rot)); overflow: visible; }
+.wshape .pill { width: 100%; height: 100%; border-radius: 999px; display: block; box-sizing: border-box; }
+.wshape.logo svg { transform: none; }
+.wshape.spin svg { animation: wshape-spin 40s linear infinite; }
+@keyframes wshape-spin { from { transform: rotate(var(--rot)); } to { transform: rotate(calc(var(--rot) + 360deg)); } }
+@media (prefers-reduced-motion: reduce) { .wshape.spin svg { animation: none; } }
+
+/* ---------- Group & Stack ---------- */
+section.w.w-member  { position: relative; left: auto; top: auto; width: auto; height: auto; min-width: 0; min-height: 0; transition: none; }
+section.w.w-member[hidden]  { display: none; }
+/* One shared card: members sit on the container's surface. */
+.wgroup > .w-member > .w-frame, .wstack .sdeck > .w-member > .w-frame { background: transparent; box-shadow: none; backdrop-filter: none; border-color: transparent; padding: 4px; animation: none; }
+.wgroup { --gap: 8px; display: flex; gap: var(--gap); height: 100%; min-height: 0; }
+.wgroup > * { flex: 1 1 0; min-width: 0; min-height: 0; }
+.wgroup.row { flex-direction: row; }
+.wgroup.column { flex-direction: column; }
+.wgroup.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); grid-auto-rows: 1fr; }
+.wgroup.lines.row > * + * { border-left: 1px solid var(--border); padding-left: var(--gap); }
+.wgroup.lines.column > * + * { border-top: 1px solid var(--border); padding-top: var(--gap); }
+.gsample { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 6px; background: var(--hover); padding: 8px; }
+.gsample b { font-size: 22px; font-weight: 300; color: var(--w-accent); }
+.wstack { display: flex; flex-direction: column; gap: 6px; height: 100%; min-height: 0; }
+.wstack.dots { flex-direction: column-reverse; }
+.wstack .snav { display: flex; gap: 2px; flex: none; overflow-x: auto; scrollbar-width: none; touch-action: pan-y; }
+.wstack.dots .snav { justify-content: center; gap: 6px; padding: 2px 0; }
+.wstack .stab { border: 0; background: transparent; color: var(--text-2); font: inherit; font-size: 11.5px; padding: 3px 9px; border-radius: var(--radius-sm); cursor: pointer; white-space: nowrap; flex: none; }
+.wstack .stab:hover { color: var(--text); background: var(--hover); }
+.wstack .stab.on { color: var(--text); background: var(--hover); box-shadow: inset 0 -2px 0 var(--w-accent); }
+.wstack .sdot { width: 7px; height: 7px; padding: 0; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--text) 25%, transparent); cursor: pointer; transition: width var(--dur) var(--ease); }
+.wstack .sdot.on { width: 18px; border-radius: 4px; background: var(--w-accent); }
+.wstack .stab:focus-visible, .wstack .sdot:focus-visible { outline: 2px solid var(--w-accent); outline-offset: 1px; }
+.wstack .sdeck { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.wstack .sdeck > * { flex: 1; min-height: 0; }
