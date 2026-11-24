@@ -23,6 +23,7 @@ import type { Tab } from './tab'
 import { backupPayload, isBoardEditing, restoreBackup } from './widgets/boards'
 import { initWidgetDataIpc } from './widgets/dataipc'
 import { initReadingIpc } from './widgets/reading'
+import { initCustomIpc } from './widgets/custom'
 import { permissionState, setWidgetPrompter } from './widgets/permissions'
 import { captureThumb, clearThumbs } from './widgets/thumbs'
 import { clearSiteTime, startSiteTime } from './widgets/stats'
@@ -167,6 +168,7 @@ export function initBrowser(): void {
   // The Tuner's microphone: only after you allowed it in Vertex's widget permission prompt.
   setNewTabMicGate(() => widgetHas('tuner', 'microphone'))
   initReadingIpc((wc) => BrowserWin.fromWebContents(wc)?.isPrivate ?? false)
+  initCustomIpc()
   setWidgetPrompter(async ({ wc, widgetName, label, anchor, isPrivate }) => {
     const win = BrowserWin.fromWebContents(wc)
     if (!win) return null

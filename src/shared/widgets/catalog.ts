@@ -9,6 +9,7 @@ import { FOCUS_WIDGETS } from './catalog-focus'
 import { BLOCK_WIDGETS } from './catalog-blocks'
 import { INFO_WIDGETS } from './catalog-info'
 import { TOOL_WIDGETS } from './catalog-tools'
+import { CUSTOM_WIDGETS } from './catalog-custom'
 import type { WidgetStyle } from './model'
 
 export type WidgetCategory = 'time' | 'focus' | 'browser' | 'info' | 'tools' | 'ai' | 'blocks' | 'fun'
@@ -233,7 +234,7 @@ const logo: WidgetDef = {
   multi: true
 }
 
-export const CATALOG: WidgetDef[] = [clock, search, pinned, notes, recent, greeting, logo, ...TIME_WIDGETS, ...BROWSER_WIDGETS, ...FOCUS_WIDGETS, ...INFO_WIDGETS, ...TOOL_WIDGETS, ...BLOCK_WIDGETS]
+export const CATALOG: WidgetDef[] = [clock, search, pinned, notes, recent, greeting, logo, ...TIME_WIDGETS, ...BROWSER_WIDGETS, ...FOCUS_WIDGETS, ...INFO_WIDGETS, ...TOOL_WIDGETS, ...BLOCK_WIDGETS, ...CUSTOM_WIDGETS]
 
 const byType = new Map(CATALOG.map((d) => [d.type, d]))
 export const widgetDef = (type: string): WidgetDef | undefined => byType.get(type)

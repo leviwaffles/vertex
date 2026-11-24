@@ -530,6 +530,14 @@ function applyContext(next: AiContext): void {
 vx.on('ai', (ev: AiEvent) => {
   if (ev.type === 'context') return applyContext(ev.ctx)
   if (ev.type === 'focus') return input.focus()
+  if (ev.type === 'ask') {
+    // From the new tab's Ask widget: the question goes in the box; you still press Send.
+    input.value = ev.text
+    autosize()
+    input.focus()
+    input.setSelectionRange(input.value.length, input.value.length)
+    return
+  }
   if (!ctx || ev.tabId !== ctx.tabId) return // a background tab's answer: it shows when you switch back
   const m = ctx.messages.find((x) => x.id === ev.id)
   if (!m) return

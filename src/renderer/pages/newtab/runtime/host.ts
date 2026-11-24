@@ -275,6 +275,7 @@ export class WidgetHost {
         if (this.preview) throw new Error('Not in previews')
         return (await vx.invoke('wsys', id, op, args)) as T
       },
+      approved: () => this.inst.approved === true,
       open: (url, newTab) => {
         if (this.preview) return
         if (newTab) void vx.invoke('tab.open', url, { background: true })
@@ -322,8 +323,15 @@ export class WidgetHost {
   update(next: WidgetInstance): void {
     const settingsChanged = JSON.stringify(next.settings) !== JSON.stringify(this.inst.settings)
     const styleChanged = JSON.stringify(next.style) !== JSON.stringify(this.inst.style)
+    const approvalChanged = !!next.approved !== !!this.inst.approved
     this.inst = next
     if (styleChanged) this.applyStyle()
+    // Approving (or un-approving) custom code restarts the widget.
+    if (approvalChanged && this.ctx) {
+      this.ctx.settings = this.def ? validateSettings(this.def.settings, next.settings) : next.settings
+      void this.reload()
+      return
+    }
     if (settingsChanged && this.ctx && this.mounted) {
       this.ctx.settings = this.def ? validateSettings(this.def.settings, next.settings) : next.settings
       if (this.handle?.update) this.safe(() => this.handle!.update!())

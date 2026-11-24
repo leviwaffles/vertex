@@ -14,7 +14,7 @@ Read this first when resuming. Design: `WIDGETS.md`. Stages are done strictly in
 | 5 Widgets: Time + Browser | done |
 | 6 Widgets: Focus/Productivity + Building blocks | done |
 | 7 Widgets: Info + Tools | done |
-| 8 Widgets: Custom data, Custom code, Embed, AI, Fun | not started |
+| 8 Widgets: Custom data, Custom code, Embed, AI, Fun | done |
 | 9 Palette actions, board overlay, notifications, peek | not started |
 | 10 Performance, accessibility, security review, e2e, docs | not started |
 
@@ -43,10 +43,11 @@ Read this first when resuming. Design: `WIDGETS.md`. Stages are done strictly in
 - Jump back in only has thumbnails for pages loaded since Stage 5 (taken a couple of seconds after a page loads, never in private windows).
 - Site time is sampled every 5 s (the focused window's active page, skipped when idle for 2 min). It starts only after a widget is allowed to use it.
 - System info (`sysinfo.ts`) and media controls (`media.ts`) arrived with their widgets in Stage 7; site time, notifications and focus blocks in Stage 5.
-- The widget box (vertex://widgetbox) has its runner, protocol and board-side bridge; the Custom code widget that uses it is Stage 8.
+- Custom code (Stage 8) runs in vertex://widgetbox. Its editor is the widget's settings panel (HTML / CSS / JavaScript code boxes); the widget restarts as you type, which is the live preview. There is no separate preview pane.
 - The Image widget's folder slideshow copies up to 100 photos (600 MB) into Vertex's data folder; choose the folder again to pick up new photos. Old copies aren't cleaned up yet when a widget is removed (Stage 10).
 - Notes shows HTML typed into a note as text (Markdown only).
-- Embed, Custom data and Custom code (also building blocks) are Stage 8, as planned. The AI "Ask" widget is Stage 8 too.
+- Embed: the new tab may now frame web pages (CSP frame-src https: http:), each in a sandboxed frame without top navigation, downloads or device features; Vertex pages and local files still can't be framed. Sites that refuse framing (X-Frame-Options / frame-ancestors, checked without cookies) get a message and an "Open in a new tab" button. A site that only refuses for signed-in users may still show its own error inside the frame.
+- Embedded pages use your normal session (cookies), like the page would in a tab; Embed is "personal", so it's hidden in private windows by default.
 - Media controls: only <video>/<audio> in the page itself (not cross-origin iframes, Web Audio-only or seek-locked DRM players); "skip" seeks ±5–30 s because next/previous track can't be reached from outside a page; titles come from the tab; private windows and sleeping tabs are left out; only tabs that played sound in the last 30 minutes are checked.
 - Feed cards show no images (the new tab loads nothing from the web directly).
 - The Tuner was checked for the microphone gate and pitch math (synthetic tones); not with a real instrument.
@@ -221,4 +222,20 @@ Read this first when resuming. Design: `WIDGETS.md`. Stages are done strictly in
   - board-s7.cjs 52/52: every widget on two boards; real Open-Meteo, Wikimedia, Frankfurter and dictionary calls; RSS and Atom from a local server (images, scripts and javascript: links stripped); calculator keyboard; system monitor from main; QR; metronome beats and tap tempo; ambient levels saved; microphone refused before the grant and allowed after, camera refused; media controls pause and skip a real playing tab; dark mode; gallery previews.
   - board-s6 65/65, board-s5 40/40, board-s4 35/35, board-s3 42/42, board-edit 25/25, flicker 11/11; no console errors.
 - **Perf**, side by side with a Stage 6 build (2 runs each): warm ~130 ms vs ~125 (125–138 vs 118–131), cold 158–163 vs 165–171 ms, page ~115 MB vs ~113 MB. New tab bundle 174 KB (was 171 KB); every new widget is its own chunk.
+
+## Stage 8 — done (2026-11-24)
+
+- **Embed:** any web page in a sandboxed frame (its own origin, scripts optional, forms and popups as real tabs; no top navigation, downloads, camera or microphone), reload interval, zoom 25–200 %, crop to a region. Main checks framing headers first (`embed.check`, no cookies) and shows a friendly message for sites that refuse.
+- **Custom data:** a JSON address on an interval, a value by path (`a.b[0].c`, `["odd key"]`; no prototype keys), shown as a big number, text, list (a field from each item), sparkline (history kept) or gauge; label, prefix / suffix, decimals, warning and alert thresholds (higher or lower is bad). Optional API key (safeStorage, never exported, sent only to the address's own site) as a Bearer header, a named header or a query parameter.
+- **Custom code:** HTML / CSS / JavaScript composed into one script for the widget box (strings JSON-encoded), run as an async function with `vertex` (root, settings, storage, fetch to the sites listed in its settings, open, on theme / resize / settings). A `code` settings field (monospace, Tab indents) is the editor; edits restart the box after 350 ms. Export / import as one `.vxwidget` file (validated in main; importing replaces the code and switches it off). Code that arrives in any import (board file, share code, .vxwidget) stays off until you review it (the sites it may reach, the code) and turn it on; code you add yourself is on.
+- **Ask AI:** a question box and quick prompts; `ai.ask` opens the AI panel with the text in its box (a new `ask` panel event). Nothing is sent until you press Send; private windows follow the panel's own rule.
+- **Fun:** 2048 (arrows / WASD / swipe, accent-tinted tiles, game and best score saved), Snake (canvas, arrows / WASD / swipe, Space pauses, wrap or solid walls, best score saved), Constellation (points in your accents that link up, react to the mouse — pull, push or link — and scatter on click; still when Windows asks for less motion).
+- **Platform:** `ctx.approved()`; approving restarts the widget. Main: `updateInstance` (validated like a board put), `board.approve`, `wcode.export` / `wcode.import`, `embed.check`, `ai.ask` (all new-tab-only). Shared `codefile.ts` (file validation, framing headers).
+- **All six starters and every planned widget category now exist.**
+- **Fixed during checks:** the gauge hid its number at 2 rows; 2048's strong tiles were dark-on-dark in dark mode; Snake said "click to start" after a pause.
+- **Earlier checks updated:** board-s4 expected the new tab to refuse all web frames; it now checks that Vertex pages and local files can't be framed, and that a widget box still can't navigate away (now refused outright, so one load instead of an error page).
+- **Checks:** lint, typecheck, 264 unit tests (21 new: framing headers, .vxwidget validation, approval dropped on import, code composition, box messages, value paths incl. prototype keys, thresholds, zoom / crop, 2048 and Snake rules, constellation forces).
+  - board-s8.cjs 39/39: a framable page and a refusing one; the embedded page can't navigate or read the new tab; zoom and crop; custom data with a key sent as a header, warning color, gauge, list, key absent from board data; imported code off → review → on; the box fetches its listed site but not others, has no bridge or direct network, keeps storage; live edit through the settings panel; import from a file switches it off again; Ask fills the AI panel without sending; 2048 and Snake by keyboard; constellation draws and follows the mouse; gallery previews; your own Custom code starts on.
+  - board-s7 52/52, board-s6 65/65, board-s5 40/40, board-s4 35/35, board-s3 42/42, board-edit 25/25, flicker 11/11; no console errors (two deliberate attack attempts in board-s8 produce expected browser block messages, filtered by exact text).
+- **Perf**, side by side with a Stage 7 build: warm ~132 ms vs ~130 (one 154 ms run discarded as an outlier after two more runs), cold 162–182 vs 154–165 ms, page ~115 MB either way. New tab bundle 176 KB (was 174 KB).
 

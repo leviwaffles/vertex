@@ -405,6 +405,8 @@ export type AiEvent =
   | { type: 'done'; tabId: number; id: string; stopped?: boolean }
   | { type: 'error'; tabId: number; id: string; error: AiError }
   | { type: 'focus' }
+  /** A question from the new tab's Ask widget: fill the box, don't send. */
+  | { type: 'ask'; text: string }
 
 export interface HistoryEntry {
   id: number
