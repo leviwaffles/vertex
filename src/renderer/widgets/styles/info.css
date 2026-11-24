@@ -1,0 +1,108 @@
+/* Info widgets (stage 7). Every rule is scoped to its widget's root class. */
+
+/* weather symbols, shared */
+.wwx .wicon svg, .waq .wicon svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.wwx svg.wx { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.wwx svg.wx .sn circle { fill: var(--a-widgetHighlight); stroke: none; }
+.wwx svg.wx .sn line { stroke: var(--a-widgetHighlight); stroke-width: 1.6; }
+.wwx svg.wx .mn { fill: color-mix(in srgb, var(--a-widgetHighlight) 70%, var(--text)); }
+.wwx svg.wx .cl { fill: color-mix(in srgb, var(--text) 14%, var(--surface)); stroke: color-mix(in srgb, var(--text) 45%, transparent); stroke-width: 1.2; }
+.wwx svg.wx .rn line, .wwx svg.wx .fg line { stroke: var(--a-widgetData); stroke-width: 1.6; }
+.wwx svg.wx .sw circle { fill: var(--a-widgetData); }
+.wwx svg.wx .bt { stroke: var(--a-widgetHighlight); stroke-width: 1.6; }
+
+/* ---------- weather ---------- */
+.wwx { display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; justify-content: center; }
+.wwx .wnow { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center; }
+.wwx .wnow > .wicon { width: clamp(28px, min(24cqh, 16cqw), 64px); height: clamp(28px, min(24cqh, 16cqw), 64px); grid-row: span 2; }
+.wwx .wbig { display: flex; align-items: baseline; gap: 8px; min-width: 0; flex-wrap: wrap; }
+.wwx .wtemp { font-size: clamp(20px, min(26cqh, 14cqw), 52px); font-weight: 300; line-height: 1; color: var(--w-accent); font-variant-numeric: tabular-nums; }
+.wwx .wdesc { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.wwx .wmeta { grid-column: 2; }
+.wwx .whours { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; flex: none; }
+.wwx .wh { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 42px; font-size: 12px; padding: 4px 0; border-radius: var(--radius-sm); }
+.wwx .wicon.s { width: 22px; height: 22px; display: block; }
+.wwx .wrain { font-size: 10px; color: var(--a-widgetData); min-height: 12px; }
+.wwx .wdays { display: flex; flex-direction: column; min-height: 0; flex: 1; overflow: hidden; }
+/* The seven days share the height (each at least 16px). */
+.wwx .wd { display: grid; grid-template-columns: 52px 20px 34px 1fr 34px; align-items: center; gap: 8px; font-size: 12px; flex: 1 1 0; min-height: 16px; max-height: 30px; }
+.wwx .wd .wicon.s { width: 18px; height: 18px; }
+.wwx .wd .lo { color: var(--text-2); text-align: right; }
+.wwx .wrange { position: relative; height: 5px; border-radius: 3px; background: var(--hover); }
+.wwx .wrange i { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: linear-gradient(90deg, var(--a-widgetData), var(--a-widgetHighlight)); }
+.wwx.show-now .wnow { grid-template-rows: auto; }
+
+/* ---------- air quality ---------- */
+.waq { display: flex; flex-direction: column; gap: 8px; height: 100%; justify-content: center; min-height: 0; }
+.waq .aqmain { display: flex; align-items: center; gap: 12px; }
+.waq .aqv { min-width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center; font-size: 20px; font-weight: var(--font-weight-strong); color: #fff; font-variant-numeric: tabular-nums; padding: 0 6px; }
+.waq .aqv.l0 { background: #3f9e5a; }
+.waq .aqv.l1 { background: #8fb83a; }
+.waq .aqv.l2 { background: #d9a520; }
+.waq .aqv.l3 { background: #d9682a; }
+.waq .aqv.l4 { background: #b8323a; }
+.waq .aqv.l5 { background: #6d2b6f; }
+.waq .aqb { font-weight: var(--font-weight-strong); font-size: 14px; }
+.waq .aqrow { display: flex; gap: 16px; }
+.waq .aqi { display: flex; flex-direction: column; }
+.waq .aqi b { font-size: 15px; font-variant-numeric: tabular-nums; }
+@container w (max-height: 110px) { .waq .aqrow, .waq .aqpol { display: none; } }
+
+/* ---------- feed ---------- */
+.wfeed { display: flex; flex-direction: column; gap: 6px; height: 100%; min-height: 0; }
+.wfeed .fitems { gap: 1px; }
+.wfeed .fitem { display: flex; gap: 8px; align-items: flex-start; padding: 6px; border-radius: var(--radius-sm); color: var(--text); text-decoration: none !important; }
+.wfeed .fitem:hover { background: var(--hover); }
+.wfeed .fdot { width: 6px; height: 6px; border-radius: 50%; background: var(--w-accent); flex: none; margin-top: 6px; }
+.wfeed .fitem.read .fdot { background: transparent; }
+.wfeed .fitem.read .ft { color: var(--text-2); }
+.wfeed .fbody { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.wfeed .ft { font-size: 12.5px; line-height: 1.35; }
+.wfeed.compact .ft { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wfeed .fs { font-size: 12px; color: var(--text-2); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.wfeed.cards .fitems { gap: 6px; }
+.wfeed.cards .fitem { background: color-mix(in srgb, var(--hover) 60%, transparent); padding: 8px 10px; }
+.wfeed .warn { padding: 6px; }
+
+/* ---------- daily line ---------- */
+.wline { margin: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; height: 100%; min-height: 0; }
+.wline blockquote { margin: 0; font-size: clamp(13px, min(13cqh, 4.6cqw), 22px); line-height: 1.4; overflow: hidden; }
+.wline.it blockquote { font-style: italic; }
+.w.align-center .wline { align-items: center; text-align: center; }
+
+/* ---------- word of the day ---------- */
+.wword { display: flex; flex-direction: column; gap: 4px; justify-content: center; height: 100%; min-height: 0; }
+.wword .wwhead { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.wword .wwrd { font-size: clamp(16px, min(20cqh, 8cqw), 30px); font-weight: var(--font-weight-strong); color: var(--w-accent); }
+.wword .wpos { font-style: italic; }
+.wword .wmean { font-size: 13px; line-height: 1.45; }
+.wword .wex { font-style: italic; }
+@container w (max-height: 90px) { .wword .wex { display: none; } }
+
+/* ---------- on this day ---------- */
+.wotd { display: flex; flex-direction: column; gap: 6px; height: 100%; min-height: 0; }
+.wotd .otd { display: grid; grid-template-columns: 44px 1fr; gap: 8px; padding: 5px 6px; border-radius: var(--radius-sm); color: var(--text); text-decoration: none !important; font-size: 12.5px; line-height: 1.4; }
+.wotd a.otd:hover { background: var(--hover); }
+.wotd .oty { color: var(--w-accent); font-weight: var(--font-weight-strong); }
+
+/* ---------- currency ---------- */
+.wcur { display: flex; flex-direction: column; gap: 6px; justify-content: center; height: 100%; min-height: 0; }
+.wcur .crow { display: flex; align-items: center; gap: 4px; }
+.wcur .camt { width: 90px; flex: 1; min-width: 60px; }
+.wcur .csel { width: 72px; flex: none; }
+.wcur .cres { font-size: clamp(16px, min(22cqh, 9cqw), 30px); font-weight: 300; color: var(--w-accent); font-variant-numeric: tabular-nums; }
+.wcur .cextra { display: flex; flex-wrap: wrap; gap: 4px 12px; font-variant-numeric: tabular-nums; }
+@container w (max-height: 110px) { .wcur .cextra, .wcur .cdate { display: none; } }
+
+/* ---------- dictionary ---------- */
+.wdict { display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; }
+.wdict .dform { display: flex; gap: 4px; flex: none; }
+.wdict .dform .wk-input { flex: 1; }
+.wdict .dout { overflow-y: auto; min-height: 0; flex: 1; font-size: 12.5px; line-height: 1.45; scrollbar-width: thin; }
+.wdict .dhead { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+.wdict .dword { font-size: 17px; color: var(--w-accent); }
+.wdict .dmean { margin-bottom: 8px; }
+.wdict .dpos { font-style: italic; }
+.wdict ol { margin: 2px 0 0; padding-left: 18px; }
+.wdict li { margin-bottom: 3px; }
+.wdict .dex { font-style: italic; }

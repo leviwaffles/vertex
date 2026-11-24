@@ -15,6 +15,8 @@ import { hasThumb, thumbId } from './thumbs'
 import { cancel, schedule, show } from './notify'
 import { focusBlockState, setFocusBlock } from './focusblock'
 import { suggest } from '../palette'
+import { sysStats } from './sysinfo'
+import { mediaAct, mediaList } from './media'
 
 const isPrivate = (wc: WebContents) => BrowserWin.fromWebContents(wc)?.isPrivate ?? false
 const str = (x: unknown, max = 200) => (typeof x === 'string' ? x.slice(0, max) : '')
@@ -102,6 +104,14 @@ const OPS: Record<WsysOp, Op> = {
   'workspace.switch': {
     perm: null,
     run: (c, [id]) => BrowserWin.fromWebContents(c.wc)?.switchWorkspace(str(id, 64))
+  },
+  'system.stats': { perm: 'system', run: () => sysStats() },
+  'media.list': { perm: 'tabs', personal: true, empty: [], run: () => mediaList() },
+  'media.act': {
+    perm: 'tabs',
+    personal: true,
+    empty: false,
+    run: (_c, [tabId, act, arg]) => mediaAct(num(tabId), (['toggle', 'seek', 'mute', 'focus'] as const).find((a) => a === act) ?? 'focus', num(arg))
   }
 }
 

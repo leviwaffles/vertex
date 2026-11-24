@@ -319,6 +319,9 @@ export type WsysOp =
   | 'focus.state'
   | 'workspace.switch'
   | 'suggest'
+  | 'system.stats'
+  | 'media.list'
+  | 'media.act'
 
 /** A place from city search (Open-Meteo geocoding). */
 export interface GeoPlace {

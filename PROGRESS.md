@@ -13,7 +13,7 @@ Read this first when resuming. Design: `WIDGETS.md`. Stages are done strictly in
 | 4 Data layer: fetch, permissions, scheduler, storage, sandbox | done |
 | 5 Widgets: Time + Browser | done |
 | 6 Widgets: Focus/Productivity + Building blocks | done |
-| 7 Widgets: Info + Tools | not started |
+| 7 Widgets: Info + Tools | done |
 | 8 Widgets: Custom data, Custom code, Embed, AI, Fun | not started |
 | 9 Palette actions, board overlay, notifications, peek | not started |
 | 10 Performance, accessibility, security review, e2e, docs | not started |
@@ -42,15 +42,18 @@ Read this first when resuming. Design: `WIDGETS.md`. Stages are done strictly in
 - Downloads and Jump back in use the "history" permission; Open tabs uses "tabs"; Browsing receipt and Usage chart use "tracking". Each asks once.
 - Jump back in only has thumbnails for pages loaded since Stage 5 (taken a couple of seconds after a page loads, never in private windows).
 - Site time is sampled every 5 s (the focused window's active page, skipped when idle for 2 min). It starts only after a widget is allowed to use it.
-- System info and media controls (WIDGETS.md › Data layer) arrive with their widgets in Stage 7. Site time, notifications and focus blocks were built in Stage 5.
+- System info (`sysinfo.ts`) and media controls (`media.ts`) arrived with their widgets in Stage 7; site time, notifications and focus blocks in Stage 5.
 - The widget box (vertex://widgetbox) has its runner, protocol and board-side bridge; the Custom code widget that uses it is Stage 8.
 - The Image widget's folder slideshow copies up to 100 photos (600 MB) into Vertex's data folder; choose the folder again to pick up new photos. Old copies aren't cleaned up yet when a widget is removed (Stage 10).
 - Notes shows HTML typed into a note as text (Markdown only).
-- Embed, Custom data and Custom code (also building blocks) are Stage 8, as planned.
+- Embed, Custom data and Custom code (also building blocks) are Stage 8, as planned. The AI "Ask" widget is Stage 8 too.
+- Media controls: only <video>/<audio> in the page itself (not cross-origin iframes, Web Audio-only or seek-locked DRM players); "skip" seeks ±5–30 s because next/previous track can't be reached from outside a page; titles come from the tab; private windows and sleeping tabs are left out; only tabs that played sound in the last 30 minutes are checked.
+- Feed cards show no images (the new tab loads nothing from the web directly).
+- The Tuner was checked for the microphone gate and pitch math (synthetic tones); not with a real instrument.
 
 - Edit mode is off in private windows (personal widgets are hidden there, so the layout would be edited half-blind). The right-click menu still works.
 - Narrow windows (<760 px) halve every widget's width unless the board has a hand-placed narrow layout (edit it with the Narrow preview).
-- Starters Focus, Dashboard and Studio are hidden until their widgets exist (Stages 7–8); Student is available from Stage 6.
+- All six starters are available from Stage 7.
 - Pinned widgets are clamped inside the window, so a pinned widget placed far down a long board shows at the bottom edge.
 - A board scrolled very far (past ~30000 px / device scale) switches parallax and scroll backgrounds to fixed, a Chromium layer-size limit.
 - Off-screen test windows won't shrink below ~860 px; narrow layout is checked with device emulation on the tab instead.
@@ -201,3 +204,21 @@ Read this first when resuming. Design: `WIDGETS.md`. Stages are done strictly in
   - board-s6.cjs 65/65: every widget on two boards; Markdown rendering and safety; drag reorder; cross-column drag; doodle; clipboard; the reading list from a real page; a web page can't load vertex://bg; Group / Stack drawing and pausing; grouping, ungrouping, undo, duplicate and remove in edit mode; dark mode; gallery previews.
 
 - **Perf**, side by side with a Stage 5 build (2 runs each): warm ~135 ms vs ~130 (129–140 vs 125–143), cold 169–170 vs 158–161 ms, page ~115 MB vs ~113 MB. New tab bundle 170 KB (was 155 KB): Group / Stack support in the board and editor, the bigger catalog. Each new widget is its own chunk; Markdown (marked + DOMPurify) loads only with Notes. A few ms slower; Stage 10's performance pass should look at splitting the editor out of the new tab bundle.
+
+## Stage 7 — done (2026-11-24)
+
+- **APIs checked 2026-11-24, all free and keyless:** Open-Meteo forecast and air quality (free for non-commercial use), Wikimedia On this day, Free Dictionary, Frankfurter. Frankfurter moved to `api.frankfurter.dev/v1` (the old `api.frankfurter.app` now only redirects); the widget uses the new address.
+- **Info widgets (8):** Weather (now / hours / 7 days, the place from Settings or a bundled city, metric or imperial), Air quality and UV (European or US AQI, pollutants, UV now and peak), Feed reader (RSS 1/2 and Atom, plain text only, http(s) links only, unread marks, compact or cards), Daily line (58 public-domain lines credited to their real authors, your own list, or a feed), Word of the day (123 words with definitions and examples written for Vertex), On this day, Currency converter (ECB rates), Dictionary.
+- **Tools widgets (10):** Calculator (its own parser, never eval; history, scientific keys, degrees or radians), Unit converter (10 kinds, both directions), Color tool (picker, WCAG contrast, palette from Vertex's generator, accents to copy), Generators (passwords and passphrases, UUID, QR via the approved qrcode library loaded lazily, dice, coin, numbers; crypto random, unbiased), Text tools, System monitor, Metronome (Web Audio lookahead scheduling, tap tempo, accent, three sounds), Tuner (YIN-style pitch detection, needle, adjustable A4, reference tone), Ambient sound (rain, wind, white / pink / brown noise, all synthesized; fade-out timer), Media controls.
+- **Main process:**
+  - `wsys` ops `system.stats` (needs "system"), `media.list` and `media.act` (need "tabs"; private windows get nothing).
+  - `sysinfo.ts`: CPU from os.cpus deltas, memory, the system drive via fs.statfs, network from `netstat -e` counters, battery from one cached PowerShell CIM query a minute. Sampled only while a monitor asks.
+  - `media.ts`: reads and controls media elements from an isolated script world; tabs track when they last played sound.
+  - Microphone: the new tab may use the microphone (audio only) once a Tuner holds Vertex's own microphone grant; the camera stays off; web pages are unchanged.
+- **Dependencies:** qrcode 1.5.4 (MIT, approved in Stage 0), @types/qrcode (dev).
+- **Fixed during checks:** feed headlines didn't look read after opening; -2^2 gave 4 (now -4, as in maths); quote marks only stripped when a line had an author; System monitor headings were clipped at 2 rows; the 7-day forecast overflowed; Ambient and Metronome sliders didn't fill to the knob. Also took out quotes that weren't public domain or were misattributed.
+- **Checks:** lint, typecheck, 243 unit tests (32 new: calculator precedence and refusals, every unit round-trip, pitch detection within 5 cents on pure and rich tones and silence on noise, feeds, lines, words, AQI bands, currency, colors and WCAG, passwords, text counts and cases, cpu and netstat parsing, tap tempo, noise colors).
+  - board-s7.cjs 52/52: every widget on two boards; real Open-Meteo, Wikimedia, Frankfurter and dictionary calls; RSS and Atom from a local server (images, scripts and javascript: links stripped); calculator keyboard; system monitor from main; QR; metronome beats and tap tempo; ambient levels saved; microphone refused before the grant and allowed after, camera refused; media controls pause and skip a real playing tab; dark mode; gallery previews.
+  - board-s6 65/65, board-s5 40/40, board-s4 35/35, board-s3 42/42, board-edit 25/25, flicker 11/11; no console errors.
+- **Perf**, side by side with a Stage 6 build (2 runs each): warm ~130 ms vs ~125 (125–138 vs 118–131), cold 158–163 vs 165–171 ms, page ~115 MB vs ~113 MB. New tab bundle 174 KB (was 171 KB); every new widget is its own chunk.
+
