@@ -48,10 +48,8 @@ describe('catalog: stage 6', () => {
     expect(coerceField(f, '../etc')).toBe('')
     expect(coerceField(f, 'set/../../x')).toBe('')
   })
-  it('the Student starter is available now; Focus waits for ambient sound', () => {
-    const ids = availableStarters().map((s) => s.id)
-    expect(ids).toContain('student')
-    expect(ids).not.toContain('focus')
+  it('the Student starter is available', () => {
+    expect(availableStarters().map((s) => s.id)).toContain('student')
   })
 })
 

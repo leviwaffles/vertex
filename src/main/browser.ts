@@ -13,7 +13,8 @@ import { settings } from './settings'
 import { BrowserWin, type SavedWindow } from './window'
 import { hooks } from './hooks'
 import { closedTabs } from './state'
-import { setPermissionAsker, setThreatGate } from './security'
+import { setNewTabMicGate, setPermissionAsker, setThreatGate } from './security'
+import { hasPermission as widgetHas } from './widgets/permissions'
 import { allowHostForSession, initThreats, threatFor, threatStatus, updateThreatLists } from './threats'
 import { getArticle } from './reader'
 import { extensionContextItems, runExtensionsMenu } from './extensions'
@@ -163,6 +164,8 @@ export function initBrowser(): void {
 
   // Widget permissions use the same popup, next to the widget that asked.
   initWidgetDataIpc((wc) => BrowserWin.fromWebContents(wc)?.isPrivate ?? false)
+  // The Tuner's microphone: only after you allowed it in Vertex's widget permission prompt.
+  setNewTabMicGate(() => widgetHas('tuner', 'microphone'))
   initReadingIpc((wc) => BrowserWin.fromWebContents(wc)?.isPrivate ?? false)
   setWidgetPrompter(async ({ wc, widgetName, label, anchor, isPrivate }) => {
     const win = BrowserWin.fromWebContents(wc)

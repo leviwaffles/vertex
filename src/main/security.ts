@@ -20,6 +20,12 @@ export function setRequestFilter(fn: RequestFilter | null): void {
   requestFilter = fn
 }
 
+/** May the new tab use the microphone? (A Tuner widget the user allowed to; see widgets/permissions.ts.) */
+let newTabMic: () => boolean = () => false
+export function setNewTabMicGate(fn: () => boolean): void {
+  newTabMic = fn
+}
+
 /** Dangerous-site check (threats.ts). Returns true to block; main-frame blocks also show a warning. */
 type ThreatGate = (details: Electron.OnBeforeRequestListenerDetails) => boolean
 let threatGate: ThreatGate | null = null
@@ -73,7 +79,12 @@ export function hardenSession(ses: Session): void {
   ses.setPermissionRequestHandler((wc, permission, callback, details) => {
     const url = details.requestingUrl || wc.getURL()
     const verdict = classifyUrl(url)
-    if (verdict === 'internal') return callback(permission === 'clipboard-sanitized-write' || permission === 'fullscreen')
+    if (verdict === 'internal') {
+      // The new tab may use the microphone (audio only) when a widget holds Vertex's own microphone grant.
+      const micOnly = permission === 'media' && (details as { mediaTypes?: string[] }).mediaTypes?.every((t) => t === 'audio') === true
+      if (micOnly && url.startsWith('vertex://newtab') && newTabMic()) return callback(true)
+      return callback(permission === 'clipboard-sanitized-write' || permission === 'fullscreen')
+    }
     const secureOrigin = url.startsWith('https:') || url.startsWith('http://localhost')
     if (verdict !== 'web' || !secureOrigin) {
       // Insecure origins and anything non-web only get the harmless permissions.
@@ -93,6 +104,7 @@ export function hardenSession(ses: Session): void {
 
   ses.setPermissionCheckHandler((wc, permission, requestingOrigin) => {
     if (ALWAYS_ALLOW.has(permission)) return true
+    if (permission === 'media' && requestingOrigin.startsWith('vertex://newtab')) return newTabMic()
     const p = PROMPTABLE[permission]
     if (!p) return false
     const host = hostOf(requestingOrigin) || originOf(wc)

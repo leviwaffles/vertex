@@ -45,6 +45,8 @@ export class Tab {
   pinned = false
   muted = false
   audible = false
+  /** When this tab last stopped (or started) playing sound; media controls look at recent ones. */
+  lastAudibleAt = 0
   groupId?: string
   blocked = 0
   error?: string
@@ -215,6 +217,7 @@ export class Tab {
     })
     wc.on('audio-state-changed', (e) => {
       this.audible = e.audible
+      this.lastAudibleAt = Date.now()
       changed()
     })
     wc.on('zoom-changed', (_e, dir) => {
