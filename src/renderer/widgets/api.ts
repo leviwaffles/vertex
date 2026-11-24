@@ -122,6 +122,8 @@ export interface WidgetContext<S extends Record<string, unknown> = Record<string
   sys<T = unknown>(op: WsysOp, ...args: unknown[]): Promise<T>
   /** Open a URL in this tab, or a new background tab. */
   open(url: string, newTab?: boolean): void
+  /** Custom code: whether this widget's code may run (imported code stays off until you approve it). */
+  approved(): boolean
   /**
    * Group and Stack only: the widgets inside. Each member is a whole widget (its own frame, settings
    * and data); the container places member.el in its layout and says which ones are showing, so hidden

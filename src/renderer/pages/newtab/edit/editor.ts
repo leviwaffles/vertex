@@ -460,7 +460,8 @@ export class Editor {
       toast(`${def.name} is already on this board`)
       return
     }
-    const fresh = newInstance(type, { x: 0, y: 0 })
+    // Custom code you add yourself is yours, so it runs; imported code stays off until approved.
+    const fresh = newInstance(type, { x: 0, y: 0 }, type === 'customcode' ? { approved: true } : {})
     const rect = at ?? this.freeSpot(fresh.rect.w, fresh.rect.h)
     const inst = this.placed(fresh, rect, this.rt.board.widgets.map((w) => ({ id: w.id, rect: w.rect })))
     // Anything it lands on moves down (drag-and-drop can drop onto other widgets).

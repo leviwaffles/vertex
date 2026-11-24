@@ -2,7 +2,7 @@
 // is generated from it (edit mode), and saved values are always validated against it, so a corrupt or
 // imported board can never hand a widget a value of the wrong type.
 
-export type FieldType = 'text' | 'textarea' | 'number' | 'slider' | 'toggle' | 'select' | 'accent' | 'color' | 'list' | 'file' | 'url' | 'secret' | 'date' | 'folder'
+export type FieldType = 'text' | 'textarea' | 'number' | 'slider' | 'toggle' | 'select' | 'accent' | 'color' | 'list' | 'file' | 'url' | 'secret' | 'date' | 'folder' | 'code'
 
 interface Base {
   key: string
@@ -25,6 +25,8 @@ export type Field =
   | (Base & { type: 'accent'; default: AccentChoice })
   | (Base & { type: 'color'; default: string })
   | (Base & { type: 'file'; default: string; accept: 'image' })
+  /** Source code for the Custom code widget (HTML, CSS or JavaScript), edited in a code box. */
+  | (Base & { type: 'code'; default: string; lang: 'html' | 'css' | 'js'; max?: number })
   /** A copied folder of photos (main keeps the copies); the value is the set's name. */
   | (Base & { type: 'folder'; default: string })
   | (Base & { type: 'list'; default: Record<string, unknown>[]; item: Field[]; maxItems?: number; itemLabel?: string })
@@ -57,6 +59,8 @@ function validUrl(v: string): boolean {
 /** Coerce one value to a field's type; anything invalid falls back to the field's default. */
 export function coerceField(f: Field, v: unknown): unknown {
   switch (f.type) {
+    case 'code':
+      return typeof v === 'string' ? v.slice(0, f.max ?? 100_000) : f.default
     case 'text':
     case 'textarea':
       return typeof v === 'string' ? v.slice(0, f.max ?? (f.type === 'text' ? 500 : 100_000)) : f.default

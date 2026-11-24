@@ -109,6 +109,27 @@ function control(f: Field, value: unknown, set: (v: unknown) => void, id: string
       })
       return i
     }
+    case 'code': {
+      // A plain code box: monospace, no spellcheck, Tab indents (Shift+Tab outdents), Esc leaves it.
+      const t = h('textarea.input.code', { id, rows: '12', spellcheck: 'false', autocapitalize: 'off', autocomplete: 'off', wrap: 'off', maxlength: String(f.max ?? 100_000), 'aria-label': f.label, dataset: { lang: f.lang } }) as HTMLTextAreaElement
+      t.value = String(value ?? '')
+      t.addEventListener('input', () => set(coerceField(f, t.value)))
+      t.addEventListener('keydown', (e) => {
+        if (e.key !== 'Tab' || e.ctrlKey || e.altKey) return
+        e.preventDefault()
+        const a = t.selectionStart
+        const b = t.selectionEnd
+        const lineStart = t.value.lastIndexOf('\n', a - 1) + 1
+        if (e.shiftKey) {
+          if (t.value.slice(lineStart, lineStart + 2) === '  ') {
+            t.setRangeText('', lineStart, lineStart + 2, 'preserve')
+            t.setSelectionRange(Math.max(lineStart, a - 2), Math.max(lineStart, b - 2))
+          }
+        } else t.setRangeText('  ', a, b, 'end')
+        set(coerceField(f, t.value))
+      })
+      return t
+    }
     case 'textarea': {
       const t = h('textarea.input', { id, placeholder: f.placeholder ?? '', rows: '4', maxlength: String(f.max ?? 100_000) }) as HTMLTextAreaElement
       t.value = String(value ?? '')

@@ -483,6 +483,16 @@ export class BrowserWin implements TabHost {
     else this.active?.wc?.focus()
   }
 
+  /** Open the AI panel with a question in its box (the Ask widget). It isn't sent. */
+  askAi(text: string): void {
+    this.toggleAi(true)
+    const wc = this.aiView?.webContents
+    if (!wc || wc.isDestroyed()) return
+    const deliver = () => send(wc, 'ai', { type: 'ask', text })
+    if (wc.isLoading()) wc.once('did-finish-load', deliver)
+    else deliver()
+  }
+
   focusAi(): void {
     const wc = this.aiView?.webContents
     if (!wc || wc.isDestroyed()) return

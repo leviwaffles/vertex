@@ -1,0 +1,52 @@
+/* Stage 8: Embed, Custom data, Custom code, Ask AI. Every rule is scoped to its widget's root class. */
+
+/* ---------- embed ---------- */
+.wembed { position: relative; height: 100%; min-height: 0; border-radius: calc(var(--w-radius) - var(--w-pad) / 2); overflow: hidden; background: var(--surface); }
+.wembed .eclip { position: absolute; inset: 0; overflow: hidden; }
+.wembed .eframe { border: 0; display: block; background: #fff; }
+.wembed .emsg { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; padding: 12px; }
+.wembed .emsg .ic svg { width: 26px; height: 26px; color: var(--text-2); display: block; }
+.wembed .emsg .wk-btn span svg { width: 13px; height: 13px; display: block; }
+
+/* ---------- custom data ---------- */
+.wcd { --lv: var(--w-accent); display: flex; flex-direction: column; justify-content: center; gap: 4px; height: 100%; min-height: 0; }
+.wcd[data-level='1'] { --lv: #d9a520; }
+.wcd[data-level='2'] { --lv: #c2410c; }
+.wcd .cdnum { font-size: clamp(16px, min(30cqh, 13cqw), 56px); font-weight: 300; line-height: 1; color: var(--lv); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wcd .cdtext { font-size: 14px; line-height: 1.4; overflow: hidden; color: var(--lv); overflow-wrap: anywhere; }
+.wcd .cdlist { flex: 1; }
+.wcd .cdspark { display: flex; flex-direction: column; gap: 4px; flex: 1; min-height: 0; }
+.wcd .cdspark .cdnum { font-size: clamp(14px, min(20cqh, 10cqw), 36px); }
+.wcd .cdline { flex: 1; min-height: 16px; }
+.wcd .cdgauge { display: flex; flex-direction: column; align-items: center; min-height: 0; flex: 1; justify-content: center; }
+.wcd .cdgauge > div:first-child { width: min(100%, 220px, calc((100cqh - 46px) * 1.72)); }
+.wcd .cdgauge svg { width: 100%; display: block; }
+.wcd .cdgauge .tr { fill: none; stroke: var(--hover); stroke-width: 9; stroke-linecap: round; }
+.wcd .cdgauge .fl { fill: none; stroke: var(--lv); stroke-width: 9; stroke-linecap: round; }
+.wcd .cdgauge .cdnum { font-size: clamp(14px, min(18cqh, 9cqw), 30px); margin-top: -6px; }
+.w.align-center .wcd { align-items: center; text-align: center; }
+
+/* ---------- custom code ---------- */
+.wcode { position: relative; height: 100%; min-height: 0; }
+.wcode .w-box { width: 100%; height: 100%; border: 0; display: block; background: transparent; color-scheme: normal; }
+.wcode .ctools { position: absolute; top: 2px; right: 2px; display: flex; gap: 2px; padding: 2px; border-radius: 999px; background: color-mix(in srgb, var(--surface) 92%, transparent); box-shadow: 0 1px 4px rgba(0,0,0,.12); opacity: 0; transition: opacity var(--dur) var(--ease); }
+.wcode:hover .ctools, .wcode .ctools:focus-within { opacity: 1; }
+.wcode .ctools .wk-icon { width: 24px; height: 24px; border-radius: 50%; }
+.wcode .coff { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; padding: 8px; }
+.wcode .coff .ic svg { width: 24px; height: 24px; color: var(--text-2); display: block; }
+.wcode .cerr { position: absolute; left: 6px; right: 6px; bottom: 6px; padding: 6px 8px; border-radius: 6px; background: color-mix(in srgb, #b3261e 14%, var(--surface)); color: var(--text); font-size: 11.5px; font-family: var(--font-mono, 'IBM Plex Mono', monospace); white-space: pre-wrap; max-height: 40%; overflow: auto; }
+.creview { width: min(560px, 90vw); }
+.creview .csites { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12.5px; }
+.creview .cpre { max-height: 260px; overflow: auto; font-size: 11.5px; background: var(--hover); padding: 8px; border-radius: 6px; white-space: pre-wrap; font-family: var(--font-mono, 'IBM Plex Mono', monospace); }
+
+/* ---------- ask ---------- */
+.wask { display: flex; flex-direction: column; gap: 6px; justify-content: center; height: 100%; min-height: 0; }
+.wask .askrow { display: flex; align-items: center; gap: 6px; border: 1px solid var(--border); border-radius: 999px; padding: 2px 4px 2px 12px; background: var(--surface); }
+.wask .askrow:focus-within { border-color: var(--w-accent); }
+.wask .askrow .ic svg { width: 15px; height: 15px; color: var(--w-accent); display: block; }
+.wask .askin { border: 0; flex: 1; background: transparent; height: 32px; font-size: 13.5px; padding: 0; }
+.wask .askin:focus-visible { outline: none; }
+.wask .askchips { display: flex; flex-wrap: wrap; gap: 6px; }
+.wask .askchip { border: 1px solid var(--border); background: transparent; color: var(--text-2); border-radius: 999px; padding: 3px 10px; font: inherit; font-size: 11.5px; cursor: pointer; }
+.wask .askchip:hover { color: var(--text); border-color: var(--w-accent); }
+@container w (max-height: 70px) { .wask .askchips, .wask .asknote { display: none; } }

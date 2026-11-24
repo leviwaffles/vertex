@@ -28,7 +28,8 @@ const CSP =
   "font-src 'self'; connect-src 'self'; media-src 'self' blob:; frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
 
 /** The new tab may frame widget boxes (and nothing else). */
-const NEWTAB_CSP = CSP.replace("frame-src 'none'", 'frame-src vertex://widgetbox')
+// The new tab frames widget boxes and, for the Embed widget, web pages (each in its own sandboxed frame).
+const NEWTAB_CSP = CSP.replace("frame-src 'none'", 'frame-src vertex://widgetbox https: http:')
 
 /**
  * Widget boxes run custom code: scripts from the box itself plus eval for the user's code, and no

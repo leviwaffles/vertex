@@ -89,6 +89,20 @@ function changed(fromId = 0): void {
   sweepRemoved()
 }
 
+/** Change one widget instance anywhere (validated like everything else on a board). */
+export function updateInstance(id: string, fn: (w: Board['widgets'][number]) => Board['widgets'][number]): boolean {
+  const bi = doc.boards.findIndex((b) => b.widgets.some((w) => w.id === id))
+  if (bi < 0) return false
+  const b = doc.boards[bi]
+  const next = cleanBoard({ ...b, widgets: b.widgets.map((w) => (w.id === id ? fn(structuredClone(w)) : w)) })
+  if (!next) return false
+  const boards = [...doc.boards]
+  boards[bi] = next
+  doc = { ...doc, boards }
+  changed()
+  return true
+}
+
 /** Widget ids present on any board. */
 const liveIds = () => new Set(doc.boards.flatMap((b) => b.widgets.map((w) => w.id)))
 

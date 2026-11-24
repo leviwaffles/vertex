@@ -267,3 +267,6 @@ svg.guides .gd { fill: var(--a-focus); }
 .pmname:hover { text-decoration: underline; }
 .pmember .icon-btn { width: 24px; height: 24px; }
 .pmember .icon-btn svg { width: 13px; height: 13px; }
+
+/* Code boxes (Custom code widget) */
+.wpanel textarea.code { font-family: var(--font-mono, 'IBM Plex Mono', monospace); font-size: 12px; line-height: 1.5; tab-size: 2; white-space: pre; overflow: auto; min-height: 140px; resize: vertical; }

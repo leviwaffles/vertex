@@ -273,6 +273,11 @@ export interface Api {
   'reading.mark': [[id: string, read: boolean], void]
   'wimage.pickFolder': [[], { set: string; count: number } | null]
   'wimage.list': [[set: string], string[]]
+  'board.approve': [[instanceId: string], boolean]
+  'wcode.export': [[instanceId: string], boolean]
+  'wcode.import': [[instanceId: string], { ok: boolean; error?: string }]
+  'embed.check': [[url: string], { ok: boolean; reason?: string }]
+  'ai.ask': [[text: string], { ok: boolean; reason?: string }]
   'ai.key.status': [[], AiKeyStatus]
   'ai.key.set': [[key: string], { ok: boolean; message: string }]
   'ai.key.clear': [[], void]
@@ -505,6 +510,11 @@ export const PERMISSIONS: Record<ApiMethod, SenderKind[]> = {
   'reading.mark': ['newtab'],
   'wimage.pickFolder': ['newtab'],
   'wimage.list': ['newtab'],
+  'board.approve': ['newtab'],
+  'wcode.export': ['newtab'],
+  'wcode.import': ['newtab'],
+  'embed.check': ['newtab'],
+  'ai.ask': ['newtab'],
   'ai.key.status': ['settings'],
   'ai.key.set': ['settings'],
   'ai.key.clear': ['settings'],
