@@ -68,6 +68,9 @@ export interface MenuItem {
   separator?: boolean
 }
 
+/** A palette command for a new tab. */
+export type BoardOp = { op: 'edit' } | { op: 'gallery' } | { op: 'add'; type: string } | { op: 'switch'; id: string }
+
 /** A page saved to the reading list. */
 export interface ReadingItem {
   id: string
@@ -274,6 +277,8 @@ export interface Api {
   'wimage.pickFolder': [[], { set: string; count: number } | null]
   'wimage.list': [[set: string], string[]]
   'board.approve': [[instanceId: string], boolean]
+  'board.ops': [[], BoardOp[]]
+  'board.overlayClose': [[], void]
   'wcode.export': [[instanceId: string], boolean]
   'wcode.import': [[instanceId: string], { ok: boolean; error?: string }]
   'embed.check': [[url: string], { ok: boolean; reason?: string }]
@@ -511,6 +516,8 @@ export const PERMISSIONS: Record<ApiMethod, SenderKind[]> = {
   'wimage.pickFolder': ['newtab'],
   'wimage.list': ['newtab'],
   'board.approve': ['newtab'],
+  'board.ops': ['newtab'],
+  'board.overlayClose': ['newtab'],
   'wcode.export': ['newtab'],
   'wcode.import': ['newtab'],
   'embed.check': ['newtab'],
@@ -543,6 +550,8 @@ export interface Events {
   widgetPerms: WidgetPermState
   /** A widget's saved data changed in another new tab. */
   wdata: { id: string; data: unknown }
+  /** Something for this new tab to do is waiting (palette commands): fetch it with board.ops. */
+  boardOp: null
   /** The reading list changed (saved from a page menu, the palette or a widget). */
   reading: ReadingItem[]
 }

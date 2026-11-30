@@ -221,3 +221,15 @@ html.board-snap { scroll-snap-type: y mandatory; }
 .add-form .af { display: grid; gap: 4px; }
 .add-form .ta { height: auto; min-height: 80px; resize: vertical; padding: 6px 8px; line-height: 1.4; font: inherit; }
 .add-form .row .grow { flex: 1; display: flex; }
+
+/* Peek: hold a key to see only the background. */
+#board, .board-dots, #dock { transition: opacity var(--dur) var(--ease); }
+html.peek #board, html.peek .board-dots, html.peek #dock, html.peek .to-top { opacity: 0; pointer-events: none; }
+
+/* The board on top of a page: the page shows through a soft veil in the theme's background color. */
+html.overlay, html.overlay body { background: transparent; }
+html.overlay { scrollbar-width: none; }
+/* Cards are solid here, so the page's text never shows through a widget. */
+html.overlay .w.surface-soft > .w-frame, html.overlay .w.surface-glass > .w-frame { background: var(--surface); }
+html.overlay body { background: color-mix(in srgb, var(--bg) 86%, transparent); animation: vx-fade-in var(--dur) var(--ease) both; }
+html.overlay #bg, html.overlay #bg-image { display: none; }

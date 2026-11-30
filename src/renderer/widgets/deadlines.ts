@@ -9,7 +9,7 @@ import { ask, itemId } from './lib-form'
 import { parseLocal } from './lib-time'
 import './styles/focus.css'
 
-type S = { showDone: boolean; calendar: boolean; soon: '1' | '3' | '7' | '14' }
+type S = { remind: 'day' | 'morning' | 'hour' | 'off'; showDone: boolean; calendar: boolean; soon: '1' | '3' | '7' | '14' }
 export interface Deadline {
   id: string
   title: string
@@ -98,6 +98,8 @@ export function mount(ctx: WidgetContext): WidgetHandle {
     if (!title) return
     const due = /^\d{4}-\d\d-\d\dT23:59$/.test(r.due) ? r.due.slice(0, 10) : /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(r.due) ? r.due : ''
     const tag = r.tag.trim().slice(0, 24)
+    // Reminders come from Vertex itself (main); ask once, the first time one would be needed.
+    if (due && s().remind !== 'off' && !ctx.preview) void ctx.permission('notifications')
     d = x ? { items: d.items.map((i) => (i.id === x.id ? { ...i, title, due, tag } : i)) } : { items: [...d.items, { id: itemId('d'), title, due, tag, done: false }].slice(0, 300) }
     save()
   }

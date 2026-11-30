@@ -4,7 +4,7 @@ import { h, clear, debounce, syncRange } from '../../common/dom'
 import { icons } from '../../common/icons'
 import { BackgroundRenderer } from '../../common/background'
 import { ctx, get, set, row, group, toggle, segmented, select, slider, textInput, colorPicker, button, toast, prompt, confirmDlg } from './controls'
-import { ACTIONS, AI_MODELS, BUILTIN_THEMES, DEFAULT_BACKGROUND, DEFAULT_NEVER_SEND, SEARCH_ENGINES } from '@shared/defaults'
+import { ACTIONS, AI_MODELS, BUILTIN_THEMES, DEFAULT_BACKGROUND, DEFAULT_NEVER_SEND, PEEK_KEYS, SEARCH_ENGINES } from '@shared/defaults'
 import { activeTheme, allPalettes, allThemes, findPalette, resolveTheme, activeBackground } from '@shared/theme'
 import { ACCENT_ROLES, ROLE_LABELS, type AccentIndex, type LoginSummary, type ExtensionInfo, type BackgroundSettings, type ColorTokens, type Palette, type PermissionKind, type ShapeStyle, type SiteSettings, type Theme, type ToolbarButton } from '@shared/types'
 import { encodeThemeCode, decodeThemeCode } from '@shared/themecode'
@@ -1091,6 +1091,28 @@ export function newtab(): HTMLElement {
     widgetStyleDefaults(),
     boardsGroup(),
     widgetPermsGroup(),
+    group(
+      'Peek at the background',
+      'peek',
+      row('Hold this key on a new tab', select('newTab.peekKey', PEEK_KEYS), { help: 'Hides every widget while you hold it.' })
+    ),
+    group(
+      'Widget notifications',
+      'notify',
+      row('Timers', toggle('newTab.notify.timers')),
+      row('Pomodoro', toggle('newTab.notify.pomodoro')),
+      row('Deadlines that are coming up', toggle('newTab.notify.deadlines'), { help: 'Each Deadlines widget chooses when: the day before, that morning or an hour before.' })
+    ),
+    group(
+      'Board on top of any page',
+      'overlay',
+      row('Shortcut', h('kbd', s.shortcuts['view.board'] || 'Not set'), { help: 'Shows this workspace’s board over the page you’re on. Change the shortcut in Settings › Shortcuts (“Board on top of the page”). Esc closes it.' })
+    ),
+    group(
+      'Quick capture',
+      'capture',
+      h('p.note', 'In the command palette (' + (s.shortcuts['palette.open'] || 'Ctrl+K') + '), type “todo buy milk”, “note call Ana” or “timer 10m”. It goes to the first To-do, Notes or Timer widget on your board, or adds one. You can also type “add weather”, “customize” or a board’s name.')
+    ),
     group('Clean mode', 'clean', row('Only the background and search bar', toggle('newTab.clean'))),
     group(
       `Pinned sites — ${ws.name}`,

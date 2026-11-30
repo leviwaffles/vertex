@@ -111,9 +111,10 @@ export const deadlines: WidgetDef = {
   settings: [
     { key: 'showDone', label: 'Show finished ones', type: 'toggle', default: false },
     { key: 'calendar', label: 'Show them in Calendar', type: 'toggle', default: true },
+    { key: 'remind', label: 'Windows reminder', type: 'select', default: 'day', options: [{ value: 'day', label: 'The day before, at 9:00' }, { value: 'morning', label: 'That day, at 9:00' }, { value: 'hour', label: 'An hour before' }, { value: 'off', label: 'None' }], help: 'All deadline reminders can be switched off in Settings › New Tab.' },
     { key: 'soon', label: 'Count as urgent within', type: 'select', default: '3', options: [{ value: '1', label: '1 day' }, { value: '3', label: '3 days' }, { value: '7', label: 'A week' }, { value: '14', label: 'Two weeks' }] }
   ],
-  permissions: [],
+  permissions: ['notifications'],
   refresh: 0,
   multi: false,
   personal: true

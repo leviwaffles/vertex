@@ -24,6 +24,8 @@ import { backupPayload, isBoardEditing, restoreBackup } from './widgets/boards'
 import { initWidgetDataIpc } from './widgets/dataipc'
 import { initReadingIpc } from './widgets/reading'
 import { initCustomIpc } from './widgets/custom'
+import { initBoardOps } from './widgets/boardops'
+import { initDue } from './widgets/due'
 import { permissionState, setWidgetPrompter } from './widgets/permissions'
 import { captureThumb, clearThumbs } from './widgets/thumbs'
 import { clearSiteTime, startSiteTime } from './widgets/stats'
@@ -169,6 +171,8 @@ export function initBrowser(): void {
   setNewTabMicGate(() => widgetHas('tuner', 'microphone'))
   initReadingIpc((wc) => BrowserWin.fromWebContents(wc)?.isPrivate ?? false)
   initCustomIpc()
+  initBoardOps()
+  initDue()
   setWidgetPrompter(async ({ wc, widgetName, label, anchor, isPrivate }) => {
     const win = BrowserWin.fromWebContents(wc)
     if (!win) return null
@@ -484,7 +488,7 @@ function registerHandlers(): void {
     w.resolveOverlay(v.int(id), value)
     w.closeOverlay()
   })
-  handle('palette.query', (_c, text) => paletteQuery(v.str(text, 500)))
+  handle('palette.query', (c, text) => paletteQuery(v.str(text, 500), BrowserWin.fromWebContents(c.sender)))
   handle('palette.run', (c, item) => {
     const w = winFor(c.sender)
     w.closeOverlay()

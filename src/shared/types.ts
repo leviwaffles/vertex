@@ -205,6 +205,10 @@ export interface Settings {
     greeting: string
     greetingByTime: boolean
     notes: string
+    /** Hold this key on the new tab to see only the background (a KeyboardEvent.code; '' = off). */
+    peekKey: string
+    /** Windows notifications from widgets, by kind. */
+    notify: { timers: boolean; pomodoro: boolean; deadlines: boolean }
   }
   search: {
     engine: SearchEngineId

@@ -227,6 +227,9 @@ export const ACTIONS: ActionDef[] = [
   { id: 'page.darkMode', label: 'Dark mode for this site', shortcut: 'Ctrl+Alt+D', category: 'Page' },
   { id: 'page.passwords', label: 'Passwords for this site', shortcut: 'Ctrl+Alt+K', category: 'Page' },
   { id: 'tab.search', label: 'Search tabs', shortcut: 'Ctrl+Shift+E', category: 'Tabs' },
+  { id: 'view.board', label: 'Board on top of the page', shortcut: 'Ctrl+Shift+Y', category: 'View' },
+  { id: 'board.edit', label: 'Customize board', shortcut: '', category: 'Browser' },
+  { id: 'board.gallery', label: 'Add a widget…', shortcut: '', category: 'Browser' },
   { id: 'ai.panel', label: 'AI panel', shortcut: 'Ctrl+Shift+A', category: 'View' },
   { id: 'view.bookmarksBar', label: 'Toggle bookmarks bar', shortcut: 'Ctrl+Shift+B', category: 'View' },
   { id: 'view.fullscreen', label: 'Full screen', shortcut: 'F11', category: 'View' },
@@ -240,6 +243,15 @@ export const ACTIONS: ActionDef[] = [
   { id: 'open.passwords', label: 'Saved passwords', shortcut: '', category: 'Browser' },
   { id: 'open.ai', label: 'AI settings', shortcut: '', category: 'Browser' },
   { id: 'open.about', label: 'About Vertex', shortcut: '', category: 'Browser' }
+]
+
+/** Keys that can be held to peek at the background (KeyboardEvent.code values). */
+export const PEEK_KEYS = [
+  { value: 'Backquote', label: 'The key above Tab ( ` )' },
+  { value: 'Backslash', label: 'Backslash ( \\ )' },
+  { value: 'KeyH', label: 'H' },
+  { value: 'ControlRight', label: 'Right Ctrl' },
+  { value: '', label: 'Off' }
 ]
 
 export const DEFAULT_SHORTCUTS: Record<string, string> = Object.fromEntries(ACTIONS.map((a) => [a.id, a.shortcut]))
@@ -360,7 +372,9 @@ export function defaultSettings(): Settings {
       hour24: false,
       greeting: 'Hello',
       greetingByTime: true,
-      notes: ''
+      notes: '',
+      peekKey: 'Backquote',
+      notify: { timers: true, pomodoro: true, deadlines: true }
     },
     search: { engine: 'google', customUrl: '', suggestions: true },
     privacy: {

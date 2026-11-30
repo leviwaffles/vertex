@@ -1,5 +1,5 @@
 // Settings loading: migrations + type-safe merge onto defaults so a damaged or old file always loads.
-import { defaultSettings, SETTINGS_VERSION, DEFAULT_WIDGETS, DEFAULT_SHORTCUTS, DEFAULT_AI_MODEL } from './defaults'
+import { defaultSettings, SETTINGS_VERSION, DEFAULT_WIDGETS, DEFAULT_SHORTCUTS, PEEK_KEYS, DEFAULT_AI_MODEL } from './defaults'
 import { isHex, normalizeHex } from './color'
 import type { Palette, Settings, Theme } from './types'
 import { cleanBoard, cleanStyle } from './widgets/model'
@@ -179,6 +179,7 @@ export function normalizeSettings(raw: unknown): Settings {
     .filter((w) => isObj(w) && known.has(w.id) && !seen.has(w.id) && seen.add(w.id))
     .map((w) => mergeTyped({ ...known.get(w.id)! }, w))
   for (const w of DEFAULT_WIDGETS) if (!seen.has(w.id)) s.newTab.widgets.push({ ...w })
+  if (!PEEK_KEYS.some((k) => k.value === s.newTab.peekKey)) s.newTab.peekKey = 'Backquote'
   s.shortcuts = { ...DEFAULT_SHORTCUTS, ...Object.fromEntries(Object.entries(s.shortcuts).filter(([, v]) => typeof v === 'string')) }
   if (!s.workspaces.length) s.workspaces = def.workspaces
   s.workspaces = s.workspaces.filter((w) => isObj(w) && typeof w.id === 'string').map((w) => mergeTyped({ ...def.workspaces[0], pinned: [] }, w))
