@@ -11,6 +11,19 @@ import { hooks } from './hooks'
 
 let nextId = 1
 
+/** Frames inside a page (tabs and the board overlay): which addresses they may go to. */
+export function guardSubframe(e: Electron.Event<Electron.WebContentsWillFrameNavigateEventParams>): void {
+  if (e.isMainFrame) return
+  // Widget boxes: the new tab may load vertex://widgetbox in a frame; a box never navigates away.
+  if (e.frame?.url.startsWith('vertex://widgetbox')) return e.preventDefault()
+  if (/^vertex:\/\/widgetbox\/(\?|$)/.test(e.url)) {
+    if (!e.frame?.parent?.url.startsWith('vertex://newtab')) e.preventDefault()
+    return
+  }
+  const target = classifyUrl(e.url)
+  if (target === 'internal' || target === 'file' || target === 'blocked') e.preventDefault()
+}
+
 export interface TabHost {
   readonly isPrivate: boolean
   onTabChanged(tab: Tab): void
@@ -74,7 +87,9 @@ export class Tab {
   }
 
   get wc(): WebContents | null {
-    return this.view && !this.view.webContents.isDestroyed() ? this.view.webContents : null
+    // A destroyed page leaves its view without webContents.
+    const wc = this.view?.webContents as WebContents | undefined
+    return wc && !wc.isDestroyed() ? wc : null
   }
   get sleeping(): boolean {
     return !this.view
@@ -246,18 +261,7 @@ export class Tab {
       }
     }
     wc.on('will-navigate', guard)
-    wc.on('will-frame-navigate', (e) => {
-      if (!e.isMainFrame) {
-        // Widget boxes: the new tab may load vertex://widgetbox in a frame; a box never navigates away.
-        if (e.frame?.url.startsWith('vertex://widgetbox')) return e.preventDefault()
-        if (/^vertex:\/\/widgetbox\/(\?|$)/.test(e.url)) {
-          if (!e.frame?.parent?.url.startsWith('vertex://newtab')) e.preventDefault()
-          return
-        }
-        const target = classifyUrl(e.url)
-        if (target === 'internal' || target === 'file' || target === 'blocked') e.preventDefault()
-      }
-    })
+    wc.on('will-frame-navigate', guardSubframe)
     wc.on('will-redirect', (e) => {
       const target = classifyUrl(e.url)
       if (target === 'internal' || target === 'file' || target === 'blocked') e.preventDefault()

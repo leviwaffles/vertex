@@ -12,6 +12,9 @@ import * as bookmarks from './bookmarks'
 import { closedTabs } from './state'
 import { allPalettes, allThemes } from '@shared/theme'
 import { addToReading } from './widgets/reading'
+import { boardOp } from './widgets/boardops'
+import { runCapture } from './widgets/capture'
+import { parseCapture } from '@shared/widgets/capture'
 
 export function openWindow(opts: { isPrivate?: boolean; url?: string } = {}): BrowserWin {
   const w = new BrowserWin({ isPrivate: opts.isPrivate, url: opts.url })
@@ -278,6 +281,24 @@ export function runAction(win: BrowserWin | null, id: string, arg?: string, tabI
     case 'open.ai':
       openInternal(w!, 'settings', 'ai')
       break
+    case 'view.board':
+      if (!w!.boardOpen && w!.active?.url === NEWTAB_URL && !w!.split) notice(w!, 'You’re already on your board.')
+      else w!.toggleBoard()
+      break
+    case 'board.edit':
+    case 'board.gallery':
+    case 'board.add':
+      if (w!.isPrivate) notice(w!, 'Customize boards from a normal window.')
+      else boardOp(w!, id === 'board.edit' ? { op: 'edit' } : id === 'board.gallery' ? { op: 'gallery' } : { op: 'add', type: arg ?? '' })
+      break
+    case 'board.switch':
+      if (arg) boardOp(w!, { op: 'switch', id: arg })
+      break
+    case 'board.capture': {
+      const c = parseCapture(arg ?? '')
+      if (c) notice(w!, runCapture(w!, c))
+      break
+    }
     case 'ai.panel':
       if (!w!.aiAvailable()) return notice(w!, s.ai.enabled ? 'The AI panel is off in private windows (Settings → AI).' : 'AI features are turned off (Settings → AI).')
       w!.toggleAi()

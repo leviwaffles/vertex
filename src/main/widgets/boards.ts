@@ -3,7 +3,9 @@
 import { BaseWindow, dialog, webContents } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
-import { cleanBoard, cleanDoc, loadDoc, migrateLegacy, type Board, type BoardsDoc } from '@shared/widgets/model'
+import { cleanBoard, cleanDoc, loadDoc, migrateLegacy, newInstance, type Board, type BoardsDoc } from '@shared/widgets/model'
+import { firstFree } from '@shared/widgets/layout'
+import { topLevel } from '@shared/widgets/groups'
 import { handle, v } from '../ipc'
 import { exportBoards, importBoards, type ImportResult } from '@shared/widgets/collection'
 import { EVENT_CHANNEL } from '@shared/ipc'
@@ -87,6 +89,7 @@ function changed(fromId = 0): void {
     if (!wc.isDestroyed() && wc.getURL().startsWith('vertex://')) wc.send(EVENT_CHANNEL, 'boards', { doc, rev, from: fromId })
   }
   sweepRemoved()
+  for (const fn of boardListeners) fn()
 }
 
 /** Change one widget instance anywhere (validated like everything else on a board). */
@@ -201,6 +204,42 @@ function setData(id: string, data: unknown): void {
   const json = JSON.stringify(data ?? null)
   if (json.length > MAX_DATA) throw new Error('Widget data too large')
   writeFileAtomic(dataFile(id), json)
+}
+
+const dataListeners: ((id: string) => void)[] = []
+
+/** Called when a widget's saved data changed (from any page, or from main). */
+export function onWidgetData(fn: (id: string) => void): void {
+  dataListeners.push(fn)
+}
+
+const boardListeners: (() => void)[] = []
+
+/** Called when any board changed (widgets added, removed or re-configured). */
+export function onBoardsChanged(fn: () => void): void {
+  boardListeners.push(fn)
+}
+
+export const widgetData = (id: string): unknown => getData(id)
+
+/** Save a widget's data from main; every new tab showing it follows along. */
+export function saveWidgetData(id: string, data: unknown, except?: Electron.WebContents): void {
+  setData(id, data)
+  for (const wc of webContents.getAllWebContents()) {
+    if (wc !== except && !wc.isDestroyed() && wc.getURL().startsWith('vertex://newtab')) wc.send(EVENT_CHANNEL, 'wdata', { id, data })
+  }
+  for (const fn of dataListeners) fn(id)
+}
+
+/** Put a new widget on a board at its first free spot. Null when the board is locked or full. */
+export function addWidget(boardId: string, type: string): string | null {
+  const b = doc.boards.find((x) => x.id === boardId)
+  if (!b || b.locked || b.widgets.length >= 400) return null
+  const inst = newInstance(type, { x: 0, y: 0 })
+  const items = topLevel(b.widgets).map((w) => ({ id: w.id, rect: w.rect }))
+  if (b.mode === 'freeform') inst.rect = { x: 0, y: items.reduce((m, i) => Math.max(m, i.rect.y + i.rect.h), 0) + b.grid.gap, w: inst.rect.w * 80, h: inst.rect.h * 72 }
+  else inst.rect = firstFree(items, inst.rect.w, inst.rect.h, b.grid.cols)
+  return putBoard({ ...b, widgets: [...b.widgets, inst] }, 0) ? inst.id : null
 }
 
 // ---------------- edit mode keys ----------------
@@ -394,11 +433,8 @@ export function initBoardIpc(): void {
   handle('wdata.set', (c, id, data) => {
     const i = v.str(id, 64)
     if (!ID.test(i) || !instanceType(i)) throw new Error('Unknown widget')
-    setData(i, data)
     // Other open new tabs showing this widget follow along (a timer started in one tab runs in all).
-    for (const wc of webContents.getAllWebContents()) {
-      if (wc !== c.sender && !wc.isDestroyed() && wc.getURL().startsWith('vertex://newtab')) wc.send(EVENT_CHANNEL, 'wdata', { id: i, data })
-    }
+    saveWidgetData(i, data, c.sender)
   })
 }
 

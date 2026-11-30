@@ -2,6 +2,9 @@
 // the new tab that started them is closed; kept in a file so they survive a restart while pending.
 import { Notification } from 'electron'
 import { JsonStore, dataPath } from '../store'
+import { settings } from '../settings'
+import { findInstance } from './boards'
+import { offscreen } from '../testmode'
 
 export interface Scheduled {
   key: string
@@ -17,9 +20,22 @@ const file = () =>
     return { items: items.filter((x) => x && typeof x.key === 'string' && typeof x.at === 'number' && typeof x.title === 'string' && typeof x.body === 'string').slice(0, 50) }
   }))
 const timers = new Map<string, NodeJS.Timeout>()
+
+/** Is this kind of notification switched on (Settings › New Tab › Widget notifications)? Keys are "<widget id>:<purpose>". */
+function allowed(key: string): boolean {
+  const type = findInstance(key.split(':')[0])?.type
+  const n = settings.value.newTab.notify
+  return type === 'timer' ? n.timers : type === 'pomodoro' ? n.pomodoro : type === 'deadlines' ? n.deadlines : !!type
+}
 let onClick: () => void = () => {}
 
 export function show(title: string, body: string): void {
+  // Off-screen tests record what would have shown instead of putting it on the screen.
+  if (offscreen) {
+    const g = globalThis as { __vxNotes?: { title: string; body: string }[] }
+    ;(g.__vxNotes ??= []).push({ title, body })
+    return
+  }
   if (!Notification.isSupported()) return
   const n = new Notification({ title: title.slice(0, 80), body: body.slice(0, 200), silent: false })
   n.on('click', () => onClick())
@@ -32,7 +48,7 @@ function arm(s: Scheduled): void {
     timers.delete(s.key)
     file().data.items = file().data.items.filter((x) => x.key !== s.key)
     file().save(0)
-    show(s.title, s.body)
+    if (allowed(s.key)) show(s.title, s.body)
   }
   const wait = s.at - Date.now()
   // Late by more than 10 minutes (Vertex was closed): say nothing rather than surprise later.

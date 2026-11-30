@@ -15,7 +15,7 @@ Read this first when resuming. Design: `WIDGETS.md`. Stages are done strictly in
 | 6 Widgets: Focus/Productivity + Building blocks | done |
 | 7 Widgets: Info + Tools | done |
 | 8 Widgets: Custom data, Custom code, Embed, AI, Fun | done |
-| 9 Palette actions, board overlay, notifications, peek | not started |
+| 9 Palette actions, board overlay, notifications, peek | done |
 | 10 Performance, accessibility, security review, e2e, docs | not started |
 
 ## Baseline (before any widget work, dev build, off-screen, 2 runs × 5 warm opens)
@@ -68,7 +68,7 @@ Read this first when resuming. Design: `WIDGETS.md`. Stages are done strictly in
 - Settings › New Tab edits the widget globals (name, 24h, units, week start).
 - Checks: lint, typecheck, 98 unit tests, build. Off-screen screenshots (light, dark, narrow 600 px via emulation), notes kept across restart, no console errors.
 - Perf after: ~129 ms warm (122–138), 152–155 ms cold; new tab renderer ~113 MB; app ~907 MB. Same as baseline within noise.
-- Group / Stack (Stage 6): select widgets while editing and choose Group or Stack (edit bar or right-click). Members are managed from the container's settings (open their settings, reorder, take out, put a board widget in). Dragging a widget onto a container to put it in isn't supported; use the settings list. "Customize" in the command palette arrives in Stage 9 (Ctrl+E, right-click and the corner button work now).
+- Group / Stack (Stage 6): select widgets while editing and choose Group or Stack (edit bar or right-click). Members are managed from the container's settings (open their settings, reorder, take out, put a board widget in). Dragging a widget onto a container to put it in isn't supported; use the settings list.
 - Right-click on a link, a text field or selected text keeps the normal browser menu (open in new tab, copy, paste). Anywhere else on a widget opens the widget menu.
 - "Move to board" clears undo history, since undoing half of a two-board change would duplicate the widget.
 - The editor ships inside the new tab bundle (116 KB total). It made no measurable difference to open time; Stage 10 can split it out if needed.
@@ -239,3 +239,16 @@ Read this first when resuming. Design: `WIDGETS.md`. Stages are done strictly in
   - board-s7 52/52, board-s6 65/65, board-s5 40/40, board-s4 35/35, board-s3 42/42, board-edit 25/25, flicker 11/11; no console errors (two deliberate attack attempts in board-s8 produce expected browser block messages, filtered by exact text).
 - **Perf**, side by side with a Stage 7 build: warm ~132 ms vs ~130 (one 154 ms run discarded as an outlier after two more runs), cold 162–182 vs 154–165 ms, page ~115 MB either way. New tab bundle 176 KB (was 174 KB).
 
+## Stage 9 — done (2026-11-30)
+
+- **Command palette:** boards of this workspace (switch), "Add widget: …" for every widget type, "Customize board", "Add a widget…". Commands run on the new tab that's showing, or open one; they wait in main until that page asks (`board.ops`), so a page still loading gets them too. Not in private windows (boards aren't edited there).
+- **Quick capture:** "todo …", "note …", "timer 10m" (also 1h30m, 90s, 1:30, 25) as the first palette result. Goes to the first matching widget on the board last shown, then the workspace's other boards; with none, one is added at the first free spot (locked boards are skipped). A running or paused timer is never replaced. Off in private windows. Pure logic in `src/shared/widgets/capture.ts`.
+- **Board on top of any page:** `view.board` (Ctrl+Shift+Y, remappable): a see-through `vertex://newtab/?overlay` view over the page area, in the window's own session, with the same frame guards as tabs. Use only (no customizing). Esc, an empty spot, the close button, Ctrl+W or the shortcut closes it; switching tab or workspace does too. Links open in a tab; the view itself never navigates. Kept 5 minutes after closing (longer while it makes sound).
+- **Peek:** hold a key (default the one above Tab; H, backslash, right Ctrl or off in Settings) to see only the background. Not while typing, editing, or in a game widget.
+- **Notifications:** switches for timers, Pomodoro and deadlines (Settings › New Tab), checked when the notification fires. Deadlines widgets remind the day before at 9:00 (or that morning, an hour before, or never); scheduled in main (`due.ts`), so no new tab is needed. Asked for once, like the other widgets. Missed ones show at the next start if not past due; a deadline typed in after its reminder time isn't announced.
+- **Settings search** finds Peek, Widget notifications, Board on top and Quick capture; the overlay shortcut is in Shortcuts.
+- **Fixed on the way:** a change from elsewhere while a note has focus used to be ignored and then overwritten (now merged); `Tab.wc` threw if a page's webContents was already destroyed.
+- **Limits:** at most 5 missed deadline reminders are shown at once. The overlay has no right-click menu. It isn't shown over a new tab (that is the board).
+- **Checks:** lint, typecheck, 275 unit tests (11 new). board-s9.cjs 38/38: palette, capture (incl. while typing in a note), timer notification and its switch, a reminder at its minute, peek, the overlay through the real shortcut, links, navigation and framing refused, private windows, settings. Off-screen runs record notifications instead of showing them.
+  - board-s8 39/39, s7 52/52, s6 65/65, s5 40/40, s4 35/35, s3 42/42, flicker 11/11. board-edit timed out waiting for the first new tab once, then passed 25/25 three times; 15 fresh starts all came up, so the cause of the one timeout is unknown.
+- **Perf**, side by side with a Stage 8 build on a busy machine (3 runs each; both about twice as slow as on 2026-11-24): warm 257 / 247 / 247 vs 244 / 250 / 240 ms, page ~115 vs ~114 MB; cold 270–621 vs 260–282 ms (621 was one run). New tab bundle 179 KB (was 176 KB). Re-measure cold start in Stage 10 on a quiet machine.

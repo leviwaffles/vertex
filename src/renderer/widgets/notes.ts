@@ -203,8 +203,17 @@ export function mount(ctx: WidgetContext): WidgetHandle {
     () => ctx.state.error('Couldn’t load your notes.', () => location.reload())
   )
   ctx.data.watch<unknown>((raw) => {
-    if (document.activeElement === ta) return // don't jump the text while typing here
-    d = loadNotes(raw)
+    const next = loadNotes(raw)
+    if (document.activeElement === ta) {
+      // Typing here: keep this note as it stands (unless the change only added to its end), take the rest.
+      const mine = note()
+      const theirs = next.notes.find((n) => n.id === mine.id)
+      const keep = theirs?.text.startsWith(ta.value) ? theirs.text : ta.value
+      d = { notes: theirs ? next.notes.map((n) => (n.id === mine.id ? { ...n, text: keep } : n)) : [...next.notes, { ...mine, text: keep }], active: mine.id }
+      if (ta.value !== keep) ta.setRangeText(keep.slice(ta.value.length), ta.value.length, ta.value.length, 'preserve')
+      return drawTabs()
+    }
+    d = next
     draw()
   })
   return { update: () => (loadMd(), draw()) }

@@ -12,6 +12,8 @@ import type { Board } from '@shared/widgets/model'
 import { Runtime } from './runtime/runtime'
 import { Editor } from './edit/editor'
 import { BoardChrome } from './scroll'
+import { initPeek } from './peek'
+import { initOverlay, isOverlay } from './overlay'
 
 const board = document.getElementById('board')!
 const dock = document.getElementById('dock')!
@@ -59,6 +61,7 @@ function bgMode(): 'fixed' | 'scroll' | 'parallax' {
 }
 
 function paintBackground(): void {
+  if (isOverlay) return // the page under the board is the background
   const bg = backgroundFor(rt?.board)
   renderer.reduceMotion = reduce()
   root.dataset.bgmode = bgMode()
@@ -139,13 +142,30 @@ async function main(): Promise<void> {
   const chrome = new BoardChrome(rt)
   chrome.onScroll.add(scrollBackground)
   rt.onLayout.add(sizeBackground)
-  editor = new Editor(rt)
+  // The board on top of a page is for using widgets; customizing happens on a new tab.
+  if (!isOverlay) editor = new Editor(rt)
   // The theme callback can't reach the board before it exists: hand it the first theme directly.
   setThemeAdjust(null)
   rt.setTheme(st, theme)
   rt.setDoc(docRes.doc, docRes.rev)
-  renderDock()
+  if (isOverlay) initOverlay(dock)
+  else renderDock()
   paintBackground()
+  initPeek(() => st.settings.newTab.peekKey)
+  // Commands from the palette (add a widget, customize, switch board).
+  const runOps = async () => {
+    for (const o of await vx.invoke('board.ops')) {
+      if (o.op === 'switch') rt?.switchTo(o.id)
+      else if (o.op === 'edit') editor?.toggle(true)
+      else if (o.op === 'gallery') editor?.openGallery()
+      else if (o.op === 'add') {
+        editor?.toggle(true)
+        editor?.add(o.type)
+      }
+    }
+  }
+  vx.on('boardOp', () => void runOps())
+  void runOps()
   // Another new tab (or Settings) changed the boards: follow along.
   vx.on('boards', (e) => rt?.setDoc(e.doc, e.rev))
   vx.on('wdata', (e) => rt?.hostFor(e.id)?.dataChanged(e.data))

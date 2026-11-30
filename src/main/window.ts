@@ -5,9 +5,9 @@ import path from 'node:path'
 import type { OverlayRequest, Rect } from '@shared/ipc'
 import type { TabGroup, WindowState } from '@shared/types'
 import { resolveTheme } from '@shared/theme'
-import { NEWTAB_URL } from '@shared/url'
+import { classifyUrl, NEWTAB_URL } from '@shared/url'
 import { uid } from '@shared/random'
-import { Tab, type TabHost } from './tab'
+import { guardSubframe, preloadPath, Tab, type TabHost } from './tab'
 import { hardenSession, webPrefs } from './security'
 import { registerUi, send } from './ipc'
 import { settings } from './settings'
@@ -17,6 +17,9 @@ import { hooks } from './hooks'
 import { keepOffscreen, offscreen, showWindow } from './testmode'
 
 const chromePreload = () => path.join(__dirname, '../preload/chrome.js')
+/** The new tab page as a see-through board on top of a page. */
+const BOARD_URL = 'vertex://newtab/?overlay'
+
 const BOUNDED = new Set(['suggestions', 'preview', 'permission', 'notice'])
 const OVERLAY_MARGIN = 16
 
@@ -45,6 +48,10 @@ export class BrowserWin implements TabHost {
 
   readonly win: BrowserWindow
   readonly overlay: WebContentsView
+  /** The board shown on top of the page (a new tab page with a see-through background). */
+  private boardView: WebContentsView | null = null
+  boardOpen = false
+  private boardDrop?: ReturnType<typeof setTimeout>
   readonly isPrivate: boolean
   readonly ses: Session
   tabs: Tab[] = []
@@ -210,7 +217,7 @@ export class BrowserWin implements TabHost {
 
   static fromWebContents(wc: WebContents): BrowserWin | undefined {
     for (const w of BrowserWin.all) {
-      if (w.win.webContents === wc || w.overlay.webContents === wc || w.aiView?.webContents === wc) return w
+      if (w.win.webContents === wc || w.overlay.webContents === wc || w.aiView?.webContents === wc || w.boardView?.webContents === wc) return w
       if (w.tabs.some((t) => t.wc === wc)) return w
     }
     const host = BrowserWindow.fromWebContents(wc)
@@ -307,6 +314,7 @@ export class BrowserWin implements TabHost {
   activate(id: number): void {
     const tab = this.tabs.find((t) => t.id === id)
     if (!tab) return
+    if (this.boardOpen && tab !== this.active) this.hideBoard()
     const prev = this.active
     if (prev && prev !== tab) void prev.captureThumbnail()
     if (tab.workspaceId !== this.workspaceId) this.switchWorkspace(tab.workspaceId, false)
@@ -449,6 +457,7 @@ export class BrowserWin implements TabHost {
       } else t.view.setVisible(false)
     }
     this.layoutAi(radius)
+    this.layoutBoard(radius)
   }
 
   // ---------- AI panel ----------
@@ -522,6 +531,107 @@ export class BrowserWin implements TabHost {
     void wc.loadURL('vertex://aipanel/')
     this.aiView = view
     return view
+  }
+
+  // ---------- board on top of the page ----------
+  /** Show or hide this window's board over the page (never over the new tab, which is the board). */
+  toggleBoard(open = !this.boardOpen): void {
+    if (!open) return this.hideBoard()
+    if (this.active?.url === NEWTAB_URL && !this.split) return
+    clearTimeout(this.boardDrop)
+    const view = this.ensureBoardView()
+    this.boardOpen = true
+    this.win.contentView.addChildView(view)
+    if (this.overlayVisible) this.win.contentView.addChildView(this.overlay) // popups stay on top
+    this.layout()
+    view.webContents.focus()
+  }
+
+  hideBoard(): void {
+    if (!this.boardOpen) return
+    this.boardOpen = false
+    this.layout()
+    this.active?.wc?.focus()
+    // Kept a few minutes so it reopens at once, then let go (unless it's making sound: ambient, metronome).
+    clearTimeout(this.boardDrop)
+    const drop = () => {
+      if (this.boardOpen) return
+      if (this.boardView?.webContents.isCurrentlyAudible()) this.boardDrop = setTimeout(drop, 60_000)
+      else this.dropBoard()
+    }
+    this.boardDrop = setTimeout(drop, 5 * 60_000)
+  }
+
+  private dropBoard(): void {
+    clearTimeout(this.boardDrop)
+    this.boardOpen = false
+    const view = this.boardView
+    this.boardView = null
+    if (!view) return
+    if (!this.win.isDestroyed()) this.win.contentView.removeChildView(view)
+    if (!view.webContents.isDestroyed()) view.webContents.close()
+  }
+
+  private ensureBoardView(): WebContentsView {
+    if (this.boardView && !this.boardView.webContents.isDestroyed()) return this.boardView
+    // The same session a new tab here would use, with the same preload, guards and rules.
+    const ses = this.isPrivate ? this.ses : this.sessionForWorkspace(this.workspaceId)
+    this.prepareSession(ses)
+    const view = new WebContentsView({ webPreferences: webPrefs(ses, preloadPath()) })
+    view.setBackgroundColor('#00000000')
+    view.setVisible(false)
+    const wc = view.webContents
+    wc.on('before-input-event', (e, input) => {
+      // Ctrl+W closes the board, not the page under it.
+      if (input.type === 'keyDown' && input.control && !input.shift && !input.alt && input.key.toLowerCase() === 'w') {
+        e.preventDefault()
+        return this.hideBoard()
+      }
+      if (hooks.onInput?.(this, null, input)) e.preventDefault()
+    })
+    // Links go to a new tab; the board itself never navigates.
+    wc.on('will-navigate', (e) => {
+      if (e.url.startsWith(BOARD_URL)) return
+      e.preventDefault()
+      this.openFromBoard(e.url, false)
+    })
+    wc.on('will-redirect', (e) => e.isMainFrame && e.preventDefault())
+    wc.on('will-frame-navigate', guardSubframe)
+    wc.setWindowOpenHandler(({ url, disposition }) => {
+      this.openFromBoard(url, disposition === 'background-tab')
+      return { action: 'deny' }
+    })
+    wc.on('render-process-gone', () => {
+      if (this.boardView !== view) return
+      this.boardView = null
+      this.boardOpen = false
+      if (!this.win.isDestroyed()) this.win.contentView.removeChildView(view)
+    })
+    this.win.contentView.addChildView(view)
+    if (this.overlayVisible) this.win.contentView.addChildView(this.overlay)
+    void wc.loadURL(BOARD_URL)
+    this.boardView = view
+    return view
+  }
+
+  /** A link clicked on the board: only web pages and Vertex's own pages, always in a tab. */
+  private openFromBoard(url: string, background: boolean): void {
+    const verdict = classifyUrl(url)
+    if (verdict !== 'web' && verdict !== 'internal') return
+    this.newTab(url, { background })
+    if (!background) this.hideBoard()
+  }
+
+  private layoutBoard(radius: number): void {
+    const view = this.boardView
+    if (!view || view.webContents.isDestroyed()) return
+    const r = this.contentRect
+    const show = this.boardOpen && !this.htmlFull && r.width > 0 && r.height > 0
+    if (show) {
+      view.setBounds({ x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) })
+      view.setBorderRadius(radius)
+    }
+    view.setVisible(show)
   }
 
   private layoutAi(radius: number): void {
@@ -707,6 +817,7 @@ export class BrowserWin implements TabHost {
   // ---------- workspaces / modes ----------
   switchWorkspace(id: string, openTab = true): void {
     if (!settings.value.workspaces.some((w) => w.id === id) || id === this.workspaceId) return
+    this.dropBoard() // another workspace has other boards, and may have its own session
     this.workspaceId = id
     this.split = null
     if (!this.isPrivate) settings.set('activeWorkspaceId', id)
@@ -848,6 +959,7 @@ export class BrowserWin implements TabHost {
     if (!this.overlay.webContents.isDestroyed()) this.overlay.webContents.close()
     if (this.aiView && !this.aiView.webContents.isDestroyed()) this.aiView.webContents.close()
     this.aiView = null
+    this.dropBoard()
     if (this.isPrivate) void this.ses.clearStorageData().then(() => this.ses.clearCache())
     hooks.onWindowClosed?.(this)
   }
