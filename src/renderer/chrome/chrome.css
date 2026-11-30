@@ -115,12 +115,14 @@ html, body { height: 100%; overflow: hidden; user-select: none; background: var(
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 7%, transparent), 0 1px 2px rgba(0,0,0,.04);
   transition: border-color var(--dur), box-shadow var(--dur), background var(--dur);
 }
-:root[data-dark] .address { box-shadow: 0 0 0 1px rgba(255,255,255,.07); }
+:root[data-dark] .address:not(.focused) { box-shadow: 0 0 0 1px rgba(255,255,255,.07); }
 .toolbar.merged .address { height: calc(var(--tab-h) - 10px); align-self: center; background: var(--surface); }
 .address:hover { box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent), 0 1px 2px rgba(0,0,0,.05); }
 .address.focused { border-color: var(--a-focus); background: var(--surface); box-shadow: 0 0 0 3px color-mix(in srgb, var(--a-focus) 20%, transparent); }
 .address .icon-btn { width: 26px; height: 26px; border-radius: 999px; }
 .address input { flex: 1; min-width: 0; border: 0; background: transparent; height: 100%; padding: 0 4px; font-size: 13px; user-select: text; }
+/* The bar itself glows when focused (.address.focused); no second outline around the text. */
+.address input:focus-visible { outline: none; }
 .address input::placeholder { color: var(--text-2); }
 .address .site { width: 26px; height: 24px; }
 .address .site svg { width: 15px; height: 15px; }
