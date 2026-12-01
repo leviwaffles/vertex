@@ -17,10 +17,13 @@ import { focusBlockState, setFocusBlock } from './focusblock'
 import { suggest } from '../palette'
 import { sysStats } from './sysinfo'
 import { mediaAct, mediaList } from './media'
+import { TRANSLATION_IDS } from '@shared/bible/types'
+import { bibleChapter, bibleInfo, bibleSearch } from '../bible/service'
 
 const isPrivate = (wc: WebContents) => BrowserWin.fromWebContents(wc)?.isPrivate ?? false
 const str = (x: unknown, max = 200) => (typeof x === 'string' ? x.slice(0, max) : '')
 const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : 0)
+const translation = (x: unknown) => TRANSLATION_IDS.find((t) => t === x) ?? 'bsb'
 
 interface Op {
   perm: WidgetPermission | null
@@ -112,6 +115,17 @@ const OPS: Record<WsysOp, Op> = {
     personal: true,
     empty: false,
     run: (_c, [tabId, act, arg]) => mediaAct(num(tabId), (['toggle', 'seek', 'mute', 'focus'] as const).find((a) => a === act) ?? 'focus', num(arg))
+  },
+  // Bundled Bible texts: public, offline, nothing recorded, so private windows may read them too.
+  'bible.info': { perm: null, run: () => bibleInfo() },
+  'bible.chapter': { perm: null, run: (_c, [t, book, chapter]) => bibleChapter(translation(t), str(book, 8), num(chapter)) },
+  // args: translation, text, offset. 13 results first, then batches of 21.
+  'bible.search': {
+    perm: null,
+    run: (_c, [t, text, offset]) => {
+      const from = Math.min(50_000, Math.max(0, Math.floor(num(offset))))
+      return bibleSearch(translation(t), str(text, 200), from ? 21 : 13, from)
+    }
   }
 }
 

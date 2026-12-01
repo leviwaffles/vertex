@@ -233,6 +233,7 @@ src/
     extensions.ts  Chrome Web Store extensions + the security policy in front of them
     ai.ts          AI panel: Gemini requests, per-tab chats, encrypted API key
     pagecapture.ts page text + screenshot capture for the AI panel
+    bible/         bundled Bible texts and their search worker
     history.ts bookmarks.ts downloads.ts adblock.ts importer.ts updater.ts defaultBrowser.ts palette.ts
   preload/       chrome.ts (UI), internal.ts (tabs, vertex:// pages only), bridge.ts
   renderer/
@@ -241,7 +242,8 @@ src/
     aipanel/       the AI side panel (its own sandboxed view)
     pages/         newtab, settings, history, bookmarks, downloads, about, reader
     common/        base CSS, theming, background generator, icons, favicons, DOM helpers
-scripts/         make-fonts.mjs (TTF → woff2), make-icon.mjs (logo → .ico)
+scripts/         make-fonts.mjs (TTF → woff2), make-icon.mjs (logo → .ico), make-bible.mjs (USFM → resources/bible)
+resources/bible/ bundled public-domain Bible texts (SOURCES.md); see BIBLE-PROGRESS.md
 build/           icon.ico, installer.nsh
 tests/           unit (Vitest), e2e (Playwright, off-screen)
 ```
