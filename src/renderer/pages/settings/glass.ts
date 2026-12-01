@@ -85,7 +85,7 @@ export function glassGroup(): HTMLElement {
   return group(
     'Glass',
     'glass',
-    h('p.note', 'Liquid Glass can be set up here, but Vertex doesn’t draw it yet: the new tab looks the same either way for now.'),
+    h('p.note', 'Liquid Glass can be set up here, but Vertex doesn’t draw it yet. For now, turning it on only makes the wallpaper drift behind the widgets on boards that scroll.'),
     named('Liquid Glass', toggle(`${P}.enabled`), { help: 'Off: widgets keep their own surface styles.' }),
     named('Variant', variantPicker(g), { key: 'glass-variant', help: solid ? 'Solid turns the glass off: opaque cards in the theme’s surface color.' : 'Sets blur, refraction and tint strength. Change them below.' }),
     ...details

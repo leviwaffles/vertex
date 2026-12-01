@@ -159,7 +159,9 @@ export const DEFAULT_BACKGROUND: BackgroundSettings = {
   animate: true,
   daily: false,
   imageFilter: 'tint',
-  imageFilterStrength: 0.5
+  imageFilterStrength: 0.5,
+  gradientStops: 3,
+  solidColor: 'theme'
 }
 
 export const DEFAULT_WIDGETS: WidgetLayout[] = [

@@ -44,6 +44,7 @@ export function mount(ctx: WidgetContext): WidgetHandle {
       else set('background', next)
     }
     const generated = bg.kind === 'generated'
+    const shuffles = generated || bg.kind === 'gradient'
     const shape = h('select.wk-input', { 'aria-label': 'Shape style', disabled: !generated }, ...SHAPES.map((x) => h('option', { value: x.value }, x.label))) as HTMLSelectElement
     shape.value = bg.style
     shape.addEventListener('change', () => setBg({ ...bg, style: shape.value as ShapeStyle }))
@@ -51,7 +52,7 @@ export function mount(ctx: WidgetContext): WidgetHandle {
     const isFav = favs.some((f) => f.settings.seed === bg.seed && f.settings.style === bg.style)
     const row = h(
       'div.ctl',
-      h('button.wk-btn.primary', { type: 'button', disabled: !generated, onclick: () => setBg({ ...bg, seed: Math.floor(Math.random() * 2 ** 31) }) }, h('span', { html: icons.shuffle }), 'Shuffle'),
+      h('button.wk-btn.primary', { type: 'button', disabled: !shuffles, onclick: () => setBg({ ...bg, seed: Math.floor(Math.random() * 2 ** 31) }) }, h('span', { html: icons.shuffle }), 'Shuffle'),
       h(
         'button.wk-btn',
         {
@@ -66,7 +67,7 @@ export function mount(ctx: WidgetContext): WidgetHandle {
       shape
     )
     const parts: HTMLElement[] = [row]
-    if (!generated) parts.push(h('div.wk-sub', 'Your background is an image. Shuffle works with generated backgrounds (Settings › Background).'))
+    if (!shuffles) parts.push(h('div.wk-sub', `Your background is ${bg.kind === 'image' ? 'an image' : 'a solid color'}. Shuffle works with shapes and gradients (Settings › Background).`))
     if (s.favorites && favs.length) {
       parts.push(
         h(

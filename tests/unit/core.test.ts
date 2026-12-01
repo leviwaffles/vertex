@@ -126,7 +126,7 @@ describe('theme codes', () => {
 
 describe('background generator', () => {
   const s = defaultSettings().background
-  const colors = { accents: ['#051436', '#6C8EBF', '#D9826B'] as [string, string, string], mix: [0.5, 0.3, 0.2] as [number, number, number], dark: false }
+  const colors = { accents: ['#051436', '#6C8EBF', '#D9826B'] as [string, string, string], mix: [0.5, 0.3, 0.2] as [number, number, number], dark: false, bg: '#FFFFFF' }
   it('is deterministic for a seed', () => {
     const a = generate(s, 1280, 800, colors)
     const b = generate(s, 1280, 800, colors)

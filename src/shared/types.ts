@@ -68,7 +68,7 @@ export type ShapeStyle =
   | 'mixed'
 
 export interface BackgroundSettings {
-  kind: 'generated' | 'image'
+  kind: 'generated' | 'image' | 'gradient' | 'solid'
   style: ShapeStyle
   seed: number
   colorMode: 'accents' | 'white'
@@ -87,6 +87,10 @@ export interface BackgroundSettings {
   imagePath?: string // file name inside userData/backgrounds
   imageFilter: 'none' | 'tint' | 'duotone'
   imageFilterStrength: number
+  /** How many accent colors drift in the gradient. */
+  gradientStops: 2 | 3
+  /** 'theme', 'accent1' to 'accent3', or a hex color. */
+  solidColor: string
 }
 
 export interface Theme {

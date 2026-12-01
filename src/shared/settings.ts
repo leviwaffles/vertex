@@ -4,6 +4,7 @@ import { isHex, normalizeHex } from './color'
 import type { Palette, Settings, Theme } from './types'
 import { cleanBoard, cleanStyle } from './widgets/model'
 import { cleanGlass } from './glass'
+import { cleanWallpaper } from './wallpaper'
 
 type Json = null | boolean | number | string | Json[] | { [k: string]: Json }
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
@@ -180,6 +181,7 @@ export function normalizeSettings(raw: unknown): Settings {
     .filter((w) => isObj(w) && known.has(w.id) && !seen.has(w.id) && seen.add(w.id))
     .map((w) => mergeTyped({ ...known.get(w.id)! }, w))
   for (const w of DEFAULT_WIDGETS) if (!seen.has(w.id)) s.newTab.widgets.push({ ...w })
+  s.background = cleanWallpaper(s.background, def.background)
   s.newTab.glass = cleanGlass(s.newTab.glass)
   if (!PEEK_KEYS.some((k) => k.value === s.newTab.peekKey)) s.newTab.peekKey = 'Backquote'
   s.shortcuts = { ...DEFAULT_SHORTCUTS, ...Object.fromEntries(Object.entries(s.shortcuts).filter(([, v]) => typeof v === 'string')) }

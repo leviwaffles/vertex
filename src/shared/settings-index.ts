@@ -39,6 +39,7 @@ export const SETTINGS_INDEX: SettingRef[] = [
   { section: 'accents', key: 'roles', label: 'Accent roles', keywords: 'buttons tab indicator progress focus toggles links badges palette icons widgets' },
   { section: 'accents', key: 'palettes', label: 'Saved palettes', keywords: 'palette save export import vertex orchard dusk slate' },
   { section: 'accents', key: 'contrast', label: 'Dark mode contrast adjustment', keywords: 'readable brightness' },
+  { section: 'background', key: 'wallpaper', label: 'Wallpaper', keywords: 'image photo picture gradient animated solid color shapes theme kind' },
   { section: 'background', key: 'style', label: 'Background style', keywords: 'vertices circles triangles hexagons squares lines arcs blobs dots topographic mixed shapes' },
   { section: 'background', key: 'sliders', label: 'Background density, size, rotation, blur', keywords: 'density size rotation intensity blur spacing connection line' },
   { section: 'background', key: 'seed', label: 'Seed and reshuffle', keywords: 'random seed shuffle' },

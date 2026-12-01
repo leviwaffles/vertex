@@ -398,6 +398,23 @@ function boardTab(host: BoardPanelHost): HTMLElement {
     shape.value = own.style ?? 'vertices'
     shape.addEventListener('change', () => setBg({ settings: { ...own, kind: 'generated', style: shape.value as ShapeStyle } }, 'style'))
     bgBox.append(
+      fieldRow(
+        'Wallpaper',
+        segmented(
+          own.kind ?? rt.settings().background.kind,
+          [{ value: 'generated', label: 'Shapes' }, ...(own.imagePath ? [{ value: 'image' as const, label: 'Image' }] : []), { value: 'gradient', label: 'Gradient' }, { value: 'solid', label: 'Solid' }],
+          (kind) => {
+            setBg({ settings: { ...rt.board.background.settings, kind, ...(kind === 'gradient' ? { animate: true } : {}) } }, 'kind')
+            setTimeout(() => refreshBoardPanel(host), 0)
+          },
+          'Wallpaper'
+        ),
+        { stack: true }
+      ),
+      own.kind === 'gradient' ? fieldRow('Colors', segmented(own.gradientStops ?? 3, [{ value: 2, label: '2' }, { value: 3, label: '3' }], (v) => setBg({ settings: { ...rt.board.background.settings, gradientStops: v as 2 | 3 } }, 'stops'), 'Gradient colors')) : '',
+      own.kind === 'solid'
+        ? fieldRow('Color', segmented(own.solidColor ?? 'theme', [{ value: 'theme', label: 'Theme' }, { value: 'accent1', label: 'Accent 1' }, { value: 'accent2', label: 'Accent 2' }, { value: 'accent3', label: 'Accent 3' }], (v) => setBg({ settings: { ...rt.board.background.settings, solidColor: v } }, 'solid'), 'Solid color'), { stack: true })
+        : '',
       fieldRow('Shapes', shape),
       h(
         'div.pactions',
