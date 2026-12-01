@@ -106,6 +106,8 @@ html, body { height: 100%; overflow: hidden; user-select: none; background: var(
 .toolbar.merged { background: transparent; height: auto; padding: 0 0 0 4px; flex: 1 1 340px; min-width: 260px; }
 .toolbar.bottom { border-top: 1px solid var(--border); }
 .toolbar .tb-btn { position: relative; }
+.tb-menu.update-ready { position: relative; }
+.tb-menu.update-ready::after { content: ''; position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--a-badges); box-shadow: 0 0 0 2px var(--bg); pointer-events: none; }
 .toolbar .tb-btn .badge { position: absolute; top: 1px; right: 0; transform: scale(.85); pointer-events: none; }
 .toolbar .tb-btn.active { color: var(--a-links); }
 

@@ -58,7 +58,7 @@ VERTEX_PROFILE=C:\temp\vertex-test npx electron .
 ## Build the installer
 
 ```bash
-npm run dist          # x64 + arm64 NSIS installers
+npm run dist          # x64 + arm64 NSIS installers (not published)
 npm run dist:x64      # x64 only (faster)
 ```
 
@@ -81,20 +81,19 @@ or configure Azure Trusted Signing (`win.azureSignOptions` in `electron-builder.
 
 ## Auto-updates
 
-Vertex uses `electron-updater` with GitHub Releases.
+Installed copies get updates from Vertex's own server (a Cloudflare Worker, `updates/`). They check at startup and every 4 hours (toggle in Settings → Advanced), download in the background, and install on the next quit or when you choose **Restart to update** (a dot appears on the menu button; also in Settings → About).
 
-1. Edit `electron-builder.yml → publish` (and `package.json → repository`) with your GitHub `owner` and `repo`.
-2. Create a GitHub token with `repo` scope and set `GH_TOKEN`.
-3. Bump `version` in `package.json`, then:
+To publish a version, commit everything, then:
 
-   ```bash
-   npm run release
-   ```
+```bash
+npm run release -- 0.2.1            # add --dry-run to build and sign without publishing
+```
 
-   This builds and uploads the installers plus `latest.yml` to a GitHub release (publish the draft if needed).
-4. Installed copies check on startup and every 4 hours (toggle in Settings → Advanced), download in the background, and offer **Restart to update** in Settings → About and the About page.
+It bumps the version, runs lint, typecheck and unit tests, builds the x64 installer, signs the release, deploys, downloads the live copy to check it, commits the version and tags it (nothing is pushed). The download page for new people is https://vertex-updates.rameninmytrombone.workers.dev.
 
-Updates are disabled in development builds.
+**Signing.** The installer isn't code-signed, so each release is signed with an Ed25519 key in `~/.vertex/update-key.pem` (not in the repository). Vertex has the public half built in (`src/main/updatesig.ts`) and refuses any release that isn't signed by it, before downloading anything; the download must then match the signed SHA-512. **Back the key up**: without it nobody can be updated except by installing by hand.
+
+Copies older than 0.2.0 have no working updater and need one install by hand. Copies installed for all users show a Windows permission prompt when an update installs; per-user copies don't. Updates are disabled in development builds.
 
 ## Update Electron
 
