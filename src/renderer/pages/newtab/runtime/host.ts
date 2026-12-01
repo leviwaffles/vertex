@@ -6,7 +6,7 @@ import { h } from '../../../common/dom'
 import { icons } from '../../../common/icons'
 import { vx } from '../../../common/vx'
 import { widgetDef, type WidgetDef } from '@shared/widgets/catalog'
-import { validateSettings } from '@shared/widgets/schema'
+import { settingsUrls, validateSettings } from '@shared/widgets/schema'
 import type { BoardsDoc, WidgetInstance, WidgetStyle } from '@shared/widgets/model'
 import type { MemberInfo, SizeClass, WidgetContext, WidgetHandle } from '../../../widgets/api'
 import { isContainer } from '@shared/widgets/groups'
@@ -28,11 +28,15 @@ export function styleOf(style: WidgetStyle, defaults: BoardsDoc['styleDefaults']
   const surface = style.surface ?? defaults.surface
   const accent = style.accent === 1 || style.accent === 2 || style.accent === 3 ? `var(--accent-${style.accent})` : 'var(--a-widgetPrimary)'
   const onAccent = style.accent === 1 || style.accent === 2 || style.accent === 3 ? `var(--on-accent-${style.accent})` : 'var(--on-a-widgetPrimary)'
+  const inkOf = style.accent === 1 || style.accent === 2 || style.accent === 3 ? String(style.accent) : 'widgetPrimary'
   const elevation = style.elevation ?? (surface === 'ghost' || surface === 'outline' ? 0 : defaults.elevation)
   const border = style.border ?? (surface === 'outline' ? Math.max(1, defaults.border) : defaults.border)
   const vars: Record<string, string> = {
     '--w-accent': accent,
     '--w-on-accent': onAccent,
+    // The accent as text: big (3:1) and small (4.5:1).
+    '--w-ink': `var(--ink-${inkOf})`,
+    '--w-ink-s': `var(--ink-s-${inkOf})`,
     '--w-radius': `${style.radius ?? defaults.radius}px`,
     '--w-pad': `${style.padding ?? defaults.padding}px`,
     '--w-border': `${border}px`,
@@ -187,6 +191,7 @@ export class WidgetHost {
     this.mounting = true
     try {
       if (!this.def) throw new Error(`Unknown widget type “${this.inst.type}”`)
+      if (this.inst.held && !this.preview) return this.showHeld()
       const mod = await loadWidget(this.inst.type)
       if (this.destroyed) return
       this.content.replaceChildren()
@@ -200,6 +205,21 @@ export class WidgetHost {
     } finally {
       this.mounting = false
     }
+  }
+
+  /** Imported, with addresses in its settings: say which sites it would load, and wait. */
+  private showHeld(): void {
+    const hosts = new Set<string>()
+    for (const u of settingsUrls(this.def!.settings, this.inst.settings)) {
+      try {
+        hosts.add(new URL(u).host)
+      } catch {
+        /* not an address */
+      }
+    }
+    const list = [...hosts]
+    const sites = list.slice(0, 3).join(', ') + (list.length > 3 ? ` and ${list.length - 3} more` : '')
+    this.state('empty', `Imported ${this.def!.name}. It loads ${sites || 'nothing yet'}.`, { label: 'Turn on', run: () => void vx.invoke('board.approve', this.inst.id) })
   }
 
   private makeContext(): WidgetContext {
@@ -277,7 +297,8 @@ export class WidgetHost {
       },
       approved: () => this.inst.approved === true,
       open: (url, newTab) => {
-        if (this.preview) return
+        // Board files can carry any address; links only ever go somewhere, never run anything.
+        if (this.preview || /^\s*(javascript|data|vbscript|blob):/i.test(url)) return
         if (newTab) void vx.invoke('tab.open', url, { background: true })
         else location.assign(url)
       }
@@ -324,8 +345,13 @@ export class WidgetHost {
     const settingsChanged = JSON.stringify(next.settings) !== JSON.stringify(this.inst.settings)
     const styleChanged = JSON.stringify(next.style) !== JSON.stringify(this.inst.style)
     const approvalChanged = !!next.approved !== !!this.inst.approved
+    const heldChanged = !!next.held !== !!this.inst.held
     this.inst = next
     if (styleChanged) this.applyStyle()
+    if (heldChanged) {
+      void this.reload()
+      return
+    }
     // Approving (or un-approving) custom code restarts the widget.
     if (approvalChanged && this.ctx) {
       this.ctx.settings = this.def ? validateSettings(this.def.settings, next.settings) : next.settings

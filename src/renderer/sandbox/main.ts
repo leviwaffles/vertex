@@ -17,6 +17,16 @@ const call = (method: BoxCall, ...args: unknown[]): Promise<unknown> =>
     post({ vx: BOX_VERSION, t: 'call', id, method, args })
   })
 
+// WebRTC isn't covered by connect-src (and Chromium has no CSP rule for it yet), so it goes before any
+// of the user's code runs. Frames made inside the box have origins of their own, so theirs is out of reach.
+for (const k of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'WebTransport']) {
+  try {
+    Object.defineProperty(globalThis, k, { value: undefined, writable: false, configurable: false })
+  } catch {
+    /* not there */
+  }
+}
+
 type Listener = (value: unknown) => void
 const listeners: Record<'settings' | 'theme' | 'resize', Set<Listener>> = { settings: new Set(), theme: new Set(), resize: new Set() }
 let started = false
@@ -47,7 +57,8 @@ function start(code: string, settings: Record<string, unknown>, size: { w: numbe
       const r = (await call('fetch', String(url), opts)) as { status: number; text: string; fetchedAt: number; stale: boolean }
       return { ...r, json: () => JSON.parse(r.text) }
     },
-    open: (url: string) => void call('open', String(url)),
+    // Refused unless the user just clicked in this widget.
+    open: (url: string) => void call('open', String(url)).catch((e: unknown) => console.warn(String((e as Error).message))),
     on: (event: 'settings' | 'theme' | 'resize', fn: Listener) => {
       listeners[event]?.add(fn)
       return () => listeners[event]?.delete(fn)

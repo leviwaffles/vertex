@@ -3,7 +3,8 @@ import http from 'node:http'
 import zlib from 'node:zlib'
 import type { AddressInfo } from 'node:net'
 import { isLocalName, isPrivateAddress } from '../../src/main/widgets/netguard'
-import { checkUrl, cleanOptions, FetchError, hostMatches, RateLimiter, ResponseCache, retryAfterSeconds, settingsUrls } from '../../src/main/widgets/fetchcore'
+import { checkUrl, cleanOptions, FetchError, hostMatches, RateLimiter, ResponseCache, retryAfterSeconds } from '../../src/main/widgets/fetchcore'
+import { settingsUrls } from '../../src/shared/widgets/schema'
 import { guardedLookup, requestOnce } from '../../src/main/widgets/transport'
 import { cleanPermFile } from '../../src/shared/widgets/perms'
 import { cleanTheme, parseFromBox, parseToBox } from '../../src/shared/widgets/boxproto'
@@ -87,7 +88,12 @@ describe('which URLs a widget may fetch', () => {
   })
   it('allows a local host (even over http) only when the user listed it', () => {
     expect(allow('http://homeassistant.local:8123/api')).toBe('blocked')
-    expect(allow('http://homeassistant.local:8123/api', {}, ['homeassistant.local'])).toBe('ok')
+    const typed = { feed: 'http://homeassistant.local:8123/' }
+    expect(allow('http://homeassistant.local:8123/api', typed)).toBe('blocked')
+    expect(allow('http://homeassistant.local:8123/api', typed, ['homeassistant.local'])).toBe('ok')
+    // Allowing a host doesn't hand it to widgets that don't name it, nor its other ports.
+    expect(allow('http://homeassistant.local:8123/api', {}, ['homeassistant.local'])).toBe('blocked')
+    expect(allow('http://homeassistant.local:80/', typed, ['homeassistant.local'])).toBe('blocked')
   })
   it('refuses widgets that don’t declare network', () => {
     expect(allow('https://api.open-meteo.com/', {}, [], def({ permissions: [] }))).toBe('blocked')

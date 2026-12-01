@@ -122,6 +122,14 @@ export function resolveTheme(s: Settings, systemDark: boolean, workspaceId?: str
     '--dur': reduce ? '0ms' : '170ms',
     '--ease': 'cubic-bezier(0.2, 0, 0, 1)'
   }
+  // Accents as text in widgets: nudged only as far as needed to read on cards and on the page. Big
+  // numbers need 3:1 (--ink-…), small text 4.5:1 (--ink-s-…). Off in dark mode if you turned adjusting off.
+  const ink = (c: string, ratio: number) => (dark && !s.accents.adjustDarkContrast ? c : ensureContrast(ensureContrast(c, tokens.surface, ratio), tokens.background, ratio))
+  ;[acc.accents[0], acc.accents[1], acc.accents[2], acc.roles.widgetPrimary, acc.roles.widgetData, acc.roles.widgetHighlight].forEach((c, i) => {
+    const name = ['1', '2', '3', 'widgetPrimary', 'widgetData', 'widgetHighlight'][i]
+    vars[`--ink-${name}`] = ink(c, 3)
+    vars[`--ink-s-${name}`] = ink(c, 4.5)
+  })
   for (const r of ACCENT_ROLES) {
     vars[`--a-${r}`] = acc.roles[r]
     vars[`--on-a-${r}`] = onColor(acc.roles[r])

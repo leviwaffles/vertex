@@ -20,9 +20,9 @@ import { getArticle } from './reader'
 import { extensionContextItems, runExtensionsMenu } from './extensions'
 import { copyPassword, detectLogin, fillLogin, generateForPage, listLogins, pageLogins, removeLogin, saveFromPage } from './passwords'
 import type { Tab } from './tab'
-import { backupPayload, isBoardEditing, restoreBackup } from './widgets/boards'
+import { backupPayload, boardFilesText, isBoardEditing, restoreBackup } from './widgets/boards'
 import { initWidgetDataIpc } from './widgets/dataipc'
-import { initReadingIpc } from './widgets/reading'
+import { initReadingIpc, sweepPhotoSets } from './widgets/reading'
 import { initCustomIpc } from './widgets/custom'
 import { initBoardOps } from './widgets/boardops'
 import { initDue } from './widgets/due'
@@ -170,6 +170,11 @@ export function initBrowser(): void {
   // The Tuner's microphone: only after you allowed it in Vertex's widget permission prompt.
   setNewTabMicGate(() => widgetHas('tuner', 'microphone'))
   initReadingIpc((wc) => BrowserWin.fromWebContents(wc)?.isPrivate ?? false)
+  // Copies of photo folders no board (or board backup) names any more; a minute in, when things are quiet.
+  setTimeout(() => {
+    const refs = boardFilesText()
+    if (refs !== null) sweepPhotoSets(refs)
+  }, 60_000)
   initCustomIpc()
   initBoardOps()
   initDue()

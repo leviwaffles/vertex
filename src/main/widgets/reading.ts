@@ -96,6 +96,26 @@ async function pickFolder(sender: WebContents): Promise<{ set: string; count: nu
   return { set, count: n }
 }
 
+/**
+ * Photo copies no board uses any more. Run once at startup with every place a set may still be named
+ * (boards, their backups, widget data), so Undo and restoring a backup never lose pictures.
+ */
+export function sweepPhotoSets(references: string): number {
+  let n = 0
+  let dirs: fs.Dirent[] = []
+  try {
+    dirs = fs.readdirSync(dataPath('backgrounds'), { withFileTypes: true })
+  } catch {
+    return 0
+  }
+  for (const d of dirs) {
+    if (!d.isDirectory() || !SET.test(d.name) || references.includes(d.name)) continue
+    fs.rmSync(setDir(d.name), { recursive: true, force: true })
+    n++
+  }
+  return n
+}
+
 export function initReadingIpc(isPrivate: (wc: WebContents) => boolean): void {
   handle('reading.list', (c) => (isPrivate(c.sender) ? [] : readingList()))
   handle('reading.add', (c, url, title) => (isPrivate(c.sender) ? null : addToReading(v.str(url, 4000), v.str(title, 300))))

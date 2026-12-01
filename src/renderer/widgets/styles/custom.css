@@ -9,11 +9,13 @@
 .wembed .emsg .wk-btn span svg { width: 13px; height: 13px; display: block; }
 
 /* ---------- custom data ---------- */
-.wcd { --lv: var(--w-accent); display: flex; flex-direction: column; justify-content: center; gap: 4px; height: 100%; min-height: 0; }
-.wcd[data-level='1'] { --lv: #d9a520; }
-.wcd[data-level='2'] { --lv: #c2410c; }
-.wcd .cdnum { font-size: clamp(16px, min(30cqh, 13cqw), 56px); font-weight: 300; line-height: 1; color: var(--lv); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wcd .cdtext { font-size: 14px; line-height: 1.4; overflow: hidden; color: var(--lv); overflow-wrap: anywhere; }
+.wcd { --lv: var(--w-accent); --lt: var(--w-ink-s); display: flex; flex-direction: column; justify-content: center; gap: 4px; height: 100%; min-height: 0; }
+.wcd[data-level='1'] { --lv: #d9a520; --lt: #8a6100; }
+.wcd[data-level='2'] { --lv: #c2410c; --lt: #b93c09; }
+:root[data-dark] .wcd[data-level='1'] { --lt: #e2b541; }
+:root[data-dark] .wcd[data-level='2'] { --lt: #f58a5c; }
+.wcd .cdnum { font-size: clamp(16px, min(30cqh, 13cqw), 56px); font-weight: 300; line-height: 1; color: var(--lt); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wcd .cdtext { font-size: 14px; line-height: 1.4; overflow: hidden; color: var(--lt); overflow-wrap: anywhere; }
 .wcd .cdlist { flex: 1; }
 .wcd .cdspark { display: flex; flex-direction: column; gap: 4px; flex: 1; min-height: 0; }
 .wcd .cdspark .cdnum { font-size: clamp(14px, min(20cqh, 10cqw), 36px); }
@@ -43,7 +45,7 @@
 .wask { display: flex; flex-direction: column; gap: 6px; justify-content: center; height: 100%; min-height: 0; }
 .wask .askrow { display: flex; align-items: center; gap: 6px; border: 1px solid var(--border); border-radius: 999px; padding: 2px 4px 2px 12px; background: var(--surface); }
 .wask .askrow:focus-within { border-color: var(--w-accent); }
-.wask .askrow .ic svg { width: 15px; height: 15px; color: var(--w-accent); display: block; }
+.wask .askrow .ic svg { width: 15px; height: 15px; color: var(--w-ink); display: block; }
 .wask .askin { border: 0; flex: 1; background: transparent; height: 32px; font-size: 13.5px; padding: 0; }
 .wask .askin:focus-visible { outline: none; }
 .wask .askchips { display: flex; flex-wrap: wrap; gap: 6px; }

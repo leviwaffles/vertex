@@ -5,7 +5,7 @@
 //    frame-ancestors), so the widget can say so kindly instead of showing a broken frame.
 //  - Ask AI: open the AI panel with a question typed in. Nothing is sent; you press Send there.
 import fs from 'node:fs'
-import { BaseWindow, dialog, net, type WebContents } from 'electron'
+import { BaseWindow, dialog, type WebContents } from 'electron'
 import { handle, v } from '../ipc'
 import { BrowserWin } from '../window'
 import { findInstance, updateInstance } from './boards'
@@ -69,7 +69,7 @@ export function applyCode(id: string, file: CodeFile): boolean {
   }))
 }
 
-async function checkEmbed(raw: string): Promise<{ ok: boolean; reason?: string }> {
+async function checkEmbed(raw: string, sender: WebContents): Promise<{ ok: boolean; reason?: string }> {
   let u: URL
   try {
     u = new URL(raw)
@@ -78,10 +78,10 @@ async function checkEmbed(raw: string): Promise<{ ok: boolean; reason?: string }
   }
   if (u.protocol !== 'https:' && u.protocol !== 'http:') return { ok: false, reason: 'Only web pages (http or https) can be embedded.' }
   try {
-    // No cookies are sent with this check; only the response headers are read.
+    // In the window's own session (private windows stay private), without cookies; only the headers are read.
     const ctl = new AbortController()
     const t = setTimeout(() => ctl.abort(), 8000)
-    const res = await net.fetch(u.href, { method: 'GET', credentials: 'omit', redirect: 'follow', signal: ctl.signal, headers: { accept: 'text/html' } })
+    const res = await sender.session.fetch(u.href, { method: 'GET', credentials: 'omit', redirect: 'follow', signal: ctl.signal, headers: { accept: 'text/html' } })
     clearTimeout(t)
     const headers: Record<string, string> = {}
     res.headers.forEach((value, key) => (headers[key] = value))
@@ -95,10 +95,14 @@ async function checkEmbed(raw: string): Promise<{ ok: boolean; reason?: string }
 }
 
 export function initCustomIpc(): void {
-  handle('board.approve', (_c, id) => updateInstance(codeInstance(id), (w) => ({ ...w, approved: true })))
+  handle('board.approve', (_c, id) => {
+    const i = v.str(id, 64)
+    if (!ID.test(i) || !findInstance(i)) throw new Error('Unknown widget')
+    return updateInstance(i, (w) => (w.type === 'customcode' ? { ...w, approved: true } : { ...w, held: undefined }))
+  })
   handle('wcode.export', (c, id) => exportCode(c.sender, codeInstance(id)))
   handle('wcode.import', (c, id) => importCode(c.sender, codeInstance(id)))
-  handle('embed.check', (_c, url) => checkEmbed(v.str(url, 4096)))
+  handle('embed.check', (c, url) => checkEmbed(v.str(url, 4096), c.sender))
   handle('ai.ask', (c, text) => {
     const w = BrowserWin.fromWebContents(c.sender)
     if (!w) return { ok: false, reason: 'No window' }

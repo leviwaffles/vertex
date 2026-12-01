@@ -10,7 +10,7 @@ import { activeBackground, type ResolvedTheme } from '@shared/theme'
 import type { BackgroundSettings, Settings } from '@shared/types'
 import type { Board } from '@shared/widgets/model'
 import { Runtime } from './runtime/runtime'
-import { Editor } from './edit/editor'
+import type { Editor } from './edit/editor'
 import { BoardChrome } from './scroll'
 import { initPeek } from './peek'
 import { initOverlay, isOverlay } from './overlay'
@@ -123,6 +123,44 @@ function renderDock(): void {
   )
 }
 
+/**
+ * The editor (edit mode, gallery, panels, widget menus) is its own chunk, loaded right after the first
+ * paint, or at once when something asks for it. Ctrl+E or a right-click in between isn't lost.
+ */
+let editorLoad: Promise<Editor | null> | null = null
+function loadEditor(): Promise<Editor | null> {
+  if (isOverlay || !rt) return Promise.resolve(null)
+  return (editorLoad ??= import('./edit/editor').then((m) => {
+    editor = new m.Editor(rt!)
+    renderDock()
+    return editor
+  }))
+}
+
+function earlyEditor(): void {
+  const key = (e: KeyboardEvent) => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'e') return
+    e.preventDefault()
+    void ready().then((ed) => ed?.toggle(true))
+  }
+  const menu = (e: MouseEvent) => {
+    const t = e.target as HTMLElement
+    if (t.closest('a[href], input, textarea, select, [contenteditable]') || (getSelection()?.toString() ?? '') !== '') return
+    e.preventDefault()
+    void ready().then(() => t.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY })))
+  }
+  document.addEventListener('keydown', key)
+  document.addEventListener('contextmenu', menu)
+  const ready = () =>
+    loadEditor().then((ed) => {
+      document.removeEventListener('keydown', key)
+      document.removeEventListener('contextmenu', menu)
+      return ed
+    })
+  // After the first paint, when the page is idle.
+  requestAnimationFrame(() => setTimeout(() => requestIdleCallback(() => void ready(), { timeout: 1500 }), 0))
+}
+
 async function main(): Promise<void> {
   st = await bootTheme(
     (s, t) => {
@@ -142,8 +180,6 @@ async function main(): Promise<void> {
   const chrome = new BoardChrome(rt)
   chrome.onScroll.add(scrollBackground)
   rt.onLayout.add(sizeBackground)
-  // The board on top of a page is for using widgets; customizing happens on a new tab.
-  if (!isOverlay) editor = new Editor(rt)
   // The theme callback can't reach the board before it exists: hand it the first theme directly.
   setThemeAdjust(null)
   rt.setTheme(st, theme)
@@ -152,15 +188,17 @@ async function main(): Promise<void> {
   else renderDock()
   paintBackground()
   initPeek(() => st.settings.newTab.peekKey)
+  // The board on top of a page is for using widgets; customizing happens on a new tab.
+  if (!isOverlay) earlyEditor()
   // Commands from the palette (add a widget, customize, switch board).
   const runOps = async () => {
     for (const o of await vx.invoke('board.ops')) {
       if (o.op === 'switch') rt?.switchTo(o.id)
-      else if (o.op === 'edit') editor?.toggle(true)
-      else if (o.op === 'gallery') editor?.openGallery()
-      else if (o.op === 'add') {
-        editor?.toggle(true)
-        editor?.add(o.type)
+      else {
+        const ed = await loadEditor()
+        if (o.op === 'gallery') ed?.openGallery()
+        else ed?.toggle(true)
+        if (o.op === 'add') ed?.add(o.type)
       }
     }
   }

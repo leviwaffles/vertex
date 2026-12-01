@@ -5,10 +5,10 @@
 .clock.analogMin .face { flex: 1; min-height: 0; width: 100%; display: grid; place-items: center; }
 .clock.words .words { font-size: clamp(14px, min(20cqh, 9cqw), 54px); font-weight: 300; line-height: 1.15; text-wrap: balance; padding: 0 4%; letter-spacing: -.01em; }
 .clock.flip .flip { display: flex; align-items: center; gap: clamp(2px, 1.2cqw, 8px); font-size: clamp(14px, min(42cqh, 15cqw), 92px); font-weight: 400; line-height: 1; font-variant-numeric: tabular-nums; }
-.clock.flip .card { position: relative; display: inline-grid; place-items: center; min-width: 1.35em; padding: .12em .1em; border-radius: .12em; background: color-mix(in srgb, var(--text) 8%, var(--surface)); color: var(--w-accent); box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--text) 10%, transparent); overflow: hidden; }
+.clock.flip .card { position: relative; display: inline-grid; place-items: center; min-width: 1.35em; padding: .12em .1em; border-radius: .12em; background: color-mix(in srgb, var(--text) 8%, var(--surface)); color: var(--w-ink); box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--text) 10%, transparent); overflow: hidden; }
 .clock.flip .card::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: color-mix(in srgb, var(--bg) 70%, transparent); }
 .clock.flip .card.turn { animation: clock-flip calc(var(--dur) * 2.4) var(--ease); }
 .clock.flip .colon { color: var(--text-2); font-size: .6em; }
-.clock.flip .ampm { font-size: .28em; color: var(--text-2); align-self: flex-end; margin-left: .2em; }
+.clock.flip .ampm { font-size: max(.28em, 9px); color: var(--text-2); align-self: flex-end; margin-left: .2em; }
 @keyframes clock-flip { 0% { transform: perspective(300px) rotateX(70deg); opacity: .3; } 100% { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .clock.flip .card.turn { animation: none; } }

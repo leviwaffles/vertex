@@ -993,7 +993,8 @@ function themeBoardGroup(t: Theme): HTMLElement {
             'div.inline',
             button('Add this theme’s board to my boards', async () => {
               try {
-                await vx.invoke('board.add', tb)
+                // Themes come from files too, so the board comes in like any import.
+                await vx.invoke('board.importRaw', { vertexBoards: 1, boards: [tb] })
                 toast(`Added “${tb.name}” to your boards`)
               } catch (err) {
                 toast(err instanceof Error ? err.message : 'Couldn’t add the board')

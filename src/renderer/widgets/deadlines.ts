@@ -115,7 +115,7 @@ export function mount(ctx: WidgetContext): WidgetHandle {
     const head = h(
       'div.wk-head',
       tags.length
-        ? h('div.dtags.grow', h(`button.dtag${filter ? '' : '.on'}`, { type: 'button', onclick: () => ((filter = ''), draw()) }, 'All'), ...tags.map((t) => h(`button.dtag${filter === t ? '.on' : ''}`, { type: 'button', style: `--tc:var(--accent-${tagAccent(t)})`, onclick: () => ((filter = t), draw()) }, t)))
+        ? h('div.dtags.grow', h(`button.dtag${filter ? '' : '.on'}`, { type: 'button', onclick: () => ((filter = ''), draw()) }, 'All'), ...tags.map((t) => h(`button.dtag${filter === t ? '.on' : ''}`, { type: 'button', style: `--tc:var(--accent-${tagAccent(t)});--otc:var(--on-accent-${tagAccent(t)})`, onclick: () => ((filter = t), draw()) }, t)))
         : h('span.grow.wk-sub', items.length ? `${items.filter((x) => !x.done).length} to go` : ''),
       h('button.wk-icon', { type: 'button', title: 'New deadline', 'aria-label': 'New deadline', html: icons.plus, onclick: () => void edit(null) })
     )

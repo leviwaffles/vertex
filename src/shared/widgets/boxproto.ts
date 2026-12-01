@@ -79,7 +79,7 @@ export function parseToBox(raw: unknown): ToBox | null {
 }
 
 /** Only these CSS variables are passed into the box (colors, radius, fonts), so theme data stays small. */
-export const BOX_THEME_VARS = ['--bg', '--surface', '--surface-2', '--text', '--text-2', '--border', '--hover', '--accent-1', '--accent-2', '--accent-3', '--radius', '--radius-sm', '--a-widgetPrimary', '--a-widgetData', '--a-widgetHighlight']
+export const BOX_THEME_VARS = ['--bg', '--surface', '--surface-2', '--text', '--text-2', '--border', '--hover', '--accent-1', '--accent-2', '--accent-3', '--radius', '--radius-sm', '--on-accent-1', '--on-accent-2', '--on-accent-3', '--a-widgetPrimary', '--on-a-widgetPrimary', '--ink-s-widgetPrimary', '--a-widgetData', '--a-widgetHighlight']
 
 export function cleanTheme(theme: Record<string, unknown>): Record<string, string> {
   const out: Record<string, string> = {}

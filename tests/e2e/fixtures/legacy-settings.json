@@ -1,0 +1,19 @@
+{
+  "version": 4,
+  "newTab": {
+    "widgets": [
+      { "id": "logo", "enabled": false, "x": 5, "y": 0, "w": 2, "h": 1 },
+      { "id": "greeting", "enabled": true, "x": 0, "y": 0, "w": 6, "h": 1 },
+      { "id": "clock", "enabled": true, "x": 6, "y": 0, "w": 4, "h": 3 },
+      { "id": "search", "enabled": true, "x": 1, "y": 4, "w": 9, "h": 1 },
+      { "id": "pinned", "enabled": true, "x": 2, "y": 6, "w": 8, "h": 2 },
+      { "id": "notes", "enabled": true, "x": 0, "y": 6, "w": 2, "h": 3 },
+      { "id": "recent", "enabled": false, "x": 10, "y": 5, "w": 2, "h": 3 }
+    ],
+    "clockStyle": "analog",
+    "hour24": true,
+    "greeting": "Welcome back",
+    "greetingByTime": false,
+    "notes": "buy milk"
+  }
+}

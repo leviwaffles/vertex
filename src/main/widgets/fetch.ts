@@ -42,7 +42,7 @@ export async function widgetFetch(instanceId: string, url: string, rawOpts: unkn
   const o = cleanOptions(rawOpts)
   let u: URL
   try {
-    u = checkUrl(url, { def, settings: inst.settings, localHosts: localHosts() })
+    u = checkUrl(url, { def, settings: inst.settings, localHosts: localHosts(), held: inst.held })
   } catch (e) {
     return asError(e)
   }

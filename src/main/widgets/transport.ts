@@ -57,9 +57,12 @@ export function requestOnce(u: URL, o: OnceOptions): Promise<OnceResult> {
   const mod = u.protocol === 'https:' ? https : http
   return new Promise((resolve, reject) => {
     let done = false
+    // The socket timeout below only notices silence; this one bounds the whole request (a slow drip too).
+    const deadline = setTimeout(() => late(), o.timeoutMs * 2)
     const fail = (e: unknown) => {
       if (done) return
       done = true
+      clearTimeout(deadline)
       reject(e)
     }
     const req = mod.request(
@@ -76,14 +79,17 @@ export function requestOnce(u: URL, o: OnceOptions): Promise<OnceResult> {
         const enc = String(res.headers['content-encoding'] ?? '').toLowerCase()
         const stream =
           enc === 'gzip' ? res.pipe(zlib.createGunzip()) : enc === 'deflate' ? res.pipe(zlib.createInflate()) : enc === 'br' ? res.pipe(zlib.createBrotliDecompress()) : res
+        // A connection cut half way never ends the decompressor by itself.
+        res.on('error', (e) => fail(new FetchError('offline', `Couldn’t read the response (${e.message})`)))
+        res.on('aborted', () => fail(new FetchError('offline', `${host} stopped part way`)))
         const chunks: Buffer[] = []
         let size = 0
         stream.on('data', (c: Buffer) => {
           size += c.length
           if (size > o.maxBytes) {
+            fail(new FetchError('size', `The response was larger than ${Math.round(o.maxBytes / 1_000_000)} MB`))
             req.destroy()
             res.destroy()
-            fail(new FetchError('size', `The response was larger than ${Math.round(o.maxBytes / 1_000_000)} MB`))
             return
           }
           chunks.push(c)
@@ -91,15 +97,17 @@ export function requestOnce(u: URL, o: OnceOptions): Promise<OnceResult> {
         stream.on('end', () => {
           if (done) return
           done = true
+          clearTimeout(deadline)
           resolve({ status: res.statusCode ?? 0, headers: res.headers, body: Buffer.concat(chunks).toString('utf8') })
         })
         stream.on('error', (e) => fail(new FetchError('offline', `Couldn’t read the response (${(e as Error).message})`)))
       }
     )
-    req.on('timeout', () => {
-      req.destroy()
+    const late = () => {
       fail(new FetchError('timeout', `${host} took too long to answer`))
-    })
+      req.destroy()
+    }
+    req.on('timeout', late)
     req.on('error', (e: NodeJS.ErrnoException) => {
       if (e instanceof FetchError) return fail(e)
       if (e.code && NET_ERRORS.has(e.code)) return fail(new FetchError('offline', e.code === 'ENOTFOUND' ? `Couldn’t find ${host}` : `Couldn’t reach ${host}`))
