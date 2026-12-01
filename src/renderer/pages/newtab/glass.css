@@ -1,5 +1,5 @@
 /* Liquid Glass, the CSS path: frost, tint, a lit rim and a glint that follow the cursor. No refraction or
-   merging here. Values come from src/shared/tokens.ts (--g-…) and each widget's own settings (host.ts).
+   merging here: the compositor (glass/) draws those, for the widgets with .g-lens. Values come from src/shared/tokens.ts (--g-…) and each widget's own settings (host.ts).
    The glass of a Search widget is its bar; of any other widget, its frame. */
 
 /* Where the light is: the top left, until the cursor comes near. */
@@ -52,6 +52,13 @@ section.w.glass.readable > .w-frame { text-shadow: 0 0 8px color-mix(in srgb, va
 :is(section.w.glass-solid:not([data-type='search']) > .w-frame, section.w.glass-solid[data-type='search'] .search) {
   background: var(--surface); backdrop-filter: none; box-shadow: inset 0 0 0 1px var(--border), var(--w-shadow);
 }
+
+/* Drawn by the compositor, on the canvas behind the board. */
+#glass { position: absolute; left: 0; top: 0; pointer-events: none; transition: opacity var(--dur) var(--ease); }
+#glass[hidden] { display: none; }
+html.peek #glass { opacity: 0; }
+body:has(> #board.switching) #glass { opacity: 0; transition: none; }
+:is(section.w.g-lens:not([data-type='search']) > .w-frame, section.w.g-lens[data-type='search'] .search) { background: none; backdrop-filter: none; box-shadow: var(--w-shadow); }
 
 /* Has its own glass settings. Just inside the curve of the corner. */
 .g-dot {

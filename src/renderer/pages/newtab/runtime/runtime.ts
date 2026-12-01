@@ -61,6 +61,8 @@ export class Runtime {
   readonly onLayout = new Set<() => void>()
   /** Called when another board is shown. */
   readonly onBoard = new Set<(b: Board) => void>()
+  /** Called when a widget's glass may look different or be elsewhere. */
+  onGlass: (() => void) | null = null
   /** Edit mode takes over removals so they can be undone. */
   onRemove: ((id: string) => void) | null = null
   private io: IntersectionObserver
