@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blurLevelSizes, cleanSolid, coverRect, gradientBlobs, gradientColors, solidFill, wallpaperMove } from '../../src/shared/wallpaper'
+import { averageColor, blurLevelSizes, cleanSolid, coverRect, gradientBlobs, gradientColors, solidFill, wallpaperMove } from '../../src/shared/wallpaper'
 import { BLUR_STOPS, GRADIENT_MS } from '../../src/shared/tokens'
 import { contrast } from '../../src/shared/color'
 import { BUILTIN_PALETTES, BUILTIN_THEMES, DEFAULT_BACKGROUND, defaultSettings } from '../../src/shared/defaults'
@@ -128,5 +128,12 @@ describe('pictures of the wallpaper', () => {
         expect(x.blur).toBeCloseTo((x.stop * x.w) / w, 1)
       })
     }
+  })
+})
+
+describe('average color', () => {
+  it('averages pixels', () => {
+    expect(averageColor([255, 0, 0, 255, 0, 0, 255, 255])).toBe('#800080')
+    expect(averageColor([])).toBe('#000000')
   })
 })

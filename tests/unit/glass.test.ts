@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BLUR_STOPS, CELL_ASPECT, DURATION, FIB, GRID_GUTTER, LENS, PARALLAX, RADIUS, SPACE, TINT_STRENGTHS, nearest, tokenVars } from '../../src/shared/tokens'
-import { GLASS_DEFAULTS, VARIANT_PRESETS, cleanGlass, cleanGlassOverrides, effectiveGlass, refractionFor, variantPatch, type GlassSettings } from '../../src/shared/glass'
+import { GLASS_DEFAULTS, VARIANT_PRESETS, cleanGlass, cleanGlassOverrides, effectiveGlass, glassStyle, isGlass, refractionFor, variantPatch, type GlassSettings } from '../../src/shared/glass'
 import { normalizeSettings, setPath } from '../../src/shared/settings'
 import { defaultSettings } from '../../src/shared/defaults'
 import { SETTINGS_INDEX } from '../../src/shared/settings-index'
@@ -144,5 +144,40 @@ describe('overrides on a board', () => {
     const back = importBoards(await decodeBoardCode(await encodeBoardCode([board()]))).boards[0]
     expect(back.widgets[0].glass).toEqual({ variant: 'clear', blur: 2 })
     expect(back.widgets[1]).not.toHaveProperty('glass')
+  })
+})
+
+describe('which widgets are glass, and how they look', () => {
+  const on: GlassSettings = { ...GLASS_DEFAULTS, enabled: true }
+  const w = (type: string, style = {}, glass?: object) => ({ type, style, glass }) as Parameters<typeof glassStyle>[0]
+
+  it('none while glass is off', () => {
+    expect(glassStyle(w('notes', {}, { blur: 2 }), GLASS_DEFAULTS, 'soft')).toBeNull()
+  })
+
+  it('cards are; Ghost and Outline are not, except hero widgets and those with their own glass', () => {
+    expect(isGlass(w('notes'), 'soft')).toBe(true)
+    expect(isGlass(w('notes'), 'ghost')).toBe(false)
+    expect(isGlass(w('pinned', { surface: 'ghost' }), 'soft')).toBe(false)
+    expect(isGlass(w('text', { surface: 'outline' }), 'soft')).toBe(false)
+    for (const t of ['search', 'clock', 'greeting']) expect(isGlass(w(t, { surface: 'ghost' }), 'soft')).toBe(true)
+    expect(isGlass(w('pinned', { surface: 'ghost' }, { tint: 'accent2' }), 'soft')).toBe(true)
+  })
+
+  it('radius and padding are tokens unless the widget sets its own', () => {
+    expect(glassStyle(w('clock', { surface: 'ghost', padding: 0 }), on, 'soft')!.vars).toMatchObject({ '--w-radius': '34px', '--w-pad': '13px' })
+    expect(glassStyle(w('notes'), on, 'soft')!.vars).toMatchObject({ '--w-radius': '21px', '--w-pad': '13px' })
+    expect(glassStyle(w('image', { radius: 5, padding: 0 }), on, 'soft')!.vars).toMatchObject({ '--w-radius': '5px', '--w-pad': '0px' })
+  })
+
+  it('follows the variant, tint and overrides', () => {
+    const v = (g: object, o?: object) => glassStyle(w('notes', {}, o), { ...on, ...g }, 'soft')!
+    expect(v({}).cls).toEqual(['glass', 'glass-regular'])
+    expect(v({}).vars).toMatchObject({ '--gl-blur': '5px', '--gl-tint': 'color-mix(in srgb, var(--g-auto, transparent) 8%, transparent)', '--gl-lens': '0.8' })
+    expect(v({}, { variant: 'tinted', tint: 'accent3', tintStrength: 21, blur: 8 }).cls).toEqual(['glass', 'glass-tinted', 'glass-custom'])
+    expect(v({}, { tint: 'accent3', tintStrength: 21 }).vars['--gl-tint']).toBe('color-mix(in srgb, var(--accent-3) 21%, transparent)')
+    expect(v({ tint: 'none' }).vars['--gl-tint']).toContain('transparent 8%')
+    expect(v({ variant: 'solid' }).vars).toMatchObject({ '--gl-lens': '0', '--gl-veil': '100%' })
+    expect(v({ blur: 0 }, { blur: 13 }).vars['--gl-blur']).toBe('13px')
   })
 })

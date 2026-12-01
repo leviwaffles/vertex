@@ -1,0 +1,81 @@
+/* Liquid Glass, the CSS path: frost, tint, a lit rim and a glint that follow the cursor. No refraction or
+   merging here. Values come from src/shared/tokens.ts (--g-…) and each widget's own settings (host.ts).
+   The glass of a Search widget is its bar; of any other widget, its frame. */
+
+/* Where the light is: the top left, until the cursor comes near. */
+@property --gl-x { syntax: '<length-percentage>'; inherits: false; initial-value: 21%; }
+@property --gl-y { syntax: '<length-percentage>'; inherits: false; initial-value: -34%; }
+
+:is(section.w.glass:not([data-type='search']) > .w-frame, section.w.glass[data-type='search'] .search) {
+  border-color: transparent;
+  border-radius: var(--w-radius);
+  background:
+    linear-gradient(var(--gl-tint), var(--gl-tint)),
+    color-mix(in srgb, var(--surface) var(--gl-veil), transparent);
+  backdrop-filter: blur(var(--gl-blur)) saturate(var(--g-saturate));
+  /* A hairline that separates it from a bright wallpaper, shade on the rim away from the light, the shadow under it. */
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--text) 8%, transparent),
+    inset 0 -2px 5px color-mix(in srgb, #000 calc(13% * var(--gl-lens)), transparent),
+    var(--w-shadow);
+}
+
+/* The widget's own padding and shapes: inner corners are the outer radius less the padding. */
+section.w.glass { --radius: max(5px, calc(var(--w-radius) - var(--w-pad))); --radius-sm: max(5px, calc(var(--w-radius) - var(--w-pad))); }
+section.w.glass[data-type='search'] { --radius: var(--g-radius-control); --radius-sm: var(--g-radius-chip); }
+/* A fading-in frame would hide the wallpaper from the bar's backdrop. */
+section.w.glass[data-type='search'] > .w-frame { animation: none; background: none; box-shadow: none; border-color: transparent; padding: 0; }
+section.w.glass[data-type='search'] .search { position: relative; border: 0; --w-border: 0px; }
+section.w.glass[data-type='search'] .search:hover { transform: none; }
+section.w.glass[data-type='search'] .search:focus-within { outline: var(--g-focus-ring) solid var(--accent-1); outline-offset: 1px; }
+section.w.glass[data-type='search'] .search .engine { background: color-mix(in srgb, var(--text) 8%, transparent); }
+
+section.w.glass.readable > .w-frame { text-shadow: 0 0 8px color-mix(in srgb, var(--bg) 61.8%, transparent), 0 0 2px color-mix(in srgb, var(--bg) 61.8%, transparent); }
+
+/* The light, on two leaf elements of their own: moving it restyles nothing else. */
+.g-rim, .g-glint { position: absolute; inset: calc(-1 * var(--w-border)); border-radius: inherit; pointer-events: none; }
+.glass-solid :is(.g-rim, .g-glint) { display: none; }
+/* Glint: a soft, broad light on the surface under the cursor. */
+.g-glint {
+  z-index: -1; opacity: 0; transition: opacity var(--g-dur-medium) var(--ease);
+  background: radial-gradient(var(--g-light) circle at var(--gl-x) var(--gl-y), color-mix(in srgb, #fff 21%, transparent), transparent);
+}
+.g-glint.lit { opacity: 1; }
+/* Rim: a 1px edge, brightest on the side facing the light. */
+.g-rim {
+  z-index: 1; padding: 1px; opacity: calc(.34 + .66 * var(--gl-lens));
+  background: radial-gradient(var(--g-light-far) circle at var(--gl-x) var(--gl-y), #fff, color-mix(in srgb, #fff 13%, transparent));
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+
+/* Solid: the glass is off; opaque cards in the theme's surface color. */
+:is(section.w.glass-solid:not([data-type='search']) > .w-frame, section.w.glass-solid[data-type='search'] .search) {
+  background: var(--surface); backdrop-filter: none; box-shadow: inset 0 0 0 1px var(--border), var(--w-shadow);
+}
+
+/* Has its own glass settings. Just inside the curve of the corner. */
+.g-dot {
+  position: absolute; z-index: 2; width: var(--g-custom-dot); height: var(--g-custom-dot); border-radius: 50%; pointer-events: none; background: var(--accent-1);
+  top: calc(var(--w-radius) * .29 + 3px); right: calc(var(--w-radius) * .29 + 3px);
+}
+
+/* ---------- the per-widget popover ---------- */
+.gpop {
+  position: fixed; z-index: 110; width: 304px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow-y: auto; scrollbar-width: thin;
+  padding: var(--g-space-m); border-radius: var(--g-radius-widget); color: var(--text);
+  --radius-sm: calc(var(--g-radius-widget) - var(--g-space-m));
+  background: color-mix(in srgb, var(--surface) 82%, transparent); backdrop-filter: blur(13px) saturate(var(--g-saturate));
+  box-shadow: inset 0 0 0 1px var(--border), inset 0 1px 0 color-mix(in srgb, #fff 34%, transparent), 0 8px 34px rgba(0,0,0,.21);
+  animation: vx-rise var(--dur) var(--ease) both;
+}
+.gpop header { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--g-space-s); }
+.gpop .gp-title { font-size: 13px; font-weight: var(--font-weight-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gpop .gp-rows { display: grid; gap: var(--g-space-s); }
+.gpop .gp-rows .seg { display: flex; }
+.gpop .gp-rows .seg button { flex: 1; padding: 5px 2px; font-size: 11px; }
+.gpop .frow.dim { opacity: .45; }
+.gpop .fl { font-size: 12px; }
+.gpop .frow .fl .own { display: inline-block; width: var(--g-custom-dot); height: var(--g-custom-dot); margin-left: var(--g-space-s); border-radius: 50%; background: var(--accent-1); vertical-align: middle; }
+.gpop .frow .fl .own[hidden] { display: none; }
+.gpop footer { display: flex; justify-content: flex-end; margin-top: var(--g-space-m); }
+@media (prefers-reduced-motion: reduce) { .gpop { animation: none; } }

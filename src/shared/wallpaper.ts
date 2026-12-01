@@ -1,7 +1,7 @@
 // The wallpaper behind the board: its kinds, how far it moves while the board scrolls, the animated
 // gradient's shapes, and the sizes of its blur levels. Pure; drawing is in common/background.ts and
 // pages/newtab/wallpaper.ts.
-import { isHex, mix, normalizeHex } from './color'
+import { isHex, mix, normalizeHex, rgbToHex } from './color'
 import { mulberry32 } from './random'
 import { BLUR_STOPS, GRADIENT_MS, PARALLAX, PHI } from './tokens'
 import type { BackgroundSettings } from './types'
@@ -130,4 +130,16 @@ export function blurLevelSizes(w: number, h: number): { stop: number; w: number;
     const k = Math.min(LEVEL_SCALE[stop], Math.sqrt(MAX_LEVEL_PIXELS / Math.max(1, w * h)))
     return { stop, w: Math.max(1, Math.round(w * k)), h: Math.max(1, Math.round(h * k)), blur: stop * k }
   })
+}
+
+/** The average of RGBA pixels, as hex. */
+export function averageColor(d: ArrayLike<number>): string {
+  let r = 0, g = 0, b = 0
+  for (let i = 0; i < d.length; i += 4) {
+    r += d[i]
+    g += d[i + 1]
+    b += d[i + 2]
+  }
+  const n = Math.max(1, d.length / 4)
+  return rgbToHex({ r: r / n, g: g / n, b: b / n })
 }

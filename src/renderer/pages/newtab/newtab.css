@@ -11,7 +11,7 @@ body { min-height: 100%; background: var(--bg); overflow: visible; }
 #bg[hidden] { display: none; }
 #bg-image { background-size: cover; background-position: center top; }
 html[data-bgmode="scroll"] #bg, html[data-bgmode="scroll"] #bg-image { position: absolute; height: var(--bg-h, 100vh); }
-html[data-bgmode="parallax"] #bg, html[data-bgmode="parallax"] #bg-image { height: var(--bg-h, 100vh); transform: translate3d(0, var(--bg-y, 0px), 0); will-change: transform; }
+html[data-bgmode="parallax"] #bg, html[data-bgmode="parallax"] #bg-image { height: var(--bg-h, 100vh); will-change: transform; }
 #bg-image .tint { position: absolute; inset: 0; opacity: var(--tint-strength, .5); }
 #board { position: relative; margin: 0 auto; transition: opacity var(--dur) var(--ease); }
 #board.switching { opacity: 0; transition: none; }
@@ -184,7 +184,7 @@ html.board-snap { scroll-snap-type: y mandatory; }
 .snap-layer i { position: absolute; left: 0; width: 1px; height: 1px; scroll-snap-align: start; }
 
 @media (prefers-reduced-motion: reduce) {
-  html[data-bgmode="parallax"] #bg, html[data-bgmode="parallax"] #bg-image { transform: none; }
+  html[data-bgmode="parallax"] #bg, html[data-bgmode="parallax"] #bg-image { transform: none !important; }
 }
 
 /* ---------- widget kit (shared by widget types) ---------- */
