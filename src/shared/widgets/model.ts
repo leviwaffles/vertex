@@ -5,6 +5,7 @@ import { validateSettings, defaultsFor } from './schema'
 import { widgetDef, type Size } from './catalog'
 import { cleanMembership } from './groups'
 import type { BackgroundSettings, WidgetLayout } from '../types'
+import { cleanGlassOverrides, type GlassOverrides } from '../glass'
 
 export const BOARD_SCHEMA_VERSION = 1
 
@@ -48,6 +49,8 @@ export interface WidgetInstance {
   pinned?: boolean
   settings: Record<string, unknown>
   style: WidgetStyle
+  /** Its own Liquid Glass: only the keys it overrides. Absent = the page's settings. */
+  glass?: GlassOverrides
   /** Group / Stack members (instance ids). */
   children?: string[]
   /** Imported custom code stays off until approved. */
@@ -201,6 +204,8 @@ export function cleanInstance(v: unknown, freeform: boolean): WidgetInstance | n
     }
     if (Object.keys(l).length) w.layouts = l
   }
+  const glass = cleanGlassOverrides(v.glass)
+  if (glass) w.glass = glass
   if (v.locked === true) w.locked = true
   if (v.pinned === true) w.pinned = true
   if (Array.isArray(v.children)) w.children = v.children.filter((c): c is string => typeof c === 'string' && ID.test(c)).slice(0, 12)
