@@ -7,6 +7,7 @@ import type {
   Theme,
   WidgetLayout
 } from './types'
+import { BIBLE_DEFAULTS } from './bible/settings'
 
 export const SETTINGS_VERSION = 4
 
@@ -376,6 +377,7 @@ export function defaultSettings(): Settings {
       peekKey: 'Backquote',
       notify: { timers: true, pomodoro: true, deadlines: true }
     },
+    bible: { ...BIBLE_DEFAULTS },
     search: { engine: 'google', customUrl: '', suggestions: true },
     privacy: {
       adblock: true,

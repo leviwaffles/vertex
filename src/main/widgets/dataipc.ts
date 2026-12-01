@@ -11,6 +11,7 @@ import { hasPermission, permissionState, requestPermission, resetGrants, setGran
 import { copySecrets, dropSecrets, secretNames, secretsAvailable, setSecret } from './secrets'
 import { runWsys, WSYS_OPS } from './system'
 import { searchPlaces } from './geo'
+import { initBibleIpc, sweepDrops } from '../bible/userstore'
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/
 const PERMS = Object.keys(PERMISSION_LABELS) as WidgetPermission[]
@@ -26,6 +27,7 @@ export function initWidgetDataIpc(isPrivate: (wc: WebContents) => boolean): void
   onInstanceGone((id) => dropSecrets(id))
   onInstanceCopied((from, to) => copySecrets(from, to))
 
+  initBibleIpc(isPrivate)
   handle('wfetch', (_c, id, url, opts) => widgetFetch(instanceId(id), v.str(url, 4096), opts))
   handle('wperm.has', (_c, id, perm) => {
     const inst = findInstance(instanceId(id))
@@ -50,6 +52,7 @@ export function initWidgetDataIpc(isPrivate: (wc: WebContents) => boolean): void
       localHosts: (list: string[]) => setLocalHosts(list, changed),
       ca: (pem: string | undefined) => setTestCa(pem),
       reset: () => resetFetchState(),
+      sweepBible: (now: number) => sweepDrops(now),
       grant: (type: string, perm: WidgetPermission) => setGrant(type, perm, 'allow', changed)
     }
   }

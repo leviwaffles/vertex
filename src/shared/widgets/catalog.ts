@@ -11,6 +11,7 @@ import { INFO_WIDGETS } from './catalog-info'
 import { TOOL_WIDGETS } from './catalog-tools'
 import { CUSTOM_WIDGETS } from './catalog-custom'
 import type { WidgetStyle } from './model'
+import type { BibleKind } from '../bible/userdata'
 
 export type WidgetCategory = 'time' | 'focus' | 'browser' | 'info' | 'tools' | 'ai' | 'blocks' | 'fun'
 
@@ -72,6 +73,8 @@ export interface WidgetDef {
   multi: boolean
   /** Shows personal data: hidden by default in private windows. */
   personal?: boolean
+  /** Bible widgets: the kinds of your Bible data this type shows (removing the last one asks about them). */
+  bible?: BibleKind[]
   /** Style a fresh instance starts with (e.g. dividers and shapes sit straight on the background). */
   defaultStyle?: WidgetStyle
 }

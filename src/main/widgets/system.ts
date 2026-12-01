@@ -19,6 +19,8 @@ import { sysStats } from './sysinfo'
 import { mediaAct, mediaList } from './media'
 import { TRANSLATION_IDS } from '@shared/bible/types'
 import { bibleChapter, bibleInfo, bibleSearch } from '../bible/service'
+import { bibleEdit, bibleUserData } from '../bible/userstore'
+import { emptyUserData } from '@shared/bible/userdata'
 
 const isPrivate = (wc: WebContents) => BrowserWin.fromWebContents(wc)?.isPrivate ?? false
 const str = (x: unknown, max = 200) => (typeof x === 'string' ? x.slice(0, max) : '')
@@ -126,7 +128,10 @@ const OPS: Record<WsysOp, Op> = {
       const from = Math.min(50_000, Math.max(0, Math.floor(num(offset))))
       return bibleSearch(translation(t), str(text, 200), from ? 21 : 13, from)
     }
-  }
+  },
+  // Your highlights, notes, prayers…: private windows see none of it and change nothing.
+  'bible.data': { perm: null, personal: true, empty: emptyUserData(), run: () => bibleUserData() },
+  'bible.edit': { perm: null, personal: true, empty: null, run: (_c, [edit]) => bibleEdit(edit) }
 }
 
 export const WSYS_OPS = Object.keys(OPS) as WsysOp[]

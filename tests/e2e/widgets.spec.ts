@@ -339,3 +339,113 @@ test('Bible data reaches widgets: a chapter, bad requests, search while the inde
   expect(r.hits).toHaveLength(13)
   expect(((await sys('bible.search', 'bsb', 'the Lord', 13)) as { hits: unknown[] }).hits).toHaveLength(21)
 })
+
+test('your Bible data: edits, Settings › Bible, export, import, backups, removal, private windows', async () => {
+  const { nt, app, profile } = s
+  const id = (await s.widget('clock')).id
+  const sys = (p: Page, op: string, ...args: unknown[]) => p.evaluate(([i, o, a]) => window.vertex!.invoke('wsys', i as string, o as never, a as unknown[]), [id, op, args] as const) as Promise<unknown>
+  const data = async (p = nt) => (await sys(p, 'bible.data')) as { prayers: { text: string }[]; highlights: object }
+  const prayer = (text: string) => sys(nt, 'bible.edit', { op: 'put', kind: 'prayers', item: { text } })
+  expect(await prayer('For rain')).toBeTruthy()
+  await sys(nt, 'bible.edit', { op: 'highlight', refs: ['John.3.16'], accent: 2 })
+  await expect(sys(nt, 'bible.edit', { op: 'put', kind: 'notes', item: { ref: 'x' } })).rejects.toThrow()
+
+  // In a second tab (tab.open replaces the tab it's called from).
+  await nt.evaluate(() => window.vertex!.invoke('action.run', 'tab.new'))
+  let second: Page | undefined
+  await expect.poll(() => !!(second = app.windows().find((w) => w.url().startsWith('vertex://newtab') && w !== nt))).toBe(true)
+  await second!.evaluate(() => window.vertex!.invoke('tab.open', 'vertex://settings/#bible'))
+  let st: Page | undefined
+  await expect.poll(() => !!(st = app.windows().find((w) => w.url().startsWith('vertex://settings')))).toBe(true)
+  const errors: string[] = []
+  st!.on('pageerror', (e) => errors.push(e.message))
+  await expect(st!.getByText('1 highlight, 1 prayer')).toBeVisible()
+  await expect(st!.locator('.scripture')).toContainText('light of the world')
+
+  // Red letter only where the translation has it; the look applies to the sample.
+  await expect(st!.locator('[data-key=red]')).toBeVisible()
+  await st!.locator('[data-key=red] .toggle').click()
+  await expect(st!.locator('.scripture .red').first()).toBeVisible()
+  await st!.getByRole('radio', { name: 'Plex Serif' }).click()
+  await expect(st!.locator('.scripture.serif')).toBeVisible()
+  expect(await st!.evaluate(() => document.fonts.load('16px "IBM Plex Serif"').then((f) => f.length))).toBe(1)
+  await st!.getByRole('radio', { name: 'Hidden' }).click()
+  await expect(st!.locator('.scripture .vnum')).toHaveCount(0)
+  await st!.locator('[data-key=translation] select').selectOption('asv')
+  await expect(st!.locator('.scripture')).toContainText('I am the light of the world')
+  await expect(st!.locator('[data-key=red]')).toBeHidden()
+  await expect(st!.locator('.scripture .red')).toHaveCount(0)
+
+  // Export, change, import (merge, then replace).
+  const file = path.join(profile, 'bible.json')
+  await app.evaluate(({ dialog }, f) => {
+    dialog.showSaveDialog = (async () => ({ canceled: false, filePath: f })) as never
+    dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [f] })) as never
+  }, file)
+  await st!.getByRole('button', { name: 'Export…' }).click()
+  await expect.poll(() => fs.existsSync(file)).toBe(true)
+  const out = JSON.parse(fs.readFileSync(file, 'utf8'))
+  expect(out).toMatchObject({ vertexBible: 1, data: { prayers: [{ text: 'For rain' }] } })
+  await prayer('For sun')
+  await expect(st!.getByText('1 highlight, 2 prayers')).toBeVisible()
+  await st!.getByRole('button', { name: 'Import…' }).click()
+  await st!.locator('dialog').getByRole('button', { name: 'Merge' }).click()
+  await expect.poll(async () => (await data()).prayers.length).toBe(2)
+  await st!.getByRole('button', { name: 'Import…' }).click()
+  await st!.locator('dialog').getByRole('button', { name: 'Replace' }).click()
+  await expect.poll(async () => (await data()).prayers.map((p) => p.text)).toEqual(['For rain'])
+  // What was replaced is in the newest backup.
+  expect(JSON.parse(fs.readFileSync(path.join(profile, 'bible-user.json.1'), 'utf8')).prayers).toHaveLength(2)
+  fs.writeFileSync(file, '{"vertexBackup":1}')
+  await st!.getByRole('button', { name: 'Import…' }).click()
+  await expect(st!.locator('.toast').last()).toContainText('isn’t Vertex Bible data')
+
+  // Removing the last widget that shows prayers: kept, unless "delete", and then not before 15 minutes.
+  const main = (fn: string, arg: unknown) => app.evaluate((_e, [f, a]) => (globalThis as never as { __vxWidgetTest: Record<string, (x: unknown) => void> }).__vxWidgetTest[f as string](a), [fn, arg] as const)
+  await main('addType', { type: 'clock', name: 'Clock', description: '', category: 'time', icon: 'clock', size: { default: { w: 6, h: 3 }, min: { w: 1, h: 1 }, max: { w: 12, h: 8 } }, settings: [], permissions: [], refresh: 0, multi: true, bible: ['prayers', 'notes'] })
+  expect(await nt.evaluate((i) => window.vertex!.invoke('bible.leaving', [i]), id)).toBe('1 prayer')
+  const drop = async () => {
+    await nt.evaluate((i) => window.vertex!.invoke('bible.dropWith', [i]), id)
+    const b = (await s.doc()).boards[0]
+    await nt.evaluate((x) => window.vertex!.invoke('board.put', x as never), { ...b, widgets: b.widgets.filter((w) => w.id !== id) })
+    return b
+  }
+  const other = (await s.doc()).boards[0].widgets.find((w) => w.id !== id)!.id
+  const kept = async () => ((await nt.evaluate((i) => window.vertex!.invoke('wsys', i, 'bible.data', []), other)) as { prayers: unknown[] }).prayers.length
+  const before = await drop()
+  await nt.waitForTimeout(2200)
+  await nt.evaluate((x) => window.vertex!.invoke('board.put', x as never), before) // undo
+  await main('sweepBible', Date.now() + 3_600_000)
+  expect(await kept()).toBe(1)
+  await drop()
+  await main('sweepBible', Date.now() + 600_000)
+  expect(await kept()).toBe(1)
+  await main('sweepBible', Date.now() + 3_600_000)
+  expect(await kept()).toBe(0)
+  expect(Object.keys(((await nt.evaluate((i) => window.vertex!.invoke('wsys', i, 'bible.data', []), other)) as { highlights: object }).highlights)).toEqual(['John.3.16'])
+  expect(errors).toEqual([])
+})
+
+test('your Bible data survives a restart and a damaged file, and stays out of private windows', async () => {
+  const { app, profile } = s
+  const id = (await s.widget('clock')).id
+  const call = (p: Page, op: string, ...args: unknown[]) => p.evaluate(([i, o, a]) => window.vertex!.invoke('wsys', i as string, o as never, a as unknown[]), [id, op, args] as const) as Promise<unknown>
+  await call(s.nt, 'bible.edit', { op: 'put', kind: 'prayers', item: { text: 'For rain' } })
+
+  await s.nt.evaluate(() => window.vertex!.invoke('action.run', 'window.private'))
+  const isPrivate = (w: Page) => w.url().startsWith('vertex://newtab') && w !== s.nt
+  let priv: Page | undefined
+  await expect.poll(() => !!(priv = app.windows().find(isPrivate))).toBe(true)
+  expect(await call(priv!, 'bible.data')).toMatchObject({ prayers: [], notes: [] })
+  expect(await call(priv!, 'bible.edit', { op: 'put', kind: 'prayers', item: { text: 'secret' } })).toBeNull()
+  expect(await call(s.nt, 'bible.data')).toMatchObject({ prayers: [{ text: 'For rain' }] })
+
+  await closeApp(app)
+  const file = path.join(profile, 'bible-user.json')
+  expect(JSON.parse(fs.readFileSync(file, 'utf8')).prayers).toHaveLength(1)
+  fs.copyFileSync(file, file + '.1')
+  fs.writeFileSync(file, '{"version":1,"pray')
+  s = await start(profile)
+  expect(await call(s.nt, 'bible.data')).toMatchObject({ prayers: [{ text: 'For rain' }] })
+  expect(fs.readdirSync(profile).some((f) => f.startsWith('bible-user.json.corrupt-'))).toBe(true)
+})

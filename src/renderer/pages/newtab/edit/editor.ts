@@ -30,6 +30,7 @@ import { closePanel, openPanel, panelOpen } from './panel'
 import { boardPanelOpen, closeBoardPanel, openBoardPanel, refreshBoardPanel } from './boardpanel'
 import { closeMenu, dismissToast, showMenu, toast, type MenuItem } from './ui'
 import { containerOf, copyWithMembers, groupInto, isContainer, memberIds, removeWidgets, reorderMember, takeOut, topLevel, MAX_MEMBERS } from '@shared/widgets/groups'
+import { askKeepData } from './keepdata'
 
 const CLIP = 'vx-widget-clipboard'
 /** A widget on the board itself (not one inside a Group or Stack). */
@@ -434,6 +435,7 @@ export class Editor {
   }
 
   // ---------- add / remove / duplicate / clipboard ----------
+  private asking = false
   /** Where a new w×h widget goes at the current width (first free spot). */
   private freeSpot(w: number, h: number, extra: Item[] = []): Rect {
     const items = [...this.items(), ...extra]
@@ -473,9 +475,20 @@ export class Editor {
     requestAnimationFrame(() => this.rt.hosts.get(inst.id)?.el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }))
   }
 
-  remove(ids: string[]): void {
+  /** `moving`: a cut, so nothing is being given up. */
+  remove(ids: string[], moving = false): void {
     const set = new Set(ids.filter((id) => id !== CLEAN_SEARCH_ID && this.rt.instance(id)))
     if (!set.size || (this.on && this.rt.board.locked)) return
+    const all = [...removeWidgets(this.rt.board.widgets, set).removed]
+    if (!moving && !this.rt.isPrivate && all.some((id) => widgetDef(this.rt.instance(id)?.type ?? '')?.bible)) {
+      if (this.asking) return
+      this.asking = true
+      void askKeepData(all).then((ok) => {
+        this.asking = false
+        if (ok) this.remove(ids, true)
+      })
+      return
+    }
     const names = [...set].map((id) => widgetDef(this.rt.instance(id)!.type)?.name ?? 'Widget')
     this.apply({ ...this.rt.board, widgets: removeWidgets(this.rt.board.widgets, set).widgets }, 'remove')
     toast(set.size === 1 ? `Removed ${names[0]}` : `Removed ${set.size} widgets`, { label: 'Undo', run: () => this.undo() })
@@ -536,7 +549,7 @@ export class Editor {
     } catch {
       return toast('Couldn’t copy')
     }
-    if (cut) this.remove(picked.map((w) => w.id))
+    if (cut) this.remove(picked.map((w) => w.id), true)
     else toast(picked.length === 1 ? 'Widget copied' : `${picked.length} widgets copied`)
   }
 
@@ -1092,7 +1105,7 @@ export class Editor {
       }
       return
     }
-    if ((e.target as HTMLElement).closest?.('.wpanel, .gallery, .vx-menu')) return
+    if ((e.target as HTMLElement).closest?.('.wpanel, .gallery, .vx-menu, dialog')) return
     const handled = () => {
       e.preventDefault()
       e.stopPropagation()

@@ -1,0 +1,13 @@
+/* Scripture text (scripture.ts). Sizes and line height come from the tokens file once it's merged (Stage 3). */
+@font-face { font-family: 'IBM Plex Serif'; font-weight: 400; font-style: normal; font-display: swap; src: url('/fonts/IBMPlexSerif-Regular.woff2') format('woff2'); }
+@font-face { font-family: 'IBM Plex Serif'; font-weight: 400; font-style: italic; font-display: swap; src: url('/fonts/IBMPlexSerif-Italic.woff2') format('woff2'); }
+@font-face { font-family: 'IBM Plex Serif'; font-weight: 600; font-style: normal; font-display: swap; src: url('/fonts/IBMPlexSerif-SemiBold.woff2') format('woff2'); }
+
+.scripture { margin: 0; }
+.scripture.serif { font-family: 'IBM Plex Serif', 'IBM Plex Mono', serif; }
+/* In the links accent as readable small text (4.5:1); widgets set --vnum to their own accent. */
+.scripture .vnum { color: var(--vnum, var(--ink-s-links, var(--text-2))); font-size: .7em; line-height: 0; margin-right: .3em; }
+.scripture.nums-inline .vnum { vertical-align: baseline; font-size: 1em; line-height: inherit; }
+/* Dark red on light pages, light red on dark ones. */
+.scripture .red { color: #A3262A; }
+:root[data-dark] .scripture .red { color: #F2A09A; }
