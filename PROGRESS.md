@@ -257,7 +257,7 @@ Read this first when resuming. Design: `WIDGETS.md`. Stages are done strictly in
 
 ### Performance
 - The editor is its own chunk, loaded after the first paint (Ctrl+E or a right-click before that isn't lost), and the renderer is minified: a new tab's up-front script went from 290 KB to 92 KB.
-- **New tab, before any widgets vs now:** ~125 ms warm / 143–153 cold / ~111 MB then; 263 ms warm / 316 cold / 115 MB now. The PC was at or near 100% CPU from other programs during every Stage 9–10 measurement, so the two aren't comparable; on 2026-11-24, when it was quieter, builds measured about half of today's numbers. Alternating the Stage 9 and Stage 10 builds six times gave 290 vs 284 ms warm and 306 vs 314 ms cold on average: no measurable difference. **Not re-measured on a quiet machine.**
+- **New tab, before any widgets vs now:** ~125 ms warm / 143–153 cold / ~111 MB then; 263 ms warm / 316 cold / 115 MB now. The PC was at or near 100% CPU from other programs during every Stage 9–10 measurement, so the two aren't comparable; on 2026-11-24, when it was quieter, builds measured about half of today's numbers. Alternating the Stage 9 and Stage 10 builds six times gave 272 vs 267 ms warm and 309 vs 309 ms cold on average: no measurable difference. **Not re-measured on a quiet machine.**
 - **40 widgets on one board:** opens in 240–296 ms, layout shift 0.0001. Dragging: median 6.0 ms per frame, p95 12, p99 18, 4 of 821 frames over 20 ms. Resizing: median 6.0, p95 18, p99 42, 17 of 544 over 20 ms (max 101). So dragging holds 60 fps; resizing mostly does, with a hitch when a widget changes layout.
 
 ### Security review (found and fixed)
