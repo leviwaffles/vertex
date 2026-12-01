@@ -148,6 +148,8 @@ export function isGlass(w: GlassSubject, defaultSurface: string): boolean {
 
 export interface GlassLookStyle {
   settings: GlassSettings
+  /** px */
+  radius: number
   cls: string[]
   vars: Record<string, string>
 }
@@ -161,11 +163,13 @@ export function glassStyle(w: GlassSubject, global: GlassSettings, defaultSurfac
   const cls = ['glass', `glass-${g.variant}`]
   if (w.glass) cls.push('glass-custom')
   const tint = g.tint === 'none' ? 'transparent' : g.tint === 'auto' ? 'var(--g-auto, transparent)' : `var(--accent-${g.tint.slice(-1)})`
+  const radius = w.style.radius ?? (HERO_TYPES.includes(w.type) ? RADIUS.hero : RADIUS.widget)
   return {
     settings: g,
+    radius,
     cls,
     vars: {
-      '--w-radius': `${w.style.radius ?? (HERO_TYPES.includes(w.type) ? RADIUS.hero : RADIUS.widget)}px`,
+      '--w-radius': `${radius}px`,
       // A bare widget's padding was chosen for having no edges.
       '--w-pad': `${bare ? Math.max(SPACE.m, w.style.padding ?? 0) : (w.style.padding ?? SPACE.m)}px`,
       '--gl-blur': `${g.blur}px`,

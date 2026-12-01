@@ -15,6 +15,7 @@ import { initPeek } from './peek'
 import { initOverlay, isOverlay } from './overlay'
 import { Wallpaper } from './wallpaper'
 import { GlassLight } from './runtime/light'
+import { GlassCompositor } from './glass/compositor'
 import { tokenVars } from '@shared/tokens'
 
 const board = document.getElementById('board')!
@@ -123,6 +124,8 @@ async function main(): Promise<void> {
   rt.onBoard.add(() => setThemeAdjust(withBoardPalette))
   const chrome = new BoardChrome(rt)
   chrome.onScroll.add(() => wallpaper.scroll())
+  // Before the wallpaper measures the page.
+  if (!isOverlay) Object.assign(window, { vxGlass: new GlassCompositor(rt, wallpaper, reduce) })
   rt.onLayout.add(() => wallpaper.resize())
   new GlassLight(rt, reduce)
   // The theme callback can't reach the board before it exists: hand it the first theme directly.

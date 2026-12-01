@@ -7,7 +7,7 @@ Read this first when resuming. The request is `LIQUID-GLASS.md`. One stage at a 
 | 1 Tokens and settings model | done (2026-12-01) |
 | 2 Wallpaper layer | done (2026-12-01) |
 | 3 CSS fallback glass | done (2026-12-01) |
-| 4 WebGL2 GlassCompositor | not started |
+| 4 WebGL2 GlassCompositor | **in progress** (2026-12-01) |
 | 5 Liquid merging and motion | not started |
 | 6 Adaptive legibility | not started |
 | 7 System integration and polish | not started |
@@ -55,6 +55,19 @@ Read this first when resuming. The request is `LIQUID-GLASS.md`. One stage at a 
 - Text doesn't adapt (Stage 6): over a busy picture, secondary text and accent-colored text are hard to read, and **Clear in dark mode over a bright picture is barely readable**. A soft halo behind text (the existing Readability switch) is all there is.
 - "Performance" changes nothing yet; Windows transparency, battery and the focus ring everywhere are Stage 7.
 - While scrolling, only rims near the cursor follow the light; the rest catch up when scrolling stops.
+
+## Stage 4: in progress
+
+Built: `src/shared/lens.ts` (pure), `newtab/glass/` (shaders, gl, compositor), `.g-lens` in glass.css, `Wallpaper.picture()` (blur levels are now made in WebGL; `blurLevels()` is gone). `window.vxGlass.stats`.
+Choices: the canvas draws only the glass, not the wallpaper, and scrolls with the page so glass can't lag behind its text. Pinned, hover-only and overlapping freeform widgets keep the CSS glass.
+Smoke check (off-screen, `glass-s4.cjs`): draws, 0 draws at rest, Battery saver, lost and restored context, glass off. Lint, typecheck, 321 unit tests, build.
+
+Left:
+- Colors are too strong (saturation φ in the shader; Clear especially). Tune by eye, also in dark mode.
+- Unit tests for lens.ts; the Settings note still says glass is drawn the simple way.
+- glass-s2.cjs (uses blurLevels) and glass-s3.cjs (expects CSS glass) need updating; run them and e2e.
+- Check: drag, resize, edit panel, fit zoom, freeform, pinned, board switch, peek, parallax and scroll-mode wallpapers, animated wallpapers, images with filters, chromatic edge off, highlights off, reduced motion, popover changes live.
+- Timings: 34 widgets scrolling, blur levels on a wallpaper change, startup flash from CSS glass to lens.
 
 ## Where the prompt and Vertex differ
 

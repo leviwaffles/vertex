@@ -121,13 +121,15 @@ export function coverRect(iw: number, ih: number, w: number, h: number): { x: nu
 // ---------------- blur levels ----------------
 /** Most pixels one level may have; a very tall wallpaper gets coarser levels. */
 const MAX_LEVEL_PIXELS = 4_000_000
+/** The longest side of a level, px: every WebGL2 device takes textures this big. */
+const MAX_LEVEL_SIDE = 8192
 /** What's blurred away needn't be stored: the resolution of each blur stop. */
 const LEVEL_SCALE: Record<(typeof BLUR_STOPS)[number], number> = { 0: 1, 2: 1 / 2, 3: 1 / 2, 5: 1 / 3, 8: 1 / 5, 13: 1 / 8 }
 
 /** The size of each level in px for a wallpaper of w × h CSS px, and the blur to draw it with at that size. */
 export function blurLevelSizes(w: number, h: number): { stop: number; w: number; h: number; blur: number }[] {
   return BLUR_STOPS.map((stop) => {
-    const k = Math.min(LEVEL_SCALE[stop], Math.sqrt(MAX_LEVEL_PIXELS / Math.max(1, w * h)))
+    const k = Math.min(LEVEL_SCALE[stop], Math.sqrt(MAX_LEVEL_PIXELS / Math.max(1, w * h)), MAX_LEVEL_SIDE / Math.max(w, h))
     return { stop, w: Math.max(1, Math.round(w * k)), h: Math.max(1, Math.round(h * k)), blur: stop * k }
   })
 }

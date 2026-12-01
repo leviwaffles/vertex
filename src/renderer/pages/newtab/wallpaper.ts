@@ -1,16 +1,17 @@
 // The new tab's wallpaper: shows it (a canvas for shapes, gradient and solid color, an element for
-// images), moves it while the board scrolls, and can hand out a picture of it plus blurred copies for
-// glass to look through. Those are only made when asked for, and kept until the wallpaper changes.
+// images), moves it while the board scrolls, and can hand out a picture of it for glass to look through
+// (the glass compositor blurs it). That's only made when asked for.
 import { BackgroundRenderer, imageFilterCss } from '../../common/background'
 import type { ResolvedTheme } from '@shared/theme'
 import type { BackgroundSettings } from '@shared/types'
 import { LUMA } from '@shared/tokens'
 import { averageColor, blurLevelSizes, coverRect, wallpaperMove, type WallpaperMove } from '@shared/wallpaper'
 
-export interface BlurLevel {
-  /** px of blur, one of BLUR_STOPS. */
-  stop: number
+/** What glass looks through. */
+export interface WallpaperPicture {
   canvas: OffscreenCanvas
+  /** No detail in it (gradient, solid color): small, and looks the same at any blur. */
+  flat: boolean
 }
 
 /** The tallest background canvas drawn (browsers limit canvas size; memory grows with it). */
@@ -29,16 +30,28 @@ export class Wallpaper {
   private st: WallpaperState | null = null
   private key = ''
   private move: WallpaperMove = { mode: 'fixed', height: 0, factor: 0 }
-  private version = 0
   private tintKey = ''
-  private levels: { version: number; made: Promise<BlurLevel[]> } | null = null
+  /** The picture of an image wallpaper, loaded only while glass is on. */
+  private img: { url: string; el: HTMLImageElement; ready: boolean } | null = null
+  private pic: OffscreenCanvas | null = null
+  /** Goes up whenever the wallpaper looks different. */
+  version = 0
+  /** Called after that, and when its size or movement changes. */
+  readonly onChange = new Set<() => void>()
+  /** Its average color (glass on only). */
+  average: string | null = null
 
   constructor(
     private canvas: HTMLCanvasElement,
     private image: HTMLElement
   ) {
     this.renderer = new BackgroundRenderer(canvas)
-    this.renderer.onDraw = () => this.version++
+    this.renderer.onDraw = () => this.changed()
+  }
+
+  private changed(): void {
+    this.version++
+    for (const fn of this.onChange) fn()
   }
 
   update(st: WallpaperState): void {
@@ -46,11 +59,14 @@ export class Wallpaper {
     const { bg, theme, reduce } = st
     this.renderer.reduceMotion = reduce
     this.resize()
-    if (st.glass) queueMicrotask(() => void this.autoTint())
+    if (st.glass) {
+      this.loadImage()
+      queueMicrotask(() => this.autoTint())
+    }
     const key = JSON.stringify([bg, theme.accents.accents, theme.accents.bgMix, theme.tokens.background, theme.dark, reduce])
     if (key === this.key) return
     this.key = key
-    this.version++
+    this.changed()
     const isImage = bg.kind === 'image' && !!bg.imagePath
     this.canvas.hidden = isImage
     this.image.hidden = !isImage
@@ -72,12 +88,13 @@ export class Wallpaper {
   resize(): void {
     if (!this.st) return
     const next = wallpaperMove({ board: this.st.board, kind: this.st.bg.kind, glass: this.st.glass, reduce: this.st.reduce, docH: document.documentElement.scrollHeight, winH: innerHeight, maxH: maxHeight() })
-    if (next.height !== this.move.height) this.version++
+    const same = next.height === this.move.height && next.factor === this.move.factor && next.mode === this.move.mode
     this.move = next
     const root = document.documentElement
     root.dataset.bgmode = next.mode
     root.style.setProperty('--bg-h', `${next.height}px`)
     this.scroll()
+    if (!same) this.changed()
   }
 
   scroll(): void {
@@ -87,64 +104,64 @@ export class Wallpaper {
     this.image.style.transform = t
   }
 
-  /** Where the wallpaper's top edge is in the window, and its size, in CSS px. */
+  /** Where the wallpaper's top edge is in the window, and its size, in CSS px. Reads no layout. */
   geometry(): { y: number; w: number; h: number } {
-    const el = this.canvas.hidden ? this.image : this.canvas
-    const r = el.getBoundingClientRect()
-    return { y: r.top, w: r.width, h: r.height }
+    const { mode, height, factor } = this.move
+    const y = mode === 'scroll' ? -scrollY : mode === 'parallax' ? -Math.round(scrollY * factor) : 0
+    return { y, w: document.documentElement.clientWidth, h: mode === 'fixed' ? innerHeight : height }
   }
 
-  /** Blurred copies, one per blur stop (0 = sharp). Made once per wallpaper. */
-  blurLevels(): Promise<BlurLevel[]> {
-    if (this.levels?.version !== this.version) {
-      const made = this.makeLevels()
-      this.levels = { version: this.version, made }
-      made.catch(() => (this.levels = null))
-    }
-    return this.levels!.made
-  }
-
-  private async makeLevels(): Promise<BlurLevel[]> {
+  /** The wallpaper as it looks on the page, opaque. Null while its image isn't there. */
+  picture(): WallpaperPicture | null {
+    const paint = this.painter()
+    if (!paint) return null
+    const flat = this.st!.bg.kind === 'gradient' || this.st!.bg.kind === 'solid'
     const { w, h } = this.geometry()
-    const paint = await this.painter()
-    const t0 = performance.now()
-    const sizes = blurLevelSizes(w, h)
-    const source = new OffscreenCanvas(sizes[0].w, sizes[0].h)
-    paint(source.getContext('2d')!, source.width, source.height)
-    const out = sizes.map((s): BlurLevel => {
-      if (s.stop === 0) return { stop: 0, canvas: source }
-      const canvas = new OffscreenCanvas(s.w, s.h)
-      const ctx = canvas.getContext('2d')!
-      ctx.imageSmoothingQuality = 'high'
-      // The sharp picture first: the blur fades to transparent at the edges.
-      ctx.drawImage(source, 0, 0, s.w, s.h)
-      ctx.filter = `blur(${s.blur}px)`
-      ctx.drawImage(source, 0, 0, s.w, s.h)
-      return { stop: s.stop, canvas }
-    })
-    performance.measure('wallpaper-blur', { start: t0, end: performance.now() })
-    return out
+    const size = flat ? { w: this.canvas.width, h: this.canvas.height } : blurLevelSizes(w, h)[0]
+    if (this.pic?.width !== size.w || this.pic.height !== size.h) this.pic = new OffscreenCanvas(size.w, size.h)
+    paint(this.pic.getContext('2d')!, size.w, size.h)
+    return { canvas: this.pic, flat }
+  }
+
+  private loadImage(): void {
+    const { bg } = this.st!
+    const url = bg.kind === 'image' && bg.imagePath ? imageUrl(bg) : ''
+    if (url === (this.img?.url ?? '')) return
+    this.img = null
+    if (!url) return
+    const img = { url, el: new Image(), ready: false }
+    this.img = img
+    img.el.crossOrigin = 'anonymous'
+    img.el.src = url
+    img.el.decode().then(
+      () => {
+        if (this.img !== img) return
+        img.ready = true
+        this.changed()
+        this.autoTint()
+      },
+      () => undefined // an image that doesn't load: no picture
+    )
   }
 
   /** The "Auto" tint: the wallpaper's average color, as --g-auto. */
-  private async autoTint(): Promise<void> {
+  private autoTint(): void {
     if (this.tintKey === this.key) return
-    const key = (this.tintKey = this.key)
+    const paint = this.painter()
+    if (!paint) return
+    this.tintKey = this.key
     const { w, h } = this.geometry()
     const cw = LUMA.sampleWidth
     const c = new OffscreenCanvas(cw, Math.max(1, Math.round((cw * h) / Math.max(1, w))))
     const ctx = c.getContext('2d', { willReadFrequently: true })!
-    try {
-      ;(await this.painter())(ctx, c.width, c.height)
-    } catch {
-      return // an image that doesn't load
-    }
-    if (key !== this.key) return
-    document.documentElement.style.setProperty('--g-auto', averageColor(ctx.getImageData(0, 0, c.width, c.height).data))
+    paint(ctx, c.width, c.height)
+    this.average = averageColor(ctx.getImageData(0, 0, c.width, c.height).data)
+    document.documentElement.style.setProperty('--g-auto', this.average)
+    for (const fn of this.onChange) fn()
   }
 
-  /** Draws the wallpaper as it looks on the page, opaque, into a context of any size. */
-  private async painter(): Promise<(ctx: OffscreenCanvasRenderingContext2D, w: number, h: number) => void> {
+  /** Draws the wallpaper as it looks on the page, opaque, into a context of any size. Null while its image isn't there. */
+  private painter(): ((ctx: OffscreenCanvasRenderingContext2D, w: number, h: number) => void) | null {
     const { bg, theme } = this.st!
     const base = theme.tokens.background
     const [a1, a2] = theme.accents.accents
@@ -157,10 +174,8 @@ export class Wallpaper {
         ctx.filter = 'none'
       }
     }
-    const img = new Image()
-    img.crossOrigin = 'anonymous'
-    img.src = imageUrl(bg)
-    await img.decode()
+    if (!this.img?.ready || this.img.url !== imageUrl(bg)) return null
+    const img = this.img.el
     const f = imageFilterCss(bg.imageFilter, bg.imageFilterStrength)
     return (ctx, w, h) => {
       // The page filters the picture and its overlay together.
