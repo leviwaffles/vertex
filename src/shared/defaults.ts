@@ -7,6 +7,7 @@ import type {
   Theme,
   WidgetLayout
 } from './types'
+import { GLASS_DEFAULTS } from './glass'
 
 export const SETTINGS_VERSION = 4
 
@@ -374,7 +375,8 @@ export function defaultSettings(): Settings {
       greetingByTime: true,
       notes: '',
       peekKey: 'Backquote',
-      notify: { timers: true, pomodoro: true, deadlines: true }
+      notify: { timers: true, pomodoro: true, deadlines: true },
+      glass: { ...GLASS_DEFAULTS }
     },
     search: { engine: 'google', customUrl: '', suggestions: true },
     privacy: {

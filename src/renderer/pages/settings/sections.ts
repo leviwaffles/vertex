@@ -17,6 +17,7 @@ import type { ImportSource, SystemInfo, UpdateStatus } from '@shared/ipc'
 import type { BoardsDoc } from '@shared/widgets/model'
 import { PERMISSION_LABELS, widgetDef, type WidgetPermission } from '@shared/widgets/catalog'
 import type { WidgetPermState } from '@shared/ipc'
+import { glassGroup } from './glass'
 
 export type Rerender = () => void
 let rerender: Rerender = () => {}
@@ -1089,6 +1090,7 @@ export function newtab(): HTMLElement {
       row('Units', segmented('widgetGlobals.units', [{ value: 'metric', label: 'Metric' }, { value: 'imperial', label: 'Imperial' }])),
       row('Week starts on', segmented('widgetGlobals.weekStart', [{ value: 'monday', label: 'Monday' }, { value: 'sunday', label: 'Sunday' }]))
     ),
+    glassGroup(),
     widgetStyleDefaults(),
     boardsGroup(),
     widgetPermsGroup(),

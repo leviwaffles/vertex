@@ -46,6 +46,7 @@ WidgetInstance {
   z: number; locked?: boolean; pinned?: boolean /* stays on screen while the board scrolls */
   settings: Record<string, unknown> // validated against the type's schema
   style: WidgetStyle                // every field optional = inherit
+  glass?: GlassOverrides           // Liquid Glass keys this widget overrides (src/shared/glass.ts)
   children?: string[]               // Group / Stack members
   approved?: boolean                // imported custom code stays off until approved
 }

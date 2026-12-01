@@ -209,6 +209,8 @@ export interface Settings {
     peekKey: string
     /** Windows notifications from widgets, by kind. */
     notify: { timers: boolean; pomodoro: boolean; deadlines: boolean }
+    /** Liquid Glass: the page's settings. Widgets may override the look (WidgetInstance.glass). */
+    glass: import('./glass').GlassSettings
   }
   search: {
     engine: SearchEngineId
