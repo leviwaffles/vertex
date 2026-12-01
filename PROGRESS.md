@@ -284,7 +284,7 @@ Read this first when resuming. Design: `WIDGETS.md`. Stages are done strictly in
 - Stage suites: edit 25, s3 42, s4 35, s5 40, s6 65, s7 52, s8 39, s9 38, flicker 11.
 
 ### Unfinished, or weaker than it should be
-- **Exit can hang.** On a saturated PC, Vertex closed shortly after a start sometimes finishes quitting (everything saved) but its process stays, stuck with its GPU process. Builds from before the widgets do it too, so it isn't new; the cause is inside Electron's shutdown and isn't fixed. It probably also explains the one startup timeout in Stage 9. The e2e tests end such a process.
+- **Exit hang: fixed 2026-12-01.** A Vertex closed soon after starting sometimes finished quitting (everything saved) but its process stayed, with its GPU process. Cause found by switching parts off: closing the history database in `will-quit`. It now folds the write-ahead log into the file and lets the connection end with the process. Before: 23 hangs in 177 quits (PC at 60–80% CPU). After: 0 in 120. Without Playwright the old build was at about 1–2% under heavy load (and one crash at exit); 0 in 40 now. History and cookies checked across restarts. Why closing does that inside Electron isn't known (a minimal app that closes a database didn't hang), and whether it also explains the one startup timeout in Stage 9 isn't known. `tests/e2e/close.ts` stays as a safety net.
 - No timing numbers from a quiet machine (above), and resizing isn't a steady 60 fps.
 - WebRTC in the sandbox is blocked by removing it from the page; Chromium has no CSP rule to back that up.
 - A full settings backup is trusted: restoring one keeps its widgets' "turned on" state. Only restore your own.
