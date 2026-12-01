@@ -30,6 +30,7 @@ Read this first when resuming. The request is `BIBLE-WIDGETS.md`; the platform i
 
 ## Decisions
 
+- **Widget sizes: Fibonacci** (your choice, 2026-12-01). Bible widgets offer only the prompt's sizes (1×1, 2×1, 1×2, 3×2, hero 5×3), taken from `WIDGET_SIZES` in `src/shared/tokens.ts` once `liquid-glass` is merged. The catalog knows only min, default and max, so Stage 3 adds the smallest thing missing: an optional list of allowed sizes that resizing snaps to. Other widgets keep free sizing.
 - **Compressed JSON per book** rather than one SQLite file: the project has no native modules, and one book is the smallest file worth reading. A request reads and unpacks one book, returns one chapter and keeps nothing; there is no cache (a chapter takes about 4 ms).
 - **Schema**: translation → book (OSIS id) → chapter → verse → plain text, plus psalm titles, section headings, line breaks and words-of-Jesus ranges as offsets beside the text, so the text itself is what's copied and searched. `null` is a verse the translation leaves out.
 - **Search is SQLite FTS5 through `node:sqlite`**, like History. Checked in Electron 45.1.0: SQLite 3.53.4 with `ENABLE_FTS5`, and it works in worker threads. The index is a file in the profile (`bible-index.sqlite`, 30 MB, outside the 21 MB of bundled data), holds nothing personal and is rebuilt if it's missing, damaged or older than the texts. One table per translation; the one being searched is built first; each builds in one transaction, so an interrupted build leaves nothing behind.
@@ -79,7 +80,8 @@ The PC was not loaded at that moment; numbers will be higher when it is.
 
 ## Open points
 
-- **Widget sizes**: the prompt fixes 1×1, 2×1, 1×2, 3×2 and hero 5×3 cells. The platform has a 12-column grid with free sizes. Either treat the prompt's sizes as the offered sizes on a Fibonacci grid from `liquid-glass`, or give min/default/max in the 12-column grid. Needs your choice before Stage 3.
+- **Cell for the Fibonacci sizes** (Stage 3): `liquid-glass` leaves the platform's 12 columns and 60 px rows as they are and has the sizes only as tokens (`WIDGET_SIZES`, cell 1:1.618, 13 px gutter). Stage 3 must map one Fibonacci cell to grid units. Whether a cell is wide or tall is also open there (the token reads it as tall).
+- The tokens file has no type scale or scripture line height (13/21/34, 1.618) yet; Stage 3 adds them to that file after the merge.
 - **NLT** (you asked for it): it's copyrighted by Tyndale House, so its text can't be bundled. Tyndale's own API (api.nlt.to) closes on January 1, 2027, so it isn't an option either. The remaining way is Stage 7: API.Bible with your own key, if API.Bible offers the NLT for that key (not checked yet).
 - Footnotes are not kept (the prompt doesn't ask for them). They explain the left-out verses; the reader could say "not in this translation" instead.
 - The marking of words the translators added (KJV italics) is not kept.
