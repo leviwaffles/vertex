@@ -1,12 +1,14 @@
 // The rules of the widget fetch service, kept free of Electron and sockets so they can be unit-tested:
 // which URLs an instance may fetch, the response cache, and the per-host rate limiter with backoff.
 import type { WidgetDef } from '@shared/widgets/catalog'
-import type { Field } from '@shared/widgets/schema'
+import { settingsUrls } from '@shared/widgets/schema'
 import type { WFetchOptions } from '@shared/ipc'
 
 const DEFAULT_TTL = 5 * 60_000
 const MAX_TTL = 24 * 60 * 60_000
 const HEADER_OK = /^(accept|accept-language|content-type|cache-control|if-none-match|x-[a-z0-9-]{1,40})$/i
+/** Headers a key may never be sent as: they change how the request itself works. */
+const HEADER_NEVER = /^(host|cookie|origin|referer|user-agent|connection|keep-alive|te|trailer|transfer-encoding|content-.*|upgrade|expect|accept-encoding|proxy-.*|sec-.*)$/i
 
 export type FetchFailure = 'blocked' | 'private' | 'offline' | 'timeout' | 'http' | 'size' | 'rate' | 'type'
 
@@ -33,22 +35,13 @@ export function hostMatches(host: string, pattern: string): boolean {
   return h === p
 }
 
-/** Every URL-typed value in an instance's settings (including URL fields inside lists). */
-export function settingsUrls(fields: Field[], values: Record<string, unknown>): string[] {
-  const out: string[] = []
-  for (const f of fields) {
-    const v = values[f.key]
-    if (f.type === 'url' && typeof v === 'string' && v) out.push(v)
-    if (f.type === 'list' && Array.isArray(v)) for (const item of v) if (item && typeof item === 'object') out.push(...settingsUrls(f.item, item as Record<string, unknown>))
-  }
-  return out
-}
-
 export interface AllowInput {
   def: WidgetDef | undefined
   settings: Record<string, unknown>
   /** Hosts the user allowed on their local network (Settings › New Tab › Widget permissions). */
   localHosts: string[]
+  /** The widget came in an import and you haven't let it load its addresses yet. */
+  held?: boolean
 }
 
 /**
@@ -59,6 +52,7 @@ export interface AllowInput {
 export function checkUrl(raw: string, a: AllowInput): URL {
   if (!a.def) throw new FetchError('blocked', 'Unknown widget')
   if (!a.def.permissions.includes('network')) throw new FetchError('blocked', `${a.def.name} doesn’t use the internet`)
+  if (a.held) throw new FetchError('blocked', 'This imported widget is waiting for you to turn it on')
   let u: URL
   try {
     u = new URL(raw)
@@ -79,7 +73,8 @@ export function checkUrl(raw: string, a: AllowInput): URL {
       return false
     }
   })
-  if (!declared && !typed && !local) throw new FetchError('blocked', `${a.def.name} isn’t allowed to reach ${u.host}`)
+  // Being allowed on your network only lifts the address rules: the widget must still name that host.
+  if (!declared && !typed) throw new FetchError('blocked', `${a.def.name} isn’t allowed to reach ${u.host}`)
   return u
 }
 
@@ -195,7 +190,7 @@ export function cleanOptions(raw: unknown): Required<Omit<WFetchOptions, 'body' 
     sec && typeof sec.name === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(sec.name)
       ? {
           name: sec.name,
-          header: typeof sec.header === 'string' && /^[A-Za-z0-9-]{1,40}$/.test(sec.header) ? sec.header : undefined,
+          header: typeof sec.header === 'string' && /^[A-Za-z0-9-]{1,40}$/.test(sec.header) && !HEADER_NEVER.test(sec.header) ? sec.header : undefined,
           query: typeof sec.query === 'string' && /^[A-Za-z0-9_.-]{1,40}$/.test(sec.query) ? sec.query : undefined,
           prefix: typeof sec.prefix === 'string' && /^[A-Za-z]{0,20} ?$/.test(sec.prefix) ? sec.prefix : undefined
         }

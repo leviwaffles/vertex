@@ -116,3 +116,14 @@ export function validateSettings(schema: SettingsSchema, raw: unknown, keepId = 
 export function fieldVisible(f: Field, values: WidgetSettings): boolean {
   return !f.showIf || f.showIf.is.includes(values[f.showIf.key])
 }
+
+/** Every URL-typed value in an instance's settings (including URL fields inside lists). */
+export function settingsUrls(fields: Field[], values: Record<string, unknown>): string[] {
+  const out: string[] = []
+  for (const f of fields) {
+    const v = values[f.key]
+    if (f.type === 'url' && typeof v === 'string' && v) out.push(v)
+    if (f.type === 'list' && Array.isArray(v)) for (const item of v) if (item && typeof item === 'object') out.push(...settingsUrls(f.item, item as Record<string, unknown>))
+  }
+  return out
+}

@@ -2,7 +2,9 @@
 // used, a fixed board, or a schedule by time of day), and importing boards from files or share codes.
 // Everything imported is untrusted: it's validated like a damaged file, gets fresh ids, and any
 // custom code inside stays switched off until approved.
-import { cleanBoard, newId, type Board, type BoardsDoc } from './model'
+import { widgetDef } from './catalog'
+import { settingsUrls } from './schema'
+import { cleanBoard, newId, type Board, type BoardsDoc, type WidgetInstance } from './model'
 
 /** Boards shown in a workspace (shared boards included). Falls back to all boards if none match. */
 export function boardsFor(doc: BoardsDoc, workspaceId: string): Board[] {
@@ -60,11 +62,21 @@ export interface ImportResult {
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
 
+/** Does this widget load addresses that come from its settings? (Custom code has its own switch.) */
+function callsTypedHosts(w: WidgetInstance): boolean {
+  const def = widgetDef(w.type)
+  return !!def && w.type !== 'customcode' && def.permissions.includes('network') && settingsUrls(def.settings, w.settings).length > 0
+}
+
 /**
  * Validate an export (file or share code) and give every board and widget a fresh id, so imports
  * never collide with or overwrite existing boards and data. Throws a readable error for junk.
+ *
+ * With `hold` (anything from outside: files, share codes, themes) widgets whose settings name web
+ * addresses (Embed, feeds, Custom data…) are held: they load nothing until you turn them on. Without it
+ * (your own board, duplicated), what you already decided is kept.
  */
-export function importBoards(raw: unknown): ImportResult {
+export function importBoards(raw: unknown, opts: { hold?: boolean } = { hold: true }): ImportResult {
   if (!isObj(raw) || raw.vertexBoards !== 1 || !Array.isArray(raw.boards)) throw new Error('That isn’t a Vertex board export.')
   const dataIn = isObj(raw.data) ? raw.data : {}
   const out: Board[] = []
@@ -84,10 +96,12 @@ export function importBoards(raw: unknown): ImportResult {
     const widgets = clean.widgets.map((w) => {
       const id = newId('w')
       ids.set(w.id, id)
+      if (!opts.hold) return { ...w, id }
       // Imported custom code never runs until you approve it.
-      const { approved: _approved, ...rest } = w
+      const { approved: _approved, held: _held, ...rest } = w
       void _approved
-      return { ...rest, id }
+      void _held
+      return { ...rest, id, ...(callsTypedHosts(w) ? { held: true } : {}) }
     })
     for (const w of widgets) if (w.children) w.children = w.children.map((c) => ids.get(c)).filter((c): c is string => !!c)
     for (const [oldId, newWid] of ids) {

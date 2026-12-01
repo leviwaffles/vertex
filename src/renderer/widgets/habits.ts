@@ -130,7 +130,7 @@ export function mount(ctx: WidgetContext): WidgetHandle {
         const st = streak(x.days, now)
         return h(
           `div.hrow${d.pick === x.id ? '.picked' : ''}`,
-          { style: `--hc:var(--accent-${x.accent})` },
+          { style: `--hc:var(--accent-${x.accent});--ohc:var(--on-accent-${x.accent})` },
           h(`button.hcheck${done ? '.on' : ''}`, { type: 'button', 'aria-pressed': String(done), title: done ? 'Done today (click to undo)' : 'Mark done today', 'aria-label': `${x.name}: ${done ? 'done today' : 'not done today'}`, html: icons.check, onclick: () => toggle(x.id, key) }),
           h('button.hname', { type: 'button', title: 'Show this habit in the grid', onclick: () => ((d = { ...d, pick: d.pick === x.id ? undefined : x.id }), save()) }, x.name),
           st ? h('span.hstreak', { title: `Best: ${bestStreak(x.days)} days` }, h('span', { html: icons.flame }), String(st)) : null,
@@ -150,7 +150,7 @@ export function mount(ctx: WidgetContext): WidgetHandle {
       ...d.habits.map((x) =>
         h(
           'div.hwr',
-          { style: `--hc:var(--accent-${x.accent})` },
+          { style: `--hc:var(--accent-${x.accent});--ohc:var(--on-accent-${x.accent})` },
           h('button.hname', { type: 'button', onclick: () => void edit(x) }, x.name),
           ...days.map((dd) => {
             const k = dayKey(dd)

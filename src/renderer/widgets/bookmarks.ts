@@ -44,6 +44,8 @@ export function mount(ctx: WidgetContext): WidgetHandle {
     const base = (folderId && find(tree, folderId)) || tree.children?.find((c) => c.type === 'folder') || tree
     const cur = path.length ? (find(base, path[path.length - 1]) ?? base) : base
     const sel = h('select.wk-input.grow', { 'aria-label': 'Bookmark folder' }, ...folders(tree).filter((f) => f.depth > 0).map((f) => h('option', { value: f.node.id }, `${' '.repeat(Math.max(0, f.depth - 1))}${f.node.title || 'Folder'}`))) as HTMLSelectElement
+    // A board's folder may be the root itself, or gone: name it rather than show a blank box.
+    if (![...sel.options].some((o) => o.value === base.id)) sel.prepend(h('option', { value: base.id }, base.title || 'Bookmarks'))
     sel.value = base.id
     sel.addEventListener('change', () => {
       folderId = sel.value

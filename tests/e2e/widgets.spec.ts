@@ -1,0 +1,326 @@
+// End-to-end tests of the new tab's widgets, off-screen against the built app (npm run test:e2e):
+// add, drag, resize, restyle, remove, undo, switch boards, export/import, migration, keyboard-only
+// editing, accessibility, imported widgets staying off, and the custom code sandbox.
+import { test, expect, _electron as electron, type ElectronApplication, type Page } from '@playwright/test'
+import fs from 'node:fs'
+import net from 'node:net'
+import os from 'node:os'
+import path from 'node:path'
+import { closeApp } from './close'
+import type { AddressInfo } from 'node:net'
+import type { BoardsDoc, WidgetInstance } from '../../src/shared/widgets/model'
+
+const root = path.join(__dirname, '..', '..')
+
+interface Session {
+  app: ElectronApplication
+  nt: Page
+  profile: string
+  errors: string[]
+  doc(): Promise<BoardsDoc>
+  /** A widget of the first board, by type. */
+  widget(type: string): Promise<WidgetInstance>
+}
+
+test.describe.configure({ timeout: 150_000 })
+const settle = (nt: Page) => nt.waitForTimeout(600)
+
+let s: Session
+test.beforeEach(async ({}, info) => {
+  s = await start(info.title.startsWith('migration') ? legacyProfile() : undefined)
+})
+test.afterEach(async () => {
+  await closeApp(s.app)
+  for (let i = 0; i < 10; i++) {
+    try {
+      fs.rmSync(s.profile, { recursive: true, force: true })
+      break
+    } catch {
+      await new Promise((r) => setTimeout(r, 300))
+    }
+  }
+})
+
+/** A profile from before the widget platform: settings with the old new tab layout, no boards.json. */
+function legacyProfile(): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vertex-e2e-legacy-'))
+  fs.copyFileSync(path.join(__dirname, 'fixtures', 'legacy-settings.json'), path.join(dir, 'settings.json'))
+  return dir
+}
+
+async function start(profile = fs.mkdtempSync(path.join(os.tmpdir(), 'vertex-e2e-w-'))): Promise<Session> {
+  const app = await electron.launch({ args: [root, '--vxtest'], cwd: root, env: { ...process.env, VERTEX_PROFILE: profile, VERTEX_TEST_OFFSCREEN: '1' } })
+  let nt: Page | undefined
+  await expect.poll(() => !!(nt = app.windows().find((w) => w.url().startsWith('vertex://newtab'))), { timeout: 20_000 }).toBe(true)
+  const errors: string[] = []
+  nt!.on('pageerror', (e) => errors.push(e.message))
+  nt!.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+  await nt!.waitForSelector('section.w .w-content > *')
+  const doc = () => nt!.evaluate(() => window.vertex!.invoke('board.doc') as Promise<{ doc: BoardsDoc }>).then((r) => r.doc)
+  return { app, nt: nt!, profile, errors, doc, widget: async (type) => (await doc()).boards[0].widgets.find((w) => w.type === type)! }
+}
+
+async function edit(nt: Page): Promise<void> {
+  await nt.mouse.click(30, 300)
+  await nt.keyboard.press('Control+e')
+  await expect(nt.locator('.editbar')).toBeVisible()
+  await expect(nt.locator('section.w[data-type=clock] .w-edit')).toHaveCount(1)
+}
+
+async function drag(nt: Page, x: number, y: number, dx: number, dy: number): Promise<void> {
+  await nt.mouse.move(x, y)
+  await nt.mouse.down()
+  for (let i = 1; i <= 12; i++) await nt.mouse.move(x + (dx * i) / 12, y + (dy * i) / 12)
+  await nt.waitForTimeout(150)
+  await nt.mouse.up()
+}
+
+const addBoard = (nt: Page, name: string, widgets: unknown[]) =>
+  nt.evaluate(([n, ws]) => window.vertex!.invoke('board.add', { id: 'x', name: n, mode: 'grid', widgets: ws } as never), [name, widgets] as const) as Promise<string>
+
+test('add, drag, resize, restyle, remove and undo', async () => {
+  const { nt } = s
+  await edit(nt)
+
+  // Add from the gallery.
+  const n = await nt.locator('#board section.w').count()
+  await nt.click('.editbar .eb.add')
+  await nt.waitForSelector('.gallery .gcard')
+  await nt.click('.gallery button[aria-label="Add Notes"]')
+  await expect(nt.locator('#board section.w')).toHaveCount(n + 1)
+  await nt.keyboard.press('Escape')
+  await expect(nt.locator('.gallery')).toHaveCount(0)
+
+  // Drag.
+  const clock = nt.locator('section.w[data-type=clock]')
+  const from = (await s.widget('clock')).rect.x
+  await clock.scrollIntoViewIfNeeded()
+  await settle(nt)
+  const c = (await clock.boundingBox())!
+  await drag(nt, c.x + c.width / 2, c.y + c.height / 2, 264, 20)
+  await expect.poll(async () => (await s.widget('clock')).rect.x).toBeGreaterThan(from)
+
+  // Resize.
+  const w = (await s.widget('search')).rect.w
+  await settle(nt)
+  await nt.locator('section.w[data-type=search]').hover()
+  const e = (await nt.locator('section.w[data-type=search] .wh-e').boundingBox())!
+  await drag(nt, e.x + e.width / 2, e.y + e.height / 2, -190, 0)
+  await expect.poll(async () => (await s.widget('search')).rect.w).toBeLessThan(w)
+  await nt.keyboard.press('Control+z')
+  await expect.poll(async () => (await s.widget('search')).rect.w).toBe(w)
+
+  // Restyle.
+  await nt.locator('section.w[data-type=notes]').first().click()
+  await nt.locator('section.w[data-type=notes] .w-tools button[aria-label=Style]').first().click({ force: true })
+  await nt.click('.wpanel .seg button:has-text("Outline")')
+  await expect.poll(async () => (await s.widget('notes')).style.surface).toBe('outline')
+  await nt.keyboard.press('Escape')
+
+  // Remove, then Undo from the message and with the keyboard.
+  await nt.locator('section.w[data-type=notes]').first().click()
+  await nt.keyboard.press('Delete')
+  await expect(nt.locator('#board section.w')).toHaveCount(n)
+  await nt.click('.vx-toast button:has-text("Undo")')
+  await expect(nt.locator('#board section.w')).toHaveCount(n + 1)
+  await nt.locator('section.w[data-type=notes]').first().click()
+  await nt.keyboard.press('Delete')
+  await expect(nt.locator('#board section.w')).toHaveCount(n)
+  await nt.keyboard.press('Control+z')
+  await expect(nt.locator('#board section.w')).toHaveCount(n + 1)
+  expect(s.errors).toEqual([])
+})
+
+test('keyboard only: focus, move, resize, settings, remove', async () => {
+  const { nt } = s
+  await nt.locator('body').focus()
+  await nt.keyboard.press('Control+e')
+  await expect(nt.locator('.editbar')).toBeVisible()
+  await expect(nt.locator('section.w[data-type=search] .w-edit')).toHaveCount(1)
+
+  // Tab until the search widget's frame has focus; it must show a focus ring.
+  const onSearch = () => nt.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset?.type === 'search')
+  for (let i = 0; i < 60 && !(await onSearch()); i++) await nt.keyboard.press('Tab')
+  expect(await onSearch()).toBe(true)
+  const ring = await nt.evaluate(() => {
+    const cs = getComputedStyle(document.activeElement!)
+    return cs.outlineStyle !== 'none' || cs.boxShadow !== 'none' || (document.activeElement as HTMLElement).classList.contains('sel')
+  })
+  expect(ring).toBe(true)
+
+  const r0 = (await s.widget('search')).rect
+  await nt.keyboard.press('ArrowDown')
+  await expect.poll(async () => (await s.widget('search')).rect.y).toBe(r0.y + 1)
+  await nt.keyboard.press('Shift+ArrowLeft')
+  await expect.poll(async () => (await s.widget('search')).rect.w).toBe(r0.w - 1)
+
+  await nt.keyboard.press('Enter')
+  await expect(nt.locator('.wpanel')).toBeVisible()
+  await nt.keyboard.press('Escape')
+  await expect(nt.locator('.wpanel')).toHaveCount(0)
+
+  // Focus comes back to the widget, so Delete removes it and Ctrl+Z restores it.
+  for (let i = 0; i < 60 && !(await onSearch()); i++) await nt.keyboard.press('Tab')
+  await nt.keyboard.press('Delete')
+  await expect(nt.locator('section.w[data-type=search]')).toHaveCount(0)
+  await nt.keyboard.press('Control+z')
+  await expect(nt.locator('section.w[data-type=search]')).toHaveCount(1)
+})
+
+test('switch boards', async () => {
+  const { nt } = s
+  await addBoard(nt, 'Second', [{ id: 'a', type: 'calculator', rect: { x: 0, y: 0, w: 3, h: 4 }, z: 0, settings: {}, style: {} }])
+  await expect(nt.locator('.board-dots .dot')).toHaveCount(2)
+  await nt.mouse.click(30, 300)
+  await nt.keyboard.press('Alt+2')
+  await expect(nt.locator('#board section.w[data-type=calculator]')).toBeVisible()
+  await nt.keyboard.press('Alt+1')
+  await expect(nt.locator('#board section.w[data-type=clock]')).toBeVisible()
+  await nt.locator('.board-dots .dot').nth(1).click()
+  await expect(nt.locator('#board section.w[data-type=calculator]')).toBeVisible()
+})
+
+test('export to a file and import it back, with data', async () => {
+  const { nt, app, profile } = s
+  const id = await addBoard(nt, 'Travels', [{ id: 'a', type: 'notes', rect: { x: 0, y: 0, w: 3, h: 4 }, z: 0, settings: {}, style: { surface: 'outline' } }])
+  const wid = (await s.doc()).boards.find((b) => b.id === id)!.widgets[0].id
+  await nt.evaluate((w) => window.vertex!.invoke('wdata.set', w, { marker: 'kept' }), wid)
+  const file = path.join(profile, 'out.json')
+  await app.evaluate(({ dialog }, f) => {
+    dialog.showSaveDialog = (async () => ({ canceled: false, filePath: f })) as never
+    dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [f] })) as never
+  }, file)
+  expect(await nt.evaluate((b) => window.vertex!.invoke('board.export', [b], true), id)).toBe(true)
+  expect(JSON.parse(fs.readFileSync(file, 'utf8')).vertexBoards).toBe(1)
+
+  const r = (await nt.evaluate(() => window.vertex!.invoke('board.import'))) as { ids: string[]; names: string[] }
+  expect(r.names).toEqual(['Travels'])
+  const copy = (await s.doc()).boards.find((b) => b.id === r.ids[0])!
+  expect(copy.id).not.toBe(id)
+  expect(copy.widgets[0].id).not.toBe(wid)
+  expect(copy.widgets[0].style.surface).toBe('outline')
+  expect(await nt.evaluate((w) => window.vertex!.invoke('wdata.get', w), copy.widgets[0].id)).toMatchObject({ marker: 'kept' })
+
+  // Junk is refused and changes nothing.
+  fs.writeFileSync(file, '{"nope":true}')
+  const n = (await s.doc()).boards.length
+  await expect(nt.evaluate(() => window.vertex!.invoke('board.import'))).rejects.toThrow()
+  expect((await s.doc()).boards.length).toBe(n)
+})
+
+test('migration from the old new tab layout', async () => {
+  const old = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'legacy-settings.json'), 'utf8')).newTab
+  const board = (await s.doc()).boards[0]
+  const enabled = old.widgets.filter((w: { enabled: boolean }) => w.enabled)
+  expect(board.widgets.map((w) => w.type).sort()).toEqual(enabled.map((w: { id: string }) => w.id).sort())
+  for (const o of enabled) expect(board.widgets.find((w) => w.type === o.id)!.rect).toEqual({ x: o.x, y: o.y, w: o.w, h: o.h })
+  expect((await s.widget('clock')).settings.style).toBe(old.clockStyle)
+  expect((await s.widget('greeting')).settings.text).toBe(old.greeting)
+  await expect(s.nt.locator('section.w[data-type=clock] .clock.analog')).toBeVisible()
+  await expect(s.nt.locator('section.w[data-type=greeting]')).toContainText(old.greeting)
+})
+
+test('imported widgets load nothing until turned on', async () => {
+  const { nt } = s
+  let hits = 0
+  const server = net.createServer((c) => {
+    hits++
+    c.on('error', () => undefined)
+    c.destroy()
+  })
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()))
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`
+  const raw = { vertexBoards: 1, boards: [{ id: 'x', name: 'From elsewhere', mode: 'grid', widgets: [{ id: 'a', type: 'embed', rect: { x: 0, y: 0, w: 4, h: 4 }, z: 0, settings: { url }, style: {} }] }] }
+  await nt.evaluate((r) => window.vertex!.invoke('board.importRaw', r), raw)
+  await nt.mouse.click(30, 300)
+  await nt.keyboard.press('Alt+2')
+  const w = nt.locator('#board section.w[data-type=embed]')
+  await expect(w).toContainText('It loads 127.0.0.1')
+  await nt.waitForTimeout(800)
+  expect(hits).toBe(0)
+  await w.getByRole('button', { name: 'Turn on' }).click()
+  await expect.poll(() => hits).toBeGreaterThan(0)
+  server.close()
+})
+
+test('custom code can’t reach the network or open pages by itself', async () => {
+  const { nt } = s
+  let hits = 0
+  const server = net.createServer((c) => {
+    hits++
+    c.on('error', () => undefined)
+    c.destroy()
+  })
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()))
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`
+  const js = `
+    const log = []
+    const t = (n, f) => { try { f(); log.push(n) } catch { log.push(n + '!') } }
+    t('img', () => { new Image().src = '${url}' })
+    t('preconnect', () => { const l = document.createElement('link'); l.rel = 'preconnect'; l.href = '${url}'; document.head.append(l) })
+    t('frame', () => { const f = document.createElement('iframe'); f.src = '${url}'; document.body.append(f) })
+    t('rtc', () => new RTCPeerConnection())
+    t('rtcframe', () => { const f = document.createElement('iframe'); document.body.append(f); new f.contentWindow.RTCPeerConnection() })
+    t('fetch', () => { fetch('${url}').catch(() => {}) })
+    t('open', () => vertex.open('${url}'))
+    document.getElementById('log').textContent = log.join(' ')`
+  const id = await addBoard(nt, 'Code', [{ id: 'c', type: 'customcode', rect: { x: 0, y: 0, w: 6, h: 3 }, z: 0, settings: { html: '<pre id=log></pre>', css: '', js, hosts: [] }, style: {} }])
+  const wid = (await s.doc()).boards.find((b) => b.id === id)!.widgets[0].id
+  await nt.mouse.click(30, 300)
+  await nt.keyboard.press('Alt+2')
+  const box = nt.frameLocator('iframe.w-box')
+  await expect(nt.locator('section.w[data-type=customcode]')).toContainText('Imported code is off')
+  await nt.evaluate((w) => window.vertex!.invoke('board.approve', w), wid)
+  await expect(box.locator('#log')).toContainText('rtc!')
+  await expect(box.locator('#log')).toContainText('rtcframe!')
+  await nt.waitForTimeout(1500)
+  expect(hits).toBe(0)
+  server.close()
+})
+
+test('accessibility: names everywhere, and reduced motion', async () => {
+  const { nt } = s
+  const unnamed = () =>
+    nt.evaluate(() => {
+      const out: string[] = []
+      for (const el of document.querySelectorAll<HTMLElement>('button, input:not([type=hidden]), select, textarea, a[href], [role=button], [role=radio], [role=tab], iframe')) {
+        if (!el.offsetParent || el.closest('[aria-hidden=true], [inert]')) continue
+        const labels = (el as HTMLInputElement).labels
+        const name =
+          el.getAttribute('aria-label') || el.getAttribute('title') || el.textContent?.trim() || (labels?.length ? labels[0].textContent : '') || (el.getAttribute('aria-labelledby') && document.getElementById(el.getAttribute('aria-labelledby')!)?.textContent) || el.getAttribute('placeholder') || el.querySelector('img[alt]:not([alt=""])')
+        if (!name) out.push(`${el.tagName.toLowerCase()}.${el.className}`)
+      }
+      for (const el of document.querySelectorAll('#board section.w')) if (el.getAttribute('role') !== 'region' || !el.getAttribute('aria-label')) out.push('widget without a label')
+      return out
+    })
+  expect(await unnamed()).toEqual([])
+  await edit(nt)
+  expect(await unnamed()).toEqual([])
+  await nt.click('.editbar .eb.add')
+  await nt.waitForSelector('.gallery .gcard')
+  expect(await unnamed()).toEqual([])
+  await nt.keyboard.press('Escape')
+  for (const type of ['clock', 'search', 'pinned']) {
+    await nt.locator(`section.w[data-type=${type}]`).first().click()
+    await nt.locator(`section.w[data-type=${type}] .w-tools button[aria-label=Style]`).first().click({ force: true })
+    await expect(nt.locator('.wpanel')).toBeVisible()
+    expect(await unnamed(), `${type} style`).toEqual([])
+    await nt.locator(`section.w[data-type=${type}] .w-tools button[aria-label=Settings]`).first().click({ force: true })
+    expect(await unnamed(), `${type} settings`).toEqual([])
+    await nt.keyboard.press('Escape')
+  }
+
+  // Reduced motion: no transition or animation longer than an instant anywhere on the page.
+  await nt.evaluate(() => window.vertex!.invoke('settings.set', 'appearance.reduceMotion', 'on'))
+  await expect.poll(() => nt.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--dur').trim())).toBe('0ms')
+  const moving = await nt.evaluate(() => {
+    const secs = (v: string) => Math.max(...v.split(',').map((x) => (x.trim().endsWith('ms') ? parseFloat(x) / 1000 : parseFloat(x))))
+    return [...document.querySelectorAll<HTMLElement>('body *')]
+      .filter((el) => {
+        const cs = getComputedStyle(el)
+        return (cs.animationName !== 'none' && secs(cs.animationDuration) > 0.02) || secs(cs.transitionDuration) > 0.02
+      })
+      .map((el) => `${el.tagName.toLowerCase()}.${el.className}`)
+  })
+  expect([...new Set(moving)]).toEqual([])
+})

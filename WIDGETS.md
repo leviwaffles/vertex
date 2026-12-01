@@ -1,6 +1,6 @@
 # Vertex widget platform — architecture
 
-The new tab page becomes a **board**: any number of widgets, placed and sized freely, each restyled on its own, with several boards per workspace. This file is the design; `PROGRESS.md` tracks what's built; `WIDGETS-GUIDE.md` (stage 10) explains how to add a widget.
+The new tab page becomes a **board**: any number of widgets, placed and sized freely, each restyled on its own, with several boards per workspace. This file is the design; `PROGRESS.md` tracks what's built; `WIDGETS-GUIDE.md` explains how to add a widget.
 
 ## What exists today (and is replaced or reused)
 

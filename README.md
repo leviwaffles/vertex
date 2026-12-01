@@ -9,6 +9,7 @@ A minimal, deeply customizable desktop browser for Windows, built on Electron. *
 - **Reading and finding**: reader mode (F9) with font, size and width controls; tab search across all windows (Ctrl+Shift+E, Del closes a tab); per-site dark mode (Ctrl+Alt+D).
 - **Passwords**: save and fill sign-ins from the key in the address bar (Ctrl+Alt+K), suggest strong passwords, manage them in Settings → Passwords.
 - **AI panel** (Ctrl+Shift+A): ask Google Gemini about the page you're on, using its text, a screenshot of what's visible, or both. Streams answers, keeps a conversation per tab, and never sends anything until you press send. See [AI panel](#ai-panel-gemini).
+- **Widgets**: the new tab page is a board of 70 widgets you place, resize and restyle freely, with several boards per workspace. See [Widgets](#widgets).
 - **Extensions**: install Chrome Web Store extensions (Manifest V3) with a Vertex prompt that lists what each can access; toolbar buttons, popups and right-click items work. See [Extensions](#extensions).
 - **Protection**: dangerous-site warnings from public phishing and malware lists, optional approval for each download.
 
@@ -181,6 +182,20 @@ Chrome Web Store extensions, built on [`electron-chrome-extensions`](https://git
 - **The Web Store page's other powers**: besides install, the library lets the store page list every installed extension and uninstall any of them without asking, from any origin that merely starts with the store's. Vertex accepts these only from exactly `https://chromewebstore.google.com`, gives the store just ids and versions, and asks you before an uninstall.
 - Extensions can still read and change every site they're granted, like in Chrome. Only install ones you trust.
 
+## Widgets
+
+The new tab page is a **board**. Press **Ctrl+E** (or right-click an empty spot, or the Customize button at the bottom right) to edit it:
+
+- Drag to move, drag an edge to resize, click to select (Shift-click or drag a box for several), right-click for a menu. Align, distribute, group, stack, lock, pin. Undo and redo.
+- **Keyboard**: Tab to a widget, arrows move it, Shift+arrows resize, Enter opens its settings, Delete removes it, Esc leaves.
+- **Add** opens the gallery: 70 widgets for time, browser, focus, info, tools, building blocks and fun, with live previews. Each has its own settings and style.
+- **Boards**: several per workspace, switched with the dots, Alt+1–9 (on a new tab) or the command palette. Choose which one opens (last used, fixed, or by time of day). Export to a file, or copy a share code (layout only, no data).
+- **Anywhere**: Ctrl+Shift+Y shows your board on top of any page. In the command palette, `todo …`, `note …` and `timer 10m` go straight to your widgets. Hold the key above Tab to see just the background.
+
+Privacy and safety, in short: widgets reach only the sites they declare or that you typed in, through Vertex, without cookies; tabs, history, notifications, the microphone and system info ask first (Settings › New Tab); keys are encrypted and never exported; private windows show no personal widgets and record nothing. Anything imported is checked first: custom code stays off until you review it, and widgets that load typed addresses (Embed, feeds, Custom data…) wait until you turn them on.
+
+Your boards are in `boards.json` (with rolling backups) and `widget-data/`, both included in the full settings backup. To write a widget, see [WIDGETS-GUIDE.md](WIDGETS-GUIDE.md); the architecture is in [WIDGETS.md](WIDGETS.md).
+
 ## Security model
 
 - **User-agent**: websites see a standard Chromium user-agent (no "Electron" or app token, Chrome version reduced to its major number like Chrome does). Google's sign-in page (`accounts.google.com`, HTTPS only) still refuses Chromium browsers it doesn't recognise, so for that one host Vertex sends a current Firefox user-agent and no `Sec-CH-UA` client hints, the approach other Electron browsers use. That lets you sign in to Gmail, YouTube, Google AI Studio and "Continue with Google" on other sites. Google could change its checks at any time (`src/shared/useragent.ts`, `security.ts`).
@@ -228,10 +243,10 @@ src/
     common/        base CSS, theming, background generator, icons, favicons, DOM helpers
 scripts/         make-fonts.mjs (TTF → woff2), make-icon.mjs (logo → .ico)
 build/           icon.ico, installer.nsh
-tests/           unit (Vitest), e2e (Playwright)
+tests/           unit (Vitest), e2e (Playwright, off-screen)
 ```
 
-Data lives in `%APPDATA%\Vertex`: `settings.json`, `bookmarks.json`, `session.json`, `downloads.json`, `history.sqlite`, `logins.json` (encrypted), `ai-key.bin` (encrypted), `threat-lists.json`, `Extensions/` and `extensions.json` (approved access), `backgrounds/`.
+Data lives in `%APPDATA%\Vertex`: `settings.json`, `bookmarks.json`, `session.json`, `downloads.json`, `history.sqlite`, `logins.json` (encrypted), `ai-key.bin` (encrypted), `threat-lists.json`, `Extensions/` and `extensions.json` (approved access), `backgrounds/`, `boards.json`, `widget-data/`, `widget-secrets.json` (encrypted), `widget-permissions.json`.
 
 ### Adding things
 
@@ -243,6 +258,7 @@ Data lives in `%APPDATA%\Vertex`: `settings.json`, `bookmarks.json`, `session.js
 ## Known limitations
 
 - Extensions: Vertex supports Chrome Web Store (Manifest V3) extensions, but some Chrome extension APIs aren't available in Electron (for example `chrome.webRequest` listeners and parts of `chrome.tabs`), so some extensions only partly work. Password managers that need their desktop app (native messaging) can't connect, by design.
+- Widgets: see the honest list at the end of `PROGRESS.md`.
 - Ad blocking is network-only (no cosmetic filtering), by design: it keeps web pages free of injected scripts.
 - Search-engine suggestions aren't fetched while typing (privacy); suggestions come from your history, bookmarks and open tabs.
 - Snap layouts on hover need the native title bar buttons (default). With custom buttons, use Win+Z.

@@ -4,6 +4,7 @@ import { test, expect, _electron as electron, type ElectronApplication } from '@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { closeApp } from './close'
 
 const root = path.join(__dirname, '..', '..')
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'vertex-e2e-'))
@@ -65,7 +66,7 @@ test('browse, customize, restart', async () => {
   expect(await chrome.evaluate(() => typeof window.vertex)).toBe('object')
 
   // Restart and verify persistence.
-  await app.close() // waits for the process to exit (releases the single-instance lock)
+  await closeApp(app) // waits for the process to exit (releases the single-instance lock)
   const saved = JSON.parse(fs.readFileSync(path.join(profile, 'settings.json'), 'utf8'))
   expect(saved.accents.activePaletteId).toBe('e2e')
 
@@ -76,5 +77,5 @@ test('browse, customize, restart', async () => {
   // Background tabs are restored asleep (no page loaded until clicked), so check the tab strip.
   await expect(chrome2.locator('.tab', { hasText: 'Settings' })).toHaveCount(1)
   await expect(chrome2.locator('.tab.sleeping')).toHaveCount(1)
-  await app.close()
+  await closeApp(app)
 })

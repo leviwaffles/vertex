@@ -58,6 +58,20 @@ function fromBackups(): BoardsDoc | null {
   return null
 }
 
+/** Every boards file as text, backups included (to see what they still refer to). Null if one can't be read. */
+export function boardFilesText(): string | null {
+  let out = JSON.stringify(doc)
+  for (const f of [FILE(), ...Array.from({ length: BACKUPS }, (_, i) => backupFile(i + 1))]) {
+    if (!fs.existsSync(f)) continue
+    try {
+      out += fs.readFileSync(f, 'utf8')
+    } catch {
+      return null
+    }
+  }
+  return out
+}
+
 function rotateBackups(): void {
   if (Date.now() - lastBackup < BACKUP_EVERY || !fs.existsSync(FILE())) return
   lastBackup = Date.now()
@@ -391,11 +405,11 @@ export function initBoardIpc(): void {
   handle('board.put', (c, board) => putBoard(board, c.sender.id))
   handle('board.meta', (c, patch) => putMeta(patch, c.sender.id))
   // New boards (blank, starter, from a theme) come in like imports: validated, fresh ids.
-  handle('board.add', (c, board) => addImported(importBoards(exportBoards([v.obj(board) as unknown as Board])), c.sender.id).ids[0] ?? null)
+  handle('board.add', (c, board) => addImported(importBoards(exportBoards([v.obj(board) as unknown as Board]), { hold: false }), c.sender.id).ids[0] ?? null)
   handle('board.duplicate', (c, id) => {
     const b = doc.boards.find((x) => x.id === v.str(id, 64))
     if (!b) return null
-    const res = importBoards(JSON.parse(JSON.stringify(exportBoards([{ ...b, name: `${b.name} copy`.slice(0, 40) }], dataOf([b])))))
+    const res = importBoards(JSON.parse(JSON.stringify(exportBoards([{ ...b, name: `${b.name} copy`.slice(0, 40) }], dataOf([b])))), { hold: false })
     return addImported(res, c.sender.id).ids[0] ?? null
   })
   handle('board.remove', (c, id) => removeBoard(v.str(id, 64), c.sender.id))

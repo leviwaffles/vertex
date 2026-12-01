@@ -56,17 +56,20 @@ section.w > .w-frame {
 .sk i:nth-child(2) { width: 80%; }
 .sk i:nth-child(3) { width: 55%; }
 @keyframes w-shimmer { to { background-position: -200% 0; } }
+/* In small frames even the big numbers are small text. */
+@container w (max-height: 110px) { .w-content { --w-ink: var(--w-ink-s); } }
 @container w (max-height: 40px) { .sk i:nth-child(n+2) { display: none; } }
 @media (prefers-reduced-motion: reduce) { .sk i { animation: none; } }
 
 /* ---------- clock ---------- */
-.clock { text-align: center; color: var(--w-accent); display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; min-height: 0; }
+.clock { text-align: center; color: var(--w-ink); display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; min-height: 0; }
 .clock .time { font-size: clamp(14px, min(48cqh, 22cqw), 104px); font-weight: 300; letter-spacing: -.03em; line-height: 1; white-space: nowrap; }
 .clock .ampm { font-size: .3em; letter-spacing: 0; margin-left: .2em; color: var(--text-2); }
 .clock .date { margin-top: clamp(2px, 4cqh, 10px); color: var(--text-2); font-size: clamp(10px, min(9cqh, 5cqw), 14px); letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .clock.stacked .time { display: flex; flex-direction: column; font-size: clamp(14px, min(36cqh, 30cqw), 84px); line-height: .95; }
 .clock.analog .face { flex: 1; min-height: 0; width: 100%; display: grid; place-items: center; }
 .clock.analog svg { height: 100%; max-height: 220px; width: auto; max-width: 100%; display: block; }
+@container w (max-width: 90px) { .clock .ampm { display: none; } }
 @container w (max-height: 70px) { .clock .date { display: none; } }
 
 /* ---------- search ---------- */
@@ -74,7 +77,7 @@ section.w > .w-frame {
 .search:hover { transform: translateY(-1px); }
 .search:focus-within { border-color: var(--w-accent); box-shadow: var(--card-shadow, var(--shadow)), 0 0 0 4px color-mix(in srgb, var(--w-accent) 16%, transparent); transform: none; }
 .search .ic { display: grid; place-items: center; }
-.search svg { width: 18px; height: 18px; color: var(--w-accent); flex: none; }
+.search svg { width: 18px; height: 18px; color: var(--w-ink); flex: none; }
 .search input { flex: 1; border: 0; background: transparent; font-size: 15px; height: 100%; min-width: 0; color: var(--text); }
 .search input:focus-visible { outline: none; }
 .search .engine { font-size: 11px; color: var(--text-2); padding: 3px 10px; border-radius: 999px; background: var(--hover); white-space: nowrap; }
@@ -89,20 +92,20 @@ section.w > .w-frame {
 .tile:hover .ic { box-shadow: var(--card-shadow, var(--shadow)), 0 6px 18px rgba(0,0,0,.08); }
 /* Monogram tiles for sites without an icon yet, tinted with one of the three accents. */
 .tile .ic.mono { font-size: 21px; font-weight: var(--font-weight-strong); letter-spacing: -.02em; }
-.tile .ic.mono.tone1 { background: color-mix(in srgb, var(--accent-1) 13%, var(--surface)); color: color-mix(in srgb, var(--accent-1) 85%, var(--text)); }
-.tile .ic.mono.tone2 { background: color-mix(in srgb, var(--accent-2) 16%, var(--surface)); color: color-mix(in srgb, var(--accent-2) 80%, var(--text)); }
-.tile .ic.mono.tone3 { background: color-mix(in srgb, var(--accent-3) 16%, var(--surface)); color: color-mix(in srgb, var(--accent-3) 80%, var(--text)); }
+.tile .ic.mono.tone1 { background: color-mix(in srgb, var(--accent-1) 13%, var(--surface)); color: color-mix(in srgb, var(--ink-s-1) 90%, var(--text)); }
+.tile .ic.mono.tone2 { background: color-mix(in srgb, var(--accent-2) 16%, var(--surface)); color: color-mix(in srgb, var(--ink-s-2) 90%, var(--text)); }
+.tile .ic.mono.tone3 { background: color-mix(in srgb, var(--accent-3) 16%, var(--surface)); color: color-mix(in srgb, var(--ink-s-3) 90%, var(--text)); }
 :root[data-dark] .tile .ic.mono.tone1 { background: color-mix(in srgb, var(--accent-1) 28%, var(--surface)); color: color-mix(in srgb, var(--accent-1) 45%, var(--text)); }
 :root[data-dark] .tile .ic.mono.tone2 { background: color-mix(in srgb, var(--accent-2) 24%, var(--surface)); color: color-mix(in srgb, var(--accent-2) 55%, var(--text)); }
 :root[data-dark] .tile .ic.mono.tone3 { background: color-mix(in srgb, var(--accent-3) 24%, var(--surface)); color: color-mix(in srgb, var(--accent-3) 55%, var(--text)); }
 .tile .ic .favicon { width: 24px !important; height: 24px !important; }
 .tile .ic .favicon img { width: 24px !important; height: 24px !important; }
-.tile .ic .favicon.letter { background: transparent; color: var(--w-accent); font-size: 16px; }
+.tile .ic .favicon.letter { background: transparent; color: var(--w-ink-s); font-size: 16px; }
 .tile .name { font-size: 11.5px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); opacity: .8; }
 .pinned.no-labels .tile .name { display: none; }
 .pinned.no-labels .tile { padding-bottom: 6px; }
 .tile.add .ic { border: 1.5px dashed color-mix(in srgb, var(--text) 22%, transparent); color: var(--text-2); box-shadow: none; background: color-mix(in srgb, var(--surface) 40%, transparent); }
-.tile.add:hover .ic { border-color: var(--w-accent); color: var(--w-accent); box-shadow: none; }
+.tile.add:hover .ic { border-color: var(--w-accent); color: var(--w-ink); box-shadow: none; }
 .tile.add .ic svg { width: 18px; height: 18px; }
 .tile .x { position: absolute; top: 4px; right: 6px; width: 18px; height: 18px; border-radius: 50%; border: 0; background: var(--surface); color: var(--text-2); display: none; place-items: center; padding: 0; box-shadow: var(--shadow); cursor: pointer; }
 .tile .x svg { width: 11px; height: 11px; }
@@ -187,7 +190,7 @@ html.board-snap { scroll-snap-type: y mandatory; }
 .wk-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; }
 .wk-btn:hover { background: var(--hover); }
 .wk-btn:focus-visible, .wk-icon:focus-visible, .wk-row:focus-visible { outline: 2px solid var(--w-accent); outline-offset: 1px; }
-.wk-btn.primary { background: var(--w-accent); border-color: transparent; color: var(--on-w-accent, var(--surface)); }
+.wk-btn.primary { background: var(--w-accent); border-color: transparent; color: var(--w-on-accent, var(--surface)); }
 .wk-btn.primary:hover { filter: brightness(1.06); }
 .wk-btn:disabled { opacity: .45; cursor: default; }
 .wk-btn svg, .wk-icon svg { width: 14px; height: 14px; }
@@ -206,7 +209,7 @@ html.board-snap { scroll-snap-type: y mandatory; }
 .wk-seg button.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
 .wk-input { height: 28px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: inherit; font-size: 12.5px; padding: 0 8px; min-width: 0; }
 .wk-input:focus-visible { outline: 2px solid var(--w-accent); outline-offset: -1px; }
-.wk-big { font-size: clamp(16px, min(34cqh, 16cqw), 72px); font-weight: 300; line-height: 1; letter-spacing: -.02em; color: var(--w-accent); font-variant-numeric: tabular-nums; }
+.wk-big { font-size: clamp(16px, min(34cqh, 16cqw), 72px); font-weight: 300; line-height: 1; letter-spacing: -.02em; color: var(--w-ink); font-variant-numeric: tabular-nums; }
 .wk-num { font-variant-numeric: tabular-nums; }
 .wk-fav { width: 16px; height: 16px; flex: none; border-radius: 3px; }
 .spark { width: 100%; height: 100%; display: block; overflow: visible; }

@@ -16,7 +16,7 @@ Read this first when resuming. Design: `WIDGETS.md`. Stages are done strictly in
 | 7 Widgets: Info + Tools | done |
 | 8 Widgets: Custom data, Custom code, Embed, AI, Fun | done |
 | 9 Palette actions, board overlay, notifications, peek | done |
-| 10 Performance, accessibility, security review, e2e, docs | not started |
+| 10 Performance, accessibility, security review, e2e, docs | done |
 
 ## Baseline (before any widget work, dev build, off-screen, 2 runs × 5 warm opens)
 
@@ -44,7 +44,7 @@ Read this first when resuming. Design: `WIDGETS.md`. Stages are done strictly in
 - Site time is sampled every 5 s (the focused window's active page, skipped when idle for 2 min). It starts only after a widget is allowed to use it.
 - System info (`sysinfo.ts`) and media controls (`media.ts`) arrived with their widgets in Stage 7; site time, notifications and focus blocks in Stage 5.
 - Custom code (Stage 8) runs in vertex://widgetbox. Its editor is the widget's settings panel (HTML / CSS / JavaScript code boxes); the widget restarts as you type, which is the live preview. There is no separate preview pane.
-- The Image widget's folder slideshow copies up to 100 photos (600 MB) into Vertex's data folder; choose the folder again to pick up new photos. Old copies aren't cleaned up yet when a widget is removed (Stage 10).
+- The Image widget's folder slideshow copies up to 100 photos (600 MB) into Vertex's data folder; choose the folder again to pick up new photos. Copies no board or board backup names are deleted a minute after start.
 - Notes shows HTML typed into a note as text (Markdown only).
 - Embed: the new tab may now frame web pages (CSP frame-src https: http:), each in a sandboxed frame without top navigation, downloads or device features; Vertex pages and local files still can't be framed. Sites that refuse framing (X-Frame-Options / frame-ancestors, checked without cookies) get a message and an "Open in a new tab" button. A site that only refuses for signed-in users may still show its own error inside the frame.
 - Embedded pages use your normal session (cookies), like the page would in a tab; Embed is "personal", so it's hidden in private windows by default.
@@ -252,3 +252,44 @@ Read this first when resuming. Design: `WIDGETS.md`. Stages are done strictly in
 - **Checks:** lint, typecheck, 275 unit tests (11 new). board-s9.cjs 38/38: palette, capture (incl. while typing in a note), timer notification and its switch, a reminder at its minute, peek, the overlay through the real shortcut, links, navigation and framing refused, private windows, settings. Off-screen runs record notifications instead of showing them.
   - board-s8 39/39, s7 52/52, s6 65/65, s5 40/40, s4 35/35, s3 42/42, flicker 11/11. board-edit timed out waiting for the first new tab once, then passed 25/25 three times; 15 fresh starts all came up, so the cause of the one timeout is unknown.
 - **Perf**, side by side with a Stage 8 build on a busy machine (3 runs each; both about twice as slow as on 2026-11-24): warm 257 / 247 / 247 vs 244 / 250 / 240 ms, page ~115 vs ~114 MB; cold 270–621 vs 260–282 ms (621 was one run). New tab bundle 179 KB (was 176 KB). Re-measure cold start in Stage 10 on a quiet machine.
+
+## Stage 10 — done (2026-11-30)
+
+### Performance
+- The editor is its own chunk, loaded after the first paint (Ctrl+E or a right-click before that isn't lost), and the renderer is minified: a new tab's up-front script went from 290 KB to 92 KB.
+- **New tab, before any widgets vs now:** ~125 ms warm / 143–153 cold / ~111 MB then; 263 ms warm / 316 cold / 115 MB now. The PC was at or near 100% CPU from other programs during every Stage 9–10 measurement, so the two aren't comparable; on 2026-11-24, when it was quieter, builds measured about half of today's numbers. Alternating the Stage 9 and Stage 10 builds six times gave 290 vs 284 ms warm and 306 vs 314 ms cold on average: no measurable difference. **Not re-measured on a quiet machine.**
+- **40 widgets on one board:** opens in 240–296 ms, layout shift 0.0001. Dragging: median 6.0 ms per frame, p95 12, p99 18, 4 of 821 frames over 20 ms. Resizing: median 6.0, p95 18, p99 42, 17 of 544 over 20 ms (max 101). So dragging holds 60 fps; resizing mostly does, with a hitch when a widget changes layout.
+
+### Security review (found and fixed)
+1. Approved custom code could send packets out of its sandbox with WebRTC (CSP doesn't cover it). Removed before the code runs; frames inside the box can't provide it either. Tested.
+2. Custom code could open pages by itself (`vertex.open`), so it could send data in an address. Now only right after a click in that widget, one per second.
+3. A local-network host you allowed was open to every network widget, including custom code that didn't list it. Now a widget must also name it.
+4. Imported boards loaded typed addresses at once (an Embed with your cookies, even on the local network). Imported widgets with addresses now wait for "Turn on" and say which sites. Includes share codes and boards inside themes.
+5. A slow or cut-off response could hang a widget's request forever. There is now an overall deadline, and cut-off responses fail cleanly.
+6. A key could be sent as a header like Host or Cookie. Refused.
+7. Embed's check ran in the normal session from private windows. It uses the window's own session now.
+8. Local-use NAT64 addresses count as private; links with `javascript:` and the like do nothing.
+- Reviewed and fine: IPC sender and argument checks, HTML sinks, DNS rebinding guard, redirects, key storage, exports, private windows.
+
+### Accessibility
+- Keyboard-only editing works end to end (e2e test). Every control in the new tab, edit mode, gallery and panels has a name; every widget is a labelled region; Reduce motion stops all transitions and animations.
+- Accent-colored text now adjusts per theme (`--w-ink`, `--w-ink-s`), and text on accents uses the right black or white (a misspelled variable had broken the primary buttons).
+- Automated name and contrast checks, not a screen reader. None was used.
+
+### Visual check
+- All 70 types × minimum / default / large × light / dark × three palettes (pink-teal, vivid, pale): 287 views. It found ~60 problems (overflow at minimum sizes, low contrast); it now reports none. Sample data, checked by script plus contact sheets of most, not every view by eye.
+
+### Tests
+- 283 unit tests (8 new). `npm run test:e2e`: 9 (8 new in `tests/e2e/widgets.spec.ts`): add/drag/resize/restyle/remove/undo, keyboard only, boards, export/import, migration from a fixture, held imports, sandbox, accessibility.
+- Stage suites: edit 25, s3 42, s4 35, s5 40, s6 65, s7 52, s8 39, s9 38, flicker 11.
+
+### Unfinished, or weaker than it should be
+- **Exit can hang.** On a saturated PC, Vertex closed shortly after a start sometimes finishes quitting (everything saved) but its process stays, stuck with its GPU process. Builds from before the widgets do it too, so it isn't new; the cause is inside Electron's shutdown and isn't fixed. It probably also explains the one startup timeout in Stage 9. The e2e tests end such a process.
+- No timing numbers from a quiet machine (above), and resizing isn't a steady 60 fps.
+- WebRTC in the sandbox is blocked by removing it from the page; Chromium has no CSP rule to back that up.
+- A full settings backup is trusted: restoring one keeps its widgets' "turned on" state. Only restore your own.
+- Embed uses your normal cookies and can show http and local pages you type in.
+- Page thumbnails (Jump back in) are plain JPEGs in the profile, like the browser's cache.
+- Widgets at their minimum size show less (no dates, example sentences or secondary values).
+- No dragging a widget into a Group or Stack; no editing in private windows; no separate preview pane for Custom code.
+- Not tried: a screen reader, a touch screen, a real instrument for the Tuner, real accounts for Custom data.

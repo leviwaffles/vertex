@@ -60,6 +60,7 @@ function privateV6(ip: string): boolean {
   // IPv4-mapped (::ffff:a.b.c.d) and IPv4-compatible / NAT64 (64:ff9b::a.b.c.d): judge the IPv4 part.
   const tail4 = `${h[6] >> 8}.${h[6] & 255}.${h[7] >> 8}.${h[7] & 255}`
   if (h.slice(0, 5).every((x) => x === 0) && (h[5] === 0xffff || h[5] === 0)) return privateV4(tail4)
+  if (h[0] === 0x64 && h[1] === 0xff9b && h[2] === 1) return true // local-use NAT64 64:ff9b:1::/48
   if (h[0] === 0x64 && h[1] === 0xff9b) return privateV4(tail4)
   if ((h[0] & 0xfe00) === 0xfc00) return true // unique local fc00::/7
   if ((h[0] & 0xffc0) === 0xfe80) return true // link-local fe80::/10

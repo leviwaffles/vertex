@@ -59,7 +59,7 @@ export const customdata: WidgetDef = {
 
 export const CUSTOM_SAMPLE = {
   html: '<div class="hello">\n  <b id="n">0</b>\n  <button id="b">Count</button>\n</div>',
-  css: '.hello { display: flex; gap: 12px; align-items: center; justify-content: center; height: 100%; font-size: 22px; color: var(--text); }\nbutton { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: var(--radius-sm); border: 0; background: var(--a-widgetPrimary); color: #fff; cursor: pointer; }',
+  css: '.hello { display: flex; gap: 12px; align-items: center; justify-content: center; height: 100%; font-size: 22px; color: var(--text); }\nbutton { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: var(--radius-sm); border: 0; background: var(--a-widgetPrimary); color: var(--on-a-widgetPrimary); cursor: pointer; }',
   js: '// `vertex` is your widget’s API: root, storage, fetch, open, settings, on(\'theme\' | \'resize\' | \'settings\').\nconst n = document.getElementById(\'n\')\nlet count = (await vertex.storage.get())?.count ?? 0\nn.textContent = count\ndocument.getElementById(\'b\').onclick = () => {\n  count++\n  n.textContent = count\n  vertex.storage.set({ count })\n}'
 }
 

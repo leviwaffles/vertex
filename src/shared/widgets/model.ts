@@ -52,6 +52,8 @@ export interface WidgetInstance {
   children?: string[]
   /** Imported custom code stays off until approved. */
   approved?: boolean
+  /** Imported, with web addresses in its settings: loads nothing until you say so. */
+  held?: boolean
 }
 
 export interface Board {
@@ -203,6 +205,7 @@ export function cleanInstance(v: unknown, freeform: boolean): WidgetInstance | n
   if (v.pinned === true) w.pinned = true
   if (Array.isArray(v.children)) w.children = v.children.filter((c): c is string => typeof c === 'string' && ID.test(c)).slice(0, 12)
   if (v.approved === true) w.approved = true
+  if (v.held === true) w.held = true
   return w
 }
 

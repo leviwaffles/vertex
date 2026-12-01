@@ -33,6 +33,7 @@ export default defineConfig({
     base: '/',
     resolve: { alias },
     build: {
+      minify: true,
       rollupOptions: {
         input: {
           chrome: r('src/renderer/chrome/index.html'),

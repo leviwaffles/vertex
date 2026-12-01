@@ -39,6 +39,7 @@ export function mountBox(ctx: WidgetContext, code: string, opts: { onHeight?: (h
   let dead = false
   let window0 = 0
   let calls = 0
+  let lastOpen = 0
   const send = (m: ToBox) => {
     // The box has an opaque origin, so '*' is the only target; the frame is checked to still be the
     // box we created (it can't navigate away: main blocks that, and a second load kills it here).
@@ -89,6 +90,10 @@ export function mountBox(ctx: WidgetContext, code: string, opts: { onHeight?: (h
           break
         }
         case 'open':
+          // Only as the answer to a click or key press in this box, one page at a time: code can't open
+          // pages (or send data in their addresses) by itself.
+          if (!navigator.userActivation.isActive || document.activeElement !== el || now - lastOpen < 1000) throw new Error('Links open only when you click in this widget')
+          lastOpen = now
           ctx.open(m.args[0] as string, true)
           break
       }
