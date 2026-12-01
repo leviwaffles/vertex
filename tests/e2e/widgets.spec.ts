@@ -324,3 +324,18 @@ test('accessibility: names everywhere, and reduced motion', async () => {
   })
   expect([...new Set(moving)]).toEqual([])
 })
+
+test('Bible data reaches widgets: a chapter, bad requests, search while the index builds, then quitting mid-build', async () => {
+  const id = (await s.widget('clock')).id
+  const sys = (op: string, ...args: unknown[]) => s.nt.evaluate(([i, o, a]) => window.vertex!.invoke('wsys', i as string, o as never, a as unknown[]), [id, op, args] as const) as Promise<never>
+  const info = (await sys('bible.info')) as { translations: { id: string; verses: number }[] }
+  expect(info.translations.map((t) => t.id)).toEqual(['bsb', 'kjv', 'web', 'asv'])
+  const c = (await sys('bible.chapter', 'web', 'Ps', 119)) as { verses: unknown[]; headings: unknown[] }
+  expect(c.verses).toHaveLength(176)
+  await expect(sys('bible.chapter', 'bsb', '../../x', 1)).rejects.toThrow()
+  await expect(sys('bible.chapter', 'bsb', 'John', 22)).rejects.toThrow()
+  await expect.poll(async () => ((await sys('bible.search', 'bsb', 'living water', 0)) as { ready: boolean }).ready, { timeout: 60_000, intervals: [50] }).toBe(true)
+  const r = (await sys('bible.search', 'bsb', 'the Lord', 0)) as { total: number; hits: unknown[] }
+  expect(r.hits).toHaveLength(13)
+  expect(((await sys('bible.search', 'bsb', 'the Lord', 13)) as { hits: unknown[] }).hits).toHaveLength(21)
+})

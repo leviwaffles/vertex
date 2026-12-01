@@ -332,6 +332,9 @@ export type WsysOp =
   | 'system.stats'
   | 'media.list'
   | 'media.act'
+  | 'bible.info'
+  | 'bible.chapter'
+  | 'bible.search'
 
 /** A place from city search (Open-Meteo geocoding). */
 export interface GeoPlace {
