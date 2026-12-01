@@ -10,6 +10,8 @@ import { settingsUrls, validateSettings } from '@shared/widgets/schema'
 import type { BoardsDoc, WidgetInstance, WidgetStyle } from '@shared/widgets/model'
 import type { MemberInfo, SizeClass, WidgetContext, WidgetHandle } from '../../../widgets/api'
 import { isContainer } from '@shared/widgets/groups'
+import { glassStyle } from '@shared/glass'
+import { isOverlay } from '../overlay'
 import { loadWidget } from './registry'
 import { refreshLoop, widgetFetch } from './net'
 import type { Runtime } from './runtime'
@@ -63,6 +65,12 @@ const ago = (t: number): string => {
 export class WidgetHost {
   readonly el: HTMLElement
   private frame: HTMLElement
+  private dot = h('i.g-dot', { hidden: true, 'aria-hidden': 'true' })
+  private varKeys: string[] = []
+  /** The light on the glass: the rim and the glint. */
+  readonly light = [h('i.g-rim', { 'aria-hidden': 'true' }), h('i.g-glint', { 'aria-hidden': 'true' })]
+  private glass = false
+  private lights = false
   private titleEl: HTMLElement
   private body: HTMLElement
   private content: HTMLElement
@@ -105,7 +113,7 @@ export class WidgetHost {
     this.body = h('div.w-body', this.content, this.stateEl)
     this.titleEl = h('div.w-title')
     this.frame = h('div.w-frame', this.titleEl, this.body)
-    this.el = h('section.w', { role: 'region', 'aria-label': label, dataset: { id: inst.id, type: inst.type } }, this.frame)
+    this.el = h('section.w', { role: 'region', 'aria-label': label, dataset: { id: inst.id, type: inst.type } }, this.frame, this.dot)
     this.applyStyle()
     this.ro = new ResizeObserver(() => this.measure())
     this.ro.observe(this.body)
@@ -114,15 +122,44 @@ export class WidgetHost {
 
   // ---------- style ----------
   applyStyle(): void {
-    const { cls, vars } = styleOf(this.inst.style, this.rt.styleDefaults())
-    this.el.className = ['w', ...cls, ...(this.parent ? ['w-member'] : [])].join(' ')
-    for (const [k, val] of Object.entries(vars)) this.el.style.setProperty(k, val)
+    const defaults = this.rt.styleDefaults()
+    // Members sit on their container's glass; previews and the board over a page have no wallpaper behind them.
+    const glass = this.parent || this.preview || isOverlay ? null : glassStyle(this.inst, this.rt.settings().newTab.glass, defaults.surface)
+    const { cls, vars } = styleOf(glass ? { ...this.inst.style, surface: 'glass' } : this.inst.style, defaults)
+    const all = { ...vars, ...glass?.vars }
+    const classes = glass ? [...cls.filter((c) => !c.startsWith('surface-')), ...glass.cls] : cls
+    this.el.className = ['w', ...classes, ...(this.parent ? ['w-member'] : [])].join(' ')
+    for (const k of this.varKeys) if (!(k in all)) this.el.style.removeProperty(k)
+    this.varKeys = Object.keys(all)
+    for (const [k, val] of Object.entries(all)) this.el.style.setProperty(k, val)
+    this.glass = !!glass
+    this.placeLight()
+    this.lights = !!glass && glass.settings.highlights && glass.settings.variant !== 'solid'
+    this.dot.hidden = !glass || !this.inst.glass
     const s = this.inst.style
     const title = s.title?.trim() || this.def?.name || ''
     this.titleEl.textContent = title
     this.titleEl.hidden = !s.showTitle
     this.el.setAttribute('aria-label', title || this.inst.type)
     for (const m of this.members.values()) m.applyStyle()
+  }
+
+  /** The glass itself: a Search widget's bar, any other widget's frame. */
+  private glassEl(): HTMLElement | null {
+    return this.inst.type === 'search' ? this.content.querySelector<HTMLElement>('.search') : this.frame
+  }
+
+  private placeLight(): void {
+    const el = this.glass ? this.glassEl() : null
+    for (const l of this.light) {
+      if (!el) l.remove()
+      else if (l.parentElement !== el) el.append(l)
+    }
+  }
+
+  /** The element the cursor's light plays on, while this widget is glass with highlights and in view. */
+  lightBox(): HTMLElement | null {
+    return this.lights && this.inView ? this.light[0] : null
   }
 
   private measure(): void {
@@ -199,6 +236,7 @@ export class WidgetHost {
       this.state('ready')
       this.handle = mod.mount(this.ctx) ?? null
       this.mounted = true
+      this.placeLight()
       this.measure()
     } catch (err) {
       this.crash(err)
@@ -346,8 +384,9 @@ export class WidgetHost {
     const styleChanged = JSON.stringify(next.style) !== JSON.stringify(this.inst.style)
     const approvalChanged = !!next.approved !== !!this.inst.approved
     const heldChanged = !!next.held !== !!this.inst.held
+    const glassChanged = JSON.stringify(next.glass) !== JSON.stringify(this.inst.glass)
     this.inst = next
-    if (styleChanged) this.applyStyle()
+    if (styleChanged || glassChanged) this.applyStyle()
     if (heldChanged) {
       void this.reload()
       return

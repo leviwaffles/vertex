@@ -1,7 +1,7 @@
 // Forms generated from a widget's settings schema. Every field type has one control; changes are
 // reported right away (the board previews them live) and values are validated against the schema
 // before they're saved.
-import { h } from '../../../common/dom'
+import { h, syncRange } from '../../../common/dom'
 import { icons } from '../../../common/icons'
 import { vx } from '../../../common/vx'
 import { coerceField, fieldVisible, type Field } from '@shared/widgets/schema'
@@ -52,7 +52,9 @@ export function sliderEl(value: number, min: number, max: number, step: number, 
   const input = h('input', { type: 'range', min: String(min), max: String(max), step: String(step), id, 'aria-label': label }) as HTMLInputElement
   input.value = String(value)
   const out = h('span.val', fmt(value))
+  syncRange(input)
   input.addEventListener('input', () => {
+    syncRange(input)
     out.textContent = fmt(Number(input.value))
     onInput(Number(input.value))
   })

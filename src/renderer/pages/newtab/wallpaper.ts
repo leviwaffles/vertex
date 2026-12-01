@@ -4,7 +4,8 @@
 import { BackgroundRenderer, imageFilterCss } from '../../common/background'
 import type { ResolvedTheme } from '@shared/theme'
 import type { BackgroundSettings } from '@shared/types'
-import { blurLevelSizes, coverRect, wallpaperMove, type WallpaperMove } from '@shared/wallpaper'
+import { LUMA } from '@shared/tokens'
+import { averageColor, blurLevelSizes, coverRect, wallpaperMove, type WallpaperMove } from '@shared/wallpaper'
 
 export interface BlurLevel {
   /** px of blur, one of BLUR_STOPS. */
@@ -29,6 +30,7 @@ export class Wallpaper {
   private key = ''
   private move: WallpaperMove = { mode: 'fixed', height: 0, factor: 0 }
   private version = 0
+  private tintKey = ''
   private levels: { version: number; made: Promise<BlurLevel[]> } | null = null
 
   constructor(
@@ -44,6 +46,7 @@ export class Wallpaper {
     const { bg, theme, reduce } = st
     this.renderer.reduceMotion = reduce
     this.resize()
+    if (st.glass) queueMicrotask(() => void this.autoTint())
     const key = JSON.stringify([bg, theme.accents.accents, theme.accents.bgMix, theme.tokens.background, theme.dark, reduce])
     if (key === this.key) return
     this.key = key
@@ -78,7 +81,10 @@ export class Wallpaper {
   }
 
   scroll(): void {
-    document.documentElement.style.setProperty('--bg-y', this.move.mode === 'parallax' ? `${-Math.round(scrollY * this.move.factor)}px` : '0px')
+    // On the two elements, not the root: a variable there would restyle the whole page on every frame.
+    const t = this.move.mode === 'parallax' ? `translate3d(0, ${-Math.round(scrollY * this.move.factor)}px, 0)` : ''
+    this.canvas.style.transform = t
+    this.image.style.transform = t
   }
 
   /** Where the wallpaper's top edge is in the window, and its size, in CSS px. */
@@ -118,6 +124,23 @@ export class Wallpaper {
     })
     performance.measure('wallpaper-blur', { start: t0, end: performance.now() })
     return out
+  }
+
+  /** The "Auto" tint: the wallpaper's average color, as --g-auto. */
+  private async autoTint(): Promise<void> {
+    if (this.tintKey === this.key) return
+    const key = (this.tintKey = this.key)
+    const { w, h } = this.geometry()
+    const cw = LUMA.sampleWidth
+    const c = new OffscreenCanvas(cw, Math.max(1, Math.round((cw * h) / Math.max(1, w))))
+    const ctx = c.getContext('2d', { willReadFrequently: true })!
+    try {
+      ;(await this.painter())(ctx, c.width, c.height)
+    } catch {
+      return // an image that doesn't load
+    }
+    if (key !== this.key) return
+    document.documentElement.style.setProperty('--g-auto', averageColor(ctx.getImageData(0, 0, c.width, c.height).data))
   }
 
   /** Draws the wallpaper as it looks on the page, opaque, into a context of any size. */

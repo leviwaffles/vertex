@@ -38,6 +38,13 @@ export const SCALE = { hover: 1.02, press: 0.98 } as const
 /** Lens shape. Shapes closer than `merge` px flow together. */
 export const LENS = { bevelMin: 13, bevelMax: 21, merge: 21, index: 1.5 } as const
 
+/** How far the cursor's light reaches: the glint, and the rim, px. */
+export const LIGHT = { near: 89, glint: 233, far: 377 } as const
+/** Colors behind the glass come through a little richer. */
+export const SATURATE = PHI
+/** How much theme surface is in the glass, percent: just enough to read on. */
+export const VEIL = { clear: 8, regular: 34, tinted: 21 } as const
+
 /** Text scheme switching by the wallpaper's luminance under an element (hysteresis). */
 export const LUMA = { up: 0.55, down: 0.45, sampleWidth: 89, sampleMs: 377, minContrast: 4.5 } as const
 
@@ -60,6 +67,9 @@ export function tokenVars(): Record<string, string> {
     ...px('dur', DURATION, 'ms'),
     ['--g-gutter', `${GRID_GUTTER}px`],
     ['--g-cell-aspect', String(CELL_ASPECT)],
+    ['--g-light', `${LIGHT.glint}px`],
+    ['--g-light-far', `${LIGHT.far}px`],
+    ['--g-saturate', String(SATURATE)],
     ['--g-focus-ring', `${FOCUS_RING}px`],
     ['--g-custom-dot', `${CUSTOM_DOT}px`],
     ['--g-hover-scale', String(SCALE.hover)],

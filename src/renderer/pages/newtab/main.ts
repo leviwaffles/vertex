@@ -14,13 +14,16 @@ import { BoardChrome } from './scroll'
 import { initPeek } from './peek'
 import { initOverlay, isOverlay } from './overlay'
 import { Wallpaper } from './wallpaper'
+import { GlassLight } from './runtime/light'
+import { tokenVars } from '@shared/tokens'
 
 const board = document.getElementById('board')!
 const dock = document.getElementById('dock')!
+const root = document.documentElement
 const wallpaper = new Wallpaper(document.getElementById('bg') as HTMLCanvasElement, document.getElementById('bg-image')!)
 // For the debug overlay and the off-screen checks.
 Object.assign(window, { vxWallpaper: wallpaper })
-const root = document.documentElement
+for (const [k, v] of Object.entries(tokenVars())) root.style.setProperty(k, v)
 
 let st: ThemeState
 let theme: ResolvedTheme
@@ -109,6 +112,7 @@ async function main(): Promise<void> {
       if (!rt) return
       paintBackground()
       rt.setTheme(s, t)
+      editor?.settingsChanged()
     },
     { workspace: true }
   )
@@ -120,6 +124,7 @@ async function main(): Promise<void> {
   const chrome = new BoardChrome(rt)
   chrome.onScroll.add(() => wallpaper.scroll())
   rt.onLayout.add(() => wallpaper.resize())
+  new GlassLight(rt, reduce)
   // The theme callback can't reach the board before it exists: hand it the first theme directly.
   setThemeAdjust(null)
   rt.setTheme(st, theme)
@@ -145,7 +150,10 @@ async function main(): Promise<void> {
   vx.on('boardOp', () => void runOps())
   void runOps()
   // Another new tab (or Settings) changed the boards: follow along.
-  vx.on('boards', (e) => rt?.setDoc(e.doc, e.rev))
+  vx.on('boards', (e) => {
+    rt?.setDoc(e.doc, e.rev)
+    editor?.settingsChanged()
+  })
   vx.on('wdata', (e) => rt?.hostFor(e.id)?.dataChanged(e.data))
   document.addEventListener('visibilitychange', async () => {
     if (document.hidden || !rt) return

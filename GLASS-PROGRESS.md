@@ -6,7 +6,7 @@ Read this first when resuming. The request is `LIQUID-GLASS.md`. One stage at a 
 | --- | --- |
 | 1 Tokens and settings model | done (2026-12-01) |
 | 2 Wallpaper layer | done (2026-12-01) |
-| 3 CSS fallback glass | not started |
+| 3 CSS fallback glass | done (2026-12-01) |
 | 4 WebGL2 GlassCompositor | not started |
 | 5 Liquid merging and motion | not started |
 | 6 Adaptive legibility | not started |
@@ -14,7 +14,7 @@ Read this first when resuming. The request is `LIQUID-GLASS.md`. One stage at a 
 
 ## Stage 1: done
 
-- `src/shared/tokens.ts`: every Fibonacci / φ number and glass constant. `tokenVars()` gives CSS its variables; nothing uses them until Stage 3.
+- `src/shared/tokens.ts`: every Fibonacci / φ number and glass constant. `tokenVars()` gives CSS its variables.
 - `src/shared/glass.ts`: settings, defaults, variant presets, validation, `effectiveGlass` (`{...global, ...overrides}`), hero refraction. Pure.
 - Global settings: `settings.newTab.glass`. Per widget: `WidgetInstance.glass`, overridden keys only, validated on every load, put and import.
 - Settings › New Tab › Glass: all nine controls from §5 plus an on/off switch, seven search entries (also in the command palette), and a note that nothing is drawn yet. "Reset this section" covers it.
@@ -33,6 +33,29 @@ Read this first when resuming. The request is `LIQUID-GLASS.md`. One stage at a 
 - Checks: lint, typecheck, 316 unit tests (15 new), build, e2e 9 of 9. Off-screen 41/41: every control, live changes, all seven picture types compared with the page itself (mean difference at most 0.6 of 255), parallax and cover at the bottom of a long board, 0 draws when still, no console errors. Light and dark screenshots.
 - Blur levels, 1344 × 814, including finishing the drawing: 14 to 27 ms; the first one in a fresh page 113 to 163 ms on a busy PC (warm-up), so **the very first is sometimes over the 144 ms target**. Not measured on a quiet PC or a 4K screen.
 
+## Stage 3: done
+
+- The four variants in CSS (`newtab/glass.css`): frost (`backdrop-filter` blur and φ saturation), tint, a thin veil of the theme surface, lit rim, glint, Solid as opaque cards. It's the only path for now, in every Performance mode.
+- Pure part in `src/shared/glass.ts` (`isGlass`, `glassStyle`); applied in `runtime/host.ts`. A Search widget's glass is its bar; every other widget's is its frame.
+- Which widgets: cards. Ghost and Outline ones stay bare, except search, clock and greeting (the proposal from Stage 1, not answered yet) and any widget given its own glass. Not inside groups and stacks (the container is the glass), in gallery previews, or on the board over a page.
+- Radii 34 / 21, padding 13, inner corners = radius less padding, unless the widget sets its own radius or padding.
+- Auto tint = the wallpaper's average color, followed live.
+- Cursor light (`runtime/light.ts`): rim and glint follow the cursor. Still with reduced motion; nothing runs while the cursor rests.
+- Per widget: right-click › Glass › Use page default / Custom…; popover with the same controls (no Performance), marks on the keys the widget sets, Reset to default, 5 px Accent 1 dot. Undo, Esc, click away, keyboard, live updates from other pages. The menu shows only while glass is on.
+- The search bar shows a 2 px Accent 1 ring when focused (§8).
+- Fixed on the way: sliders in the new tab's panels didn't fill up to the knob.
+- Checks: lint, typecheck, 321 unit tests (5 new), build, e2e 9 of 9, Stage 2's 41 of 41. Off-screen 46 of 46, including: with glass off again, every widget exactly as before; no console errors. Screenshots of every variant on an image in light and dark, Regular on shapes and gradient.
+- Scrolling 34 widgets with the cursor over them: 63 ms a frame at first, now 4 ms, the same as glass off (off-screen, this PC's GPU). The causes: variables set on the page and on each frame that restyled everything in them, and repainting every rim on every frame. **Not measured on integrated graphics or a visible window.**
+
+### Doesn't match the design intent yet
+
+- Lensing, chromatic edge, merging: not in the CSS path (Stages 4, 5). Refraction strength only makes the rim brighter here.
+- It is frosted glass with a lit rim, so "don't settle for ordinary frosted-glass cards" isn't met until Stage 4.
+- Nothing springs, lifts or stretches yet (Stage 5).
+- Text doesn't adapt (Stage 6): over a busy picture, secondary text and accent-colored text are hard to read, and **Clear in dark mode over a bright picture is barely readable**. A soft halo behind text (the existing Readability switch) is all there is.
+- "Performance" changes nothing yet; Windows transparency, battery and the focus ring everywhere are Stage 7.
+- While scrolling, only rims near the cursor follow the light; the rest catch up when scrolling stops.
+
 ## Where the prompt and Vertex differ
 
 Chosen to keep existing boards as they are.
@@ -47,13 +70,13 @@ Chosen to keep existing boards as they are.
 | "Same controls" per widget | | Performance is page-wide only: it picks the render path for the whole canvas. Default Balanced (not stated). |
 | Hero "one step stronger" | | +20 points (the gap between variants), at most 100. Search, clock, greeting. Only when the widget has no refraction of its own. |
 | Sizes 1×1…5×3, 1:1.618 cells, 13 px gutter | 12 columns, 60 px rows, 12 px gaps, free-form sizes and boards | Layout is untouched. The sizes are tokens, for use as optional presets. |
-| Radii 34 / 21 / 13 / 8 | `layout.radius`, per-widget and default radius | Proposed: glass uses the tokens unless a widget sets its own radius. Off: nothing changes. |
+| Radii 34 / 21 / 13 / 8 | `layout.radius`, per-widget and default radius | Glass uses the tokens unless the widget sets its own radius (the global default radius doesn't count). Off: nothing changes. |
 | Wallpaper, 0.618 parallax, always fixed | Backgrounds generated or image; per board fixed / scroll / parallax at 0.35 | "Theme background" is the generated background; gradient and solid are new kinds. 0.618 only while glass is on; boards set to Scrolls keep that. |
 | Text follows the wallpaper's luminance | `--w-ink`, `--w-ink-s` per theme | Proposed for Stage 6: set the same variables per widget, so widgets need no changes. |
 
 ## Open points for the user
 
-1. When glass is on, do Ghost and Outline widgets (your clock, search and greeting are Ghost) become glass? Proposed for Stage 3: yes for search, clock and greeting; others stay bare unless they have their own glass setting.
+1. Ghost and Outline widgets: built as proposed (only search, clock and greeting become glass). Still yours to change.
 2. Should new profiles start with glass on once it's drawn? Proposed: ask at Stage 3; existing profiles stay off.
 3. "1:1.618" could be a tall or a wide cell. The token reads it as width:height. It matters only for size presets.
 4. "My launcher themes": read as Vertex’s own themes and shapes. Say so if you mean themes from the Android launcher.
@@ -63,6 +86,4 @@ Found, not fixed: **a workspace’s own background is dropped whenever settings 
 
 ## Not there yet
 
-- Design intent §1: still no glass, so no lensing, highlights, motion, adaptive text or concentric corners. "The wallpaper is never glass" and the moving wallpaper hold.
-- No per-widget popover or accent dot: overrides work in the data but have no controls until Stage 3 ("per-widget overrides end to end").
 - An older Vertex opening a newer profile drops the glass settings and overrides when it saves.

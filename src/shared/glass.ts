@@ -1,13 +1,27 @@
 // Liquid Glass settings: one global set (settings.newTab.glass) plus per-widget overrides stored on the
 // widget (WidgetInstance.glass). Overrides hold only the keys the widget changes, so
 // effective = { ...global, ...overrides }. Pure; no drawing here.
-import { BLUR_STOPS, TINT_STRENGTHS, nearest, type BlurStop, type TintStrength } from './tokens'
+import { BLUR_STOPS, RADIUS, SPACE, TINT_STRENGTHS, VEIL, nearest, type BlurStop, type TintStrength } from './tokens'
 
 export const GLASS_VARIANTS = ['clear', 'regular', 'tinted', 'solid'] as const
 export type GlassVariant = (typeof GLASS_VARIANTS)[number]
 
 export const GLASS_TINTS = ['none', 'accent1', 'accent2', 'accent3', 'auto'] as const
 export type GlassTint = (typeof GLASS_TINTS)[number]
+
+export const GLASS_VARIANT_LABELS: { value: GlassVariant; label: string }[] = [
+  { value: 'clear', label: 'Clear' },
+  { value: 'regular', label: 'Regular' },
+  { value: 'tinted', label: 'Tinted' },
+  { value: 'solid', label: 'Solid' }
+]
+export const GLASS_TINT_LABELS: { value: GlassTint; label: string }[] = [
+  { value: 'none', label: 'None' },
+  { value: 'accent1', label: 'Accent 1' },
+  { value: 'accent2', label: 'Accent 2' },
+  { value: 'accent3', label: 'Accent 3' },
+  { value: 'auto', label: 'Auto' }
+]
 
 export const GLASS_PERFORMANCE = ['full', 'balanced', 'saver'] as const
 export type GlassPerformance = (typeof GLASS_PERFORMANCE)[number]
@@ -113,4 +127,51 @@ export function refractionFor(type: string, global: GlassSettings, overrides?: G
   if (g.variant === 'solid') return 0
   if (!HERO_TYPES.includes(type) || overrides?.refraction !== undefined || g.refraction === 0) return g.refraction
   return Math.min(100, g.refraction + REFRACTION_STEP)
+}
+
+// ---------------- how one widget looks ----------------
+/** What of a widget decides its glass (a WidgetInstance fits). */
+export interface GlassSubject {
+  type: string
+  glass?: GlassOverrides
+  style: { surface?: string; radius?: number; padding?: number }
+}
+
+/**
+ * Is this widget glass? Cards are. Widgets drawn straight on the wallpaper (Ghost, Outline) stay that way,
+ * except the hero widgets and those given their own glass.
+ */
+export function isGlass(w: GlassSubject, defaultSurface: string): boolean {
+  const surface = w.style.surface ?? defaultSurface
+  return HERO_TYPES.includes(w.type) || !!w.glass || (surface !== 'ghost' && surface !== 'outline')
+}
+
+export interface GlassLookStyle {
+  settings: GlassSettings
+  cls: string[]
+  vars: Record<string, string>
+}
+
+/** Classes and CSS variables of a glass widget; null when it isn't glass. */
+export function glassStyle(w: GlassSubject, global: GlassSettings, defaultSurface: string): GlassLookStyle | null {
+  if (!global.enabled || !isGlass(w, defaultSurface)) return null
+  const g = effectiveGlass(global, w.glass)
+  const surface = w.style.surface ?? defaultSurface
+  const bare = surface === 'ghost' || surface === 'outline'
+  const cls = ['glass', `glass-${g.variant}`]
+  if (w.glass) cls.push('glass-custom')
+  const tint = g.tint === 'none' ? 'transparent' : g.tint === 'auto' ? 'var(--g-auto, transparent)' : `var(--accent-${g.tint.slice(-1)})`
+  return {
+    settings: g,
+    cls,
+    vars: {
+      '--w-radius': `${w.style.radius ?? (HERO_TYPES.includes(w.type) ? RADIUS.hero : RADIUS.widget)}px`,
+      // A bare widget's padding was chosen for having no edges.
+      '--w-pad': `${bare ? Math.max(SPACE.m, w.style.padding ?? 0) : (w.style.padding ?? SPACE.m)}px`,
+      '--gl-blur': `${g.blur}px`,
+      '--gl-tint': `color-mix(in srgb, ${tint} ${g.tintStrength}%, transparent)`,
+      '--gl-veil': g.variant === 'solid' ? '100%' : `${VEIL[g.variant]}%`,
+      '--gl-lens': String(refractionFor(w.type, global, w.glass) / 100)
+    }
+  }
 }

@@ -1,32 +1,17 @@
 // Settings › New Tab › Glass: the page-wide Liquid Glass settings.
 import { h, syncRange } from '../../common/dom'
-import { variantPatch, type GlassSettings, type GlassTint, type GlassVariant } from '@shared/glass'
+import { GLASS_TINT_LABELS, GLASS_VARIANT_LABELS, variantPatch, type GlassSettings } from '@shared/glass'
 import { BLUR_STOPS, SPACE, TINT_STRENGTHS } from '@shared/tokens'
 import { ctx, group, row, segmented, set, setLive, slider, toggle } from './controls'
 
 const P = 'newTab.glass'
-
-const VARIANTS: { value: GlassVariant; label: string }[] = [
-  { value: 'clear', label: 'Clear' },
-  { value: 'regular', label: 'Regular' },
-  { value: 'tinted', label: 'Tinted' },
-  { value: 'solid', label: 'Solid' }
-]
-
-const TINTS: { value: GlassTint; label: string }[] = [
-  { value: 'none', label: 'None' },
-  { value: 'accent1', label: 'Accent 1' },
-  { value: 'accent2', label: 'Accent 2' },
-  { value: 'accent3', label: 'Accent 3' },
-  { value: 'auto', label: 'Auto' }
-]
 
 /** Picking a variant also sets its blur, refraction and tint strength, in one write. */
 function variantPicker(g: GlassSettings): HTMLElement {
   return h(
     'div.seg',
     { role: 'radiogroup' },
-    ...VARIANTS.map((o) =>
+    ...GLASS_VARIANT_LABELS.map((o) =>
       h(`button${o.value === g.variant ? '.on' : ''}`, { role: 'radio', 'aria-checked': String(o.value === g.variant), onclick: () => void set(P, { ...ctx.settings.newTab.glass, ...variantPatch(o.value, ctx.settings.newTab.glass.tint) }) }, o.label)
     )
   )
@@ -34,7 +19,7 @@ function variantPicker(g: GlassSettings): HTMLElement {
 
 /** The tint choices, with a dot of color on the accents. */
 function tintPicker(): HTMLElement {
-  const el = segmented(`${P}.tint`, TINTS)
+  const el = segmented(`${P}.tint`, GLASS_TINT_LABELS)
   for (const n of [1, 2, 3]) el.children[n].prepend(h('i', { style: `display:inline-block;width:${SPACE.s}px;height:${SPACE.s}px;margin-right:${SPACE.s}px;border-radius:50%;background:var(--accent-${n})` }))
   return el
 }
@@ -85,8 +70,8 @@ export function glassGroup(): HTMLElement {
   return group(
     'Glass',
     'glass',
-    h('p.note', 'Liquid Glass can be set up here, but Vertex doesn’t draw it yet. For now, turning it on only makes the wallpaper drift behind the widgets on boards that scroll.'),
-    named('Liquid Glass', toggle(`${P}.enabled`), { help: 'Off: widgets keep their own surface styles.' }),
+    h('p.note', 'Glass is drawn the simple way for now: frost, tint and light. Refraction, the chromatic edge and merging come later. Right-click a widget for its own glass.'),
+    named('Liquid Glass', toggle(`${P}.enabled`), { help: 'Off: widgets keep their own surface styles. Ghost and Outline widgets stay as they are, except search, clock and greeting.' }),
     named('Variant', variantPicker(g), { key: 'glass-variant', help: solid ? 'Solid turns the glass off: opaque cards in the theme’s surface color.' : 'Sets blur, refraction and tint strength. Change them below.' }),
     ...details
   )
