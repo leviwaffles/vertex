@@ -450,7 +450,7 @@ export const PERMISSIONS: Record<ApiMethod, SenderKind[]> = {
   'import.sources': ['settings'],
   'import.run': ['settings'],
   'defaultBrowser.open': ['settings', 'about'],
-  'updates.status': ['settings', 'about'],
+  'updates.status': ['settings', 'about', 'chrome'],
   'updates.check': ['settings', 'about'],
   'updates.install': ['settings', 'about', 'chrome'],
   'privacy.clear': ['settings'],
