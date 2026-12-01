@@ -11,6 +11,7 @@ import type { SystemInfo } from '@shared/ipc'
 import { ctx, confirmDlg, toast } from './controls'
 import { LivePreview } from './preview'
 import * as S from './sections'
+import { bible } from './bible'
 
 const app = document.getElementById('app')!
 const PREVIEW_SECTIONS = new Set<SectionId>(['appearance', 'accents', 'background', 'layout'])
@@ -54,6 +55,7 @@ const NAV_ICONS: Partial<Record<SectionId, string>> = {
   layout: icons.grid,
   workspaces: icons.layers,
   newtab: icons.plus,
+  bible: icons.book,
   privacy: icons.shield,
   passwords: icons.key,
   ai: icons.sparkle,
@@ -105,6 +107,8 @@ function build(): HTMLElement {
       return S.workspaces()
     case 'newtab':
       return S.newtab()
+    case 'bible':
+      return bible()
     case 'privacy':
       return S.privacy()
     case 'passwords':

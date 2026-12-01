@@ -13,7 +13,7 @@ A minimal, deeply customizable desktop browser for Windows, built on Electron. *
 - **Extensions**: install Chrome Web Store extensions (Manifest V3) with a Vertex prompt that lists what each can access; toolbar buttons, popups and right-click items work. See [Extensions](#extensions).
 - **Protection**: dangerous-site warnings from public phishing and malware lists, optional approval for each download.
 
-UI typeface: IBM Plex Mono (bundled, SIL OFL 1.1).
+UI typeface: IBM Plex Mono; optional scripture typeface: IBM Plex Serif (both bundled, SIL OFL 1.1).
 
 ---
 
@@ -248,7 +248,7 @@ build/           icon.ico, installer.nsh
 tests/           unit (Vitest), e2e (Playwright, off-screen)
 ```
 
-Data lives in `%APPDATA%\Vertex`: `settings.json`, `bookmarks.json`, `session.json`, `downloads.json`, `history.sqlite`, `logins.json` (encrypted), `ai-key.bin` (encrypted), `threat-lists.json`, `Extensions/` and `extensions.json` (approved access), `backgrounds/`, `boards.json`, `widget-data/`, `widget-secrets.json` (encrypted), `widget-permissions.json`.
+Data lives in `%APPDATA%\Vertex`: `settings.json`, `bookmarks.json`, `session.json`, `downloads.json`, `history.sqlite`, `logins.json` (encrypted), `ai-key.bin` (encrypted), `threat-lists.json`, `Extensions/` and `extensions.json` (approved access), `backgrounds/`, `boards.json`, `widget-data/`, `bible-user.json` (your Bible data) and `bible-index.sqlite`, `widget-secrets.json` (encrypted), `widget-permissions.json`.
 
 ### Adding things
 

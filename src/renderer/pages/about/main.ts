@@ -29,7 +29,7 @@ async function main(): Promise<void> {
       h('p.tag.muted', 'The point where lines meet.'),
       h('div.card.versions', row('Version', info.appVersion), row('Electron', info.versions.electron), row('Chromium', info.versions.chrome), row('Node.js', info.versions.node), row('V8', info.versions.v8), row('Platform', info.platform)),
       upd,
-      h('p.muted.small', 'Interface typeface: IBM Plex Mono, licensed under the SIL Open Font License 1.1. ', h('a', { href: '/fonts/OFL.txt' }, 'Read license'), '.'),
+      h('p.muted.small', 'Interface typeface: IBM Plex Mono, licensed under the SIL Open Font License 1.1. ', h('a', { href: '/fonts/OFL.txt' }, 'Read license'), '. Optional scripture typeface: IBM Plex Serif, same license. ', h('a', { href: '/fonts/OFL-IBMPlexSerif.txt' }, 'Read license'), '.'),
       h('p.muted.small', 'Ad and tracker blocking by Ghostery’s open-source filter engine (MPL-2.0). Built on Electron and Chromium.')
     )
   )

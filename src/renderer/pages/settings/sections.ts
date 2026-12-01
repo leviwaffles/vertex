@@ -1789,6 +1789,7 @@ export const SECTION_RESET: Record<string, string[]> = {
   layout: ['layout', 'icons'],
   workspaces: ['workspaces', 'activeWorkspaceId'],
   newtab: ['newTab'],
+  bible: ['bible'],
   privacy: ['privacy'],
   search: ['search'],
   shortcuts: ['shortcuts'],

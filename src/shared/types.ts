@@ -210,6 +210,8 @@ export interface Settings {
     /** Windows notifications from widgets, by kind. */
     notify: { timers: boolean; pomodoro: boolean; deadlines: boolean }
   }
+  /** Settings › Bible. */
+  bible: import('./bible/settings').BibleSettings
   search: {
     engine: SearchEngineId
     customUrl: string

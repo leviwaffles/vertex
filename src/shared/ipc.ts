@@ -1,5 +1,7 @@
 // The typed IPC contract between main and every trusted surface.
 // Each method lists which senders may call it; main rejects everything else.
+import type { BibleChapter, BibleInfo, TranslationId } from './bible/types'
+import type { BibleCounts, BibleKind } from './bible/userdata'
 import type {
   AiCapture,
   AiContext,
@@ -270,6 +272,15 @@ export interface Api {
   'wsecret.names': [[instanceId: string], { names: string[]; encryption: boolean }]
   wsys: [[instanceId: string, op: WsysOp, args?: unknown[]], unknown]
   'geo.search': [[query: string], GeoPlace[]]
+  // Bible: texts and settings page; your own data (null / refused in private windows)
+  'bible.info': [[], BibleInfo]
+  'bible.chapter': [[translation: TranslationId, book: string, chapter: number], BibleChapter]
+  'bible.counts': [[], BibleCounts | null]
+  'bible.export': [[], boolean]
+  'bible.importPick': [[], { token: string; counts: BibleCounts; skipped: number } | null]
+  'bible.importApply': [[token: string, how: 'merge' | 'replace'], string]
+  'bible.leaving': [[instanceIds: string[]], string]
+  'bible.dropWith': [[instanceIds: string[]], void]
   'reading.list': [[], ReadingItem[]]
   'reading.add': [[url: string, title: string], ReadingItem | null]
   'reading.remove': [[id: string], void]
@@ -335,6 +346,8 @@ export type WsysOp =
   | 'bible.info'
   | 'bible.chapter'
   | 'bible.search'
+  | 'bible.data'
+  | 'bible.edit'
 
 /** A place from city search (Open-Meteo geocoding). */
 export interface GeoPlace {
@@ -512,6 +525,14 @@ export const PERMISSIONS: Record<ApiMethod, SenderKind[]> = {
   'wsecret.names': ['newtab'],
   wsys: ['newtab'],
   'geo.search': ['settings', 'newtab'],
+  'bible.info': ['settings'],
+  'bible.chapter': ['settings'],
+  'bible.counts': ['settings'],
+  'bible.export': ['settings'],
+  'bible.importPick': ['settings'],
+  'bible.importApply': ['settings'],
+  'bible.leaving': ['newtab'],
+  'bible.dropWith': ['newtab'],
   'reading.list': ['newtab'],
   'reading.add': ['newtab'],
   'reading.remove': ['newtab'],
@@ -557,6 +578,8 @@ export interface Events {
   boardOp: null
   /** The reading list changed (saved from a page menu, the palette or a widget). */
   reading: ReadingItem[]
+  /** Your Bible data changed (which kinds only; read it again). */
+  bibleData: { kinds: BibleKind[] }
 }
 export type EventName = keyof Events
 

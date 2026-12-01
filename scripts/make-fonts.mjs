@@ -1,4 +1,4 @@
-// Converts the bundled IBM Plex Mono TTFs (resources/) to woff2 in src/renderer/public/fonts.
+// Converts the bundled IBM Plex TTFs (resources/) to woff2 in src/renderer/public/fonts.
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -15,7 +15,11 @@ const map = {
   'ibmplexmono_italic.ttf': 'IBMPlexMono-Italic.woff2',
   'ibmplexmono_medium.ttf': 'IBMPlexMono-Medium.woff2',
   'ibmplexmono_semibold.ttf': 'IBMPlexMono-SemiBold.woff2',
-  'ibmplexmono_bold.ttf': 'IBMPlexMono-Bold.woff2'
+  'ibmplexmono_bold.ttf': 'IBMPlexMono-Bold.woff2',
+  // Scripture text only (Settings › Bible).
+  'ibmplexserif_regular.ttf': 'IBMPlexSerif-Regular.woff2',
+  'ibmplexserif_italic.ttf': 'IBMPlexSerif-Italic.woff2',
+  'ibmplexserif_semibold.ttf': 'IBMPlexSerif-SemiBold.woff2'
 }
 
 for (const [from, to] of Object.entries(map)) {
@@ -26,3 +30,4 @@ for (const [from, to] of Object.entries(map)) {
   console.log('font', to, (woff2.length / 1024).toFixed(0) + ' KB')
 }
 fs.copyFileSync(path.join(src, 'OFL-IBMPlexMono.txt'), path.join(out, 'OFL.txt'))
+fs.copyFileSync(path.join(src, 'OFL-IBMPlexSerif.txt'), path.join(out, 'OFL-IBMPlexSerif.txt'))
