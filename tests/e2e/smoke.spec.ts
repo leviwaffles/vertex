@@ -79,3 +79,27 @@ test('browse, customize, restart', async () => {
   await expect(chrome2.locator('.tab.sleeping')).toHaveCount(1)
   await closeApp(app)
 })
+
+test('switching workspaces animates and lands where you went', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vertex-e2e-ws-'))
+  const app = await electron.launch({ args: [root, '--vxtest'], cwd: root, env: { ...process.env, VERTEX_PROFILE: dir, VERTEX_TEST_OFFSCREEN: '1' } })
+  try {
+    const chrome = await chromePage(app)
+    await chrome.waitForSelector('.titlebar')
+    await chrome.evaluate(async () => {
+      const s = (await window.vertex!.invoke('settings.get')) as { workspaces: unknown[] }
+      await window.vertex!.invoke('settings.set', 'workspaces', [...s.workspaces, { id: 'w2', name: 'Work', pinned: [], isolated: false }])
+    })
+    await chrome.evaluate(() => window.vertex!.invoke('action.run', 'open.settings'))
+    await expect.poll(async () => (await urls(app)).some((u) => u.startsWith('vertex://settings'))).toBe(true)
+    // The page on top during the switch is the captured old page; afterwards it's hidden again.
+    const fxVisible = () => app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows()[0].contentView.children.some((v) => v.getVisible?.() && (v as Electron.WebContentsView).webContents?.getURL().startsWith('data:')))
+    const ids = ['w2', 'default', 'w2']
+    for (const id of ids) await chrome.evaluate((i) => window.vertex!.invoke('action.run', 'workspace.switch', i), id)
+    await expect.poll(async () => ((await chrome.evaluate(() => window.vertex!.invoke('window.state'))) as { workspaceId: string }).workspaceId).toBe('w2')
+    await expect.poll(fxVisible).toBe(false)
+  } finally {
+    await closeApp(app)
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 })
+  }
+})
