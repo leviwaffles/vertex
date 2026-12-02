@@ -66,6 +66,9 @@ html, body { height: 100%; overflow: hidden; user-select: none; background: var(
 .tab.sleeping .favicon, .tab.sleeping .title { opacity: .55; }
 .tab .spinner { width: 16px; height: 16px; display: grid; place-items: center; flex: none; }
 .tab .spinner::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--a-progress); animation: vx-pulse 900ms var(--ease) infinite alternate; }
+/* Switching workspace: the tabs slide in from the side you're heading to (the page does too, in main). */
+@keyframes vx-ws-in { from { transform: translateX(calc(var(--ws-dir, 1) * 21px)); opacity: 0; } }
+.ws-in .tabs, .ws-in .sidebar .vtabs, .ws-in .sidebar .pinned-grid { animation: vx-ws-in calc(var(--dur) * 1.8) var(--ease) both; }
 @keyframes vx-pulse { from { transform: scale(.6); opacity: .5 } to { transform: scale(1.25); opacity: 1 } }
 .tab.drop-before::before, .vtab.drop-before::before { content: ''; position: absolute; left: -2px; top: 6px; bottom: 4px; width: 2px; background: var(--a-focus); border-radius: 2px; }
 .tab.grouped { box-shadow: inset 0 -2px 0 var(--group-color); }
