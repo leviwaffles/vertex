@@ -127,7 +127,7 @@ export class WidgetHost {
   applyStyle(): void {
     const defaults = this.rt.styleDefaults()
     // Members sit on their container's glass; previews and the board over a page have no wallpaper behind them.
-    const glass = this.parent || this.preview || isOverlay ? null : glassStyle(this.inst, this.rt.settings().newTab.glass, defaults.surface)
+    const glass = this.parent || this.preview || isOverlay ? null : glassStyle(this.inst, this.rt.glass(), defaults.surface)
     const { cls, vars } = styleOf(glass ? { ...this.inst.style, surface: 'glass' } : this.inst.style, defaults)
     const all = { ...vars, ...glass?.vars }
     const classes = glass ? [...cls.filter((c) => !c.startsWith('surface-')), ...glass.cls] : cls

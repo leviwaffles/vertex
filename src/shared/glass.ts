@@ -49,6 +49,10 @@ export interface GlassSettings extends GlassLook {
   enabled: boolean
   /** The whole page's render path, so never per widget. */
   performance: GlassPerformance
+  /** Glass even when Windows' "Transparency effects" are off. */
+  ignoreTransparency: boolean
+  /** Not stored: why the system made it simpler right now (systemGlass). */
+  forced?: 'transparency'
 }
 
 export type GlassOverrides = Partial<GlassLook>
@@ -69,7 +73,8 @@ export const GLASS_DEFAULTS: GlassSettings = {
   chromatic: true,
   highlights: true,
   merging: true,
-  performance: 'balanced'
+  performance: 'balanced',
+  ignoreTransparency: false
 }
 
 /** The gap between two variants' refraction: "one step stronger" for hero elements. */
@@ -102,13 +107,36 @@ export function cleanGlass(v: unknown): GlassSettings {
     ...GLASS_DEFAULTS,
     ...cleanGlassOverrides(src),
     enabled: typeof src.enabled === 'boolean' ? src.enabled : GLASS_DEFAULTS.enabled,
+    ignoreTransparency: typeof src.ignoreTransparency === 'boolean' ? src.ignoreTransparency : GLASS_DEFAULTS.ignoreTransparency,
     performance: GLASS_PERFORMANCE.includes(src.performance as GlassPerformance) ? (src.performance as GlassPerformance) : GLASS_DEFAULTS.performance
   }
 }
 
-/** A widget's settings: the page's, with its own on top. */
+/** A widget's settings: the page's, with its own on top. What the system forces wins over both. */
 export function effectiveGlass(global: GlassSettings, overrides?: GlassOverrides): GlassSettings {
-  return { ...global, ...overrides }
+  return global.forced ? { ...global, ...overrides, variant: 'solid' } : { ...global, ...overrides }
+}
+
+export interface GlassSystem {
+  reduceTransparency?: boolean
+  onBattery?: boolean
+}
+
+/**
+ * The glass the page draws now (§8): Windows' transparency effects off makes it Solid (unless you said to
+ * keep it), and Balanced on battery takes the simple CSS path. Your settings stay as they are.
+ */
+export function systemGlass(g: GlassSettings, sys: GlassSystem): GlassSettings {
+  if (!g.enabled) return g
+  let out = g
+  if (sys.reduceTransparency && !g.ignoreTransparency) out = { ...out, variant: 'solid', forced: 'transparency' }
+  if (sys.onBattery && g.performance === 'balanced') out = { ...out, performance: 'saver' }
+  return out
+}
+
+/** Balanced or Battery saver on battery: the animated wallpaper rests too. */
+export function pauseWallpaper(g: GlassSettings, sys: GlassSystem): boolean {
+  return g.enabled && !!sys.onBattery && g.performance !== 'full'
 }
 
 /**

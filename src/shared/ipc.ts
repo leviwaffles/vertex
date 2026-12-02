@@ -93,6 +93,9 @@ export interface PaletteItem {
 export interface SystemInfo {
   systemDark: boolean
   reduceMotion: boolean
+  /** Windows "Transparency effects" are off. */
+  reduceTransparency?: boolean
+  onBattery?: boolean
   appVersion: string
   versions: { electron: string; chrome: string; node: string; v8: string }
   platform: string
@@ -537,7 +540,7 @@ export const PERMISSIONS: Record<ApiMethod, SenderKind[]> = {
 /** Events pushed from main. */
 export interface Events {
   settings: Settings
-  system: { systemDark: boolean; reduceMotion: boolean }
+  system: { systemDark: boolean; reduceMotion: boolean; reduceTransparency?: boolean; onBattery?: boolean }
   window: WindowState
   overlay: OverlayRequest
   downloads: DownloadItemState[]

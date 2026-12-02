@@ -139,7 +139,7 @@ export class GlassCompositor {
 
   private sync(): void {
     this.needSync = false
-    const g = this.rt.settings().newTab.glass
+    const g = this.rt.glass()
     const list = wantsLens(g) && !this.dead ? this.candidates() : []
     const els = new Set(list.map((c) => c.el))
     for (const el of this.watched) if (!els.has(el)) this.ro.unobserve(el)
@@ -214,7 +214,7 @@ export class GlassCompositor {
   private paint(): void {
     if (!this.shapes.length) {
       // Nothing to draw: battery saver, glass off, only Solid, or no glass in view.
-      if (this.lensed.size || this.stats.path === 'webgl') this.off(wantsLens(this.rt.settings().newTab.glass))
+      if (this.lensed.size || this.stats.path === 'webgl') this.off(wantsLens(this.rt.glass()))
       return
     }
     if (!this.start()) return this.off()

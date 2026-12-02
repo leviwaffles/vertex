@@ -5,7 +5,7 @@ import { vx } from './vx'
 
 export interface ThemeState {
   settings: Settings
-  system: { systemDark: boolean; reduceMotion: boolean }
+  system: { systemDark: boolean; reduceMotion: boolean; reduceTransparency?: boolean; onBattery?: boolean }
   workspaceId?: string
 }
 
@@ -64,7 +64,7 @@ export function setThemeAdjust(fn: ((s: Settings) => Settings) | null): void {
 export async function bootTheme(onChange?: (st: ThemeState, theme: ResolvedTheme) => void, opts: { workspace?: boolean } = {}): Promise<ThemeState> {
   const [settings, info] = await Promise.all([vx.invoke('settings.get'), vx.invoke('system.info')])
   const ctx = opts.workspace ? await vx.invoke('page.context').catch(() => null) : null
-  const st: ThemeState = { settings, system: { systemDark: info.systemDark, reduceMotion: info.reduceMotion }, workspaceId: ctx?.workspaceId }
+  const st: ThemeState = { settings, system: { systemDark: info.systemDark, reduceMotion: info.reduceMotion, reduceTransparency: info.reduceTransparency, onBattery: info.onBattery }, workspaceId: ctx?.workspaceId }
   const run = () => {
     const t = applyTheme(adjust ? { ...st, settings: adjust(st.settings) } : st)
     onChange?.(st, t)

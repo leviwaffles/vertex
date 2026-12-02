@@ -43,7 +43,7 @@ export class GlassLight {
 
   private request(all = true): void {
     this.all ||= all
-    if (this.frame || !this.rt.settings().newTab.glass.enabled) return
+    if (this.frame || !this.rt.glass().enabled) return
     this.frame = requestAnimationFrame(() => {
       this.frame = 0
       const full = this.all

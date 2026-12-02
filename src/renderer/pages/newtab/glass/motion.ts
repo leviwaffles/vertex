@@ -67,7 +67,7 @@ export class Motion {
   }
 
   private on(): boolean {
-    return this.rt.settings().newTab.glass.enabled
+    return this.rt.glass().enabled
   }
 
   private set(which: 'hovered' | 'pressed' | 'focused', h: WidgetHost | null): void {

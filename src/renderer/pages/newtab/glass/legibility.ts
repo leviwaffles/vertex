@@ -60,7 +60,7 @@ export class Legibility {
     const key = `${scrollY} ${this.wallpaper.version} ${innerWidth} ${innerHeight}`
     if (!force && key === this.last) return false
     this.last = key
-    const g = this.rt.settings().newTab.glass
+    const g = this.rt.glass()
     const own = this.rt.theme()
     const ownScheme: Scheme = own.dark ? 'light-text' : 'dark-text'
     const wall = this.wallpaper.geometry()
