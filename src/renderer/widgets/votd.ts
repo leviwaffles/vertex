@@ -14,6 +14,9 @@ import {
   chapterOf,
   crossfade,
   fitScale,
+  onReaders,
+  openInReader,
+  readerAvailable,
   readingOf,
   refText,
   scriptureVars,
@@ -51,7 +54,8 @@ export function mount(ctx: WidgetContext): WidgetHandle {
   const copyBtn = btn('Copy', icons.copy, () => void copy())
   const saveBtn = btn('Save to My Verses', icons.bookmark, () => void toggleSave())
   const nextBtn = btn('Next verse', icons.forward, () => void step())
-  const acts = h('div.bv-acts', copyBtn, saveBtn, nextBtn)
+  const openBtn = btn('Open in Passage Reader', icons.book, () => span && openInReader(span))
+  const acts = h('div.bv-acts', copyBtn, saveBtn, openBtn, nextBtn)
   const foot = h('figcaption.bv-foot', h('span.bv-cite', chip, trans), note, acts)
   const root = h('figure.bvotd', box, foot, live)
   scriptureVars(root)
@@ -109,6 +113,7 @@ export function mount(ctx: WidgetContext): WidgetHandle {
     note.textContent = s().source === 'saved' && !fromSaved && !ctx.private ? 'No saved verses yet' : ''
     const isSaved = !!savedEntry()
     saveBtn.hidden = ctx.private || ctx.preview
+    openBtn.hidden = ctx.preview || !readerAvailable()
     saveBtn.innerHTML = isSaved ? icons.check : icons.bookmark
     saveBtn.title = isSaved ? 'Saved. Click to remove from My Verses' : 'Save to My Verses'
     saveBtn.setAttribute('aria-label', saveBtn.title)
@@ -254,6 +259,8 @@ export function mount(ctx: WidgetContext): WidgetHandle {
       })
     )
   }
+  // Open shows only while a Passage Reader is on this board.
+  off.push(onReaders(() => (openBtn.hidden = ctx.preview || !readerAvailable())))
   // A new day at local midnight (checked each minute, and right away when the tab is shown again).
   off.push(
     ctx.every(60_000, () => shownDay >= 0 && today() !== shownDay && void show(true), { align: 'minute' })

@@ -508,3 +508,48 @@ test('Verse of the Day and Scripture Search: the day’s verse, Next, Save, a re
   await expect.poll(() => nt.evaluate(() => location.hash)).toBe('')
   expect(errors).toEqual([])
 })
+
+test('Passage Reader: select, highlight, note in the margin, picker, parallel with the WEB’s Romans doxology, its place after a reload, Open from Verse of the Day', async () => {
+  const { nt } = s
+  const errors: string[] = []
+  nt.on('pageerror', (e) => errors.push(e.message))
+  const at = (id: string, type: string, x: number, y: number, w: number, h: number) => ({ id, type, rect: { x, y, w, h }, z: 1, settings: {}, style: {} })
+  await nt.evaluate(async (ws) => {
+    const b = ((await window.vertex!.invoke('board.doc')) as { doc: BoardsDoc }).doc.boards[0]
+    await window.vertex!.invoke('board.put', { ...b, widgets: ws } as never)
+  }, [at('r', 'reader', 0, 0, 7, 6), at('v', 'votd', 7, 0, 3, 2)])
+  const r = nt.locator('section.w[data-id=r]')
+  const data = () => nt.evaluate(() => window.vertex!.invoke('wsys', 'r', 'bible.data' as never, [])) as Promise<{ highlights: Record<string, { accent: number }>; notes: { ref: string; end?: number; text: string }[] }>
+  await expect(r.locator('.rd-place')).toHaveText('John 1')
+  await r.locator('.rv[data-n="3"]').first().click()
+  await r.locator('.rv[data-n="4"]').first().click({ modifiers: ['Shift'] })
+  await expect(r.locator('.rd-sellabel')).toHaveText('John 1:3–4')
+  await r.getByRole('button', { name: 'Highlight in accent 3' }).click()
+  await expect.poll(async () => Object.keys((await data()).highlights)).toEqual(['John.1.3', 'John.1.4'])
+  await expect(r.locator('.rv.hl3')).toHaveCount(2)
+  await r.getByRole('button', { name: 'Note', exact: true }).click()
+  await r.locator('.rd-notearea').fill('All things through Him')
+  await r.locator('.rd-notearea').press('Control+Enter')
+  await expect(r.locator('.rd-note')).toContainText('All things through Him')
+  expect((await data()).notes).toMatchObject([{ ref: 'John.1.3', end: 4, text: 'All things through Him' }])
+
+  await r.locator('.rd-place').click()
+  await r.locator('.rd-go').fill('rom 14')
+  await r.locator('.rd-go').press('Enter')
+  await expect(r.locator('.rd-place')).toHaveText('Romans 14')
+  await r.locator('select[aria-label=Translation]').selectOption('web')
+  await r.getByRole('button', { name: /^Parallel/ }).click()
+  await r.locator('select[aria-label="Second translation"]').selectOption('kjv')
+  await expect(r.locator('.rd-row')).toHaveCount(26)
+  await expect(r.locator('.rd-row').nth(23).locator('.rv').nth(1)).toContainText('Now to him that is of power')
+  await nt.waitForTimeout(800)
+  await nt.reload()
+  await expect(r.locator('.rd-place')).toHaveText('Romans 14')
+  await expect(r.locator('.rd-row')).toHaveCount(26)
+
+  const v = nt.locator('section.w[data-id=v]')
+  await v.hover()
+  await v.getByRole('button', { name: 'Open in Passage Reader' }).click()
+  await expect(r.locator('.rd-sellabel')).toHaveText((await v.locator('.bv-foot .bv-ref').textContent())!)
+  expect(errors).toEqual([])
+})
