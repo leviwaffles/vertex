@@ -6,13 +6,17 @@
 // The canvas scrolls with the page, a little taller than the window, so the glass can never lag behind the
 // text on it; only what's seen through the glass is redrawn while scrolling. The wallpaper stays in its own
 // elements: nothing outside the glass is drawn here.
-import { BLUR_STOPS, LIGHT, MAX_DPR, VEIL } from '@shared/tokens'
+import { BLUR_STOPS, DURATION, LENS, LIGHT, MAX_DPR, VEIL } from '@shared/tokens'
 import { refractionFor } from '@shared/glass'
-import { canvasWindow, onTop, wantsLens, type LensShape } from '@shared/lens'
+import { canvasWindow, mergeNeighbors, onTop, wantsLens, type LensShape } from '@shared/lens'
 import type { WidgetHost } from '../runtime/host'
 import type { Runtime } from '../runtime/runtime'
 import type { Wallpaper } from '../wallpaper'
 import { GlassGL, rgb01 } from './gl'
+import { Motion } from './motion'
+
+/** More widgets than this added or removed at once (another board, clean mode) just appear. */
+const MAX_DROPLETS = 3
 
 /** A context that keeps getting lost isn't worth fighting for. */
 const MAX_LOSSES = 3
@@ -35,12 +39,26 @@ export class GlassCompositor {
   private cursor: { x: number; y: number } | null = null
   private lit = false
   private ro = new ResizeObserver(() => this.changed())
+  readonly motion: Motion
+  private lastFrame = 0
+  /** Widgets seen, and each lens widget's last shape: to tell what's new and what's gone. */
+  private known = new WeakSet<WidgetHost>()
+  private byHost = new Map<WidgetHost, LensShape>()
+  private boardId = ''
+  private readyAt = performance.now() + DURATION.long * 4
 
   constructor(
     private rt: Runtime,
     private wallpaper: Wallpaper,
     private still: () => boolean
   ) {
+    this.motion = new Motion(rt, still, () => this.changed())
+    this.motion.lens = (h) => this.lensed.has(h)
+    this.motion.lensShapeOf = (h) => this.byHost.get(h) ?? null
+    rt.emerge = (id, el) => {
+      const h = rt.hosts.get(id)
+      if (h) this.motion.emerge(h, el)
+    }
     rt.onGlass = () => this.changed()
     rt.onLayout.add(() => {
       // Never let the canvas be what keeps the page tall.
@@ -68,9 +86,9 @@ export class GlassCompositor {
 
   private request(): void {
     if (this.frame || document.hidden) return
-    this.frame = requestAnimationFrame(() => {
+    this.frame = requestAnimationFrame((t) => {
       this.frame = 0
-      this.tick()
+      this.tick(t)
     })
   }
 
@@ -91,10 +109,14 @@ export class GlassCompositor {
     this.lit = lit
   }
 
-  private tick(): void {
+  private tick(now = performance.now()): void {
+    const dt = this.lastFrame ? (now - this.lastFrame) / 1000 : 1 / 60
+    this.lastFrame = now
+    const springs = this.motion.step(dt)
     const dragging = document.documentElement.classList.contains('board-dragging')
-    if (dragging || performance.now() < this.moving) this.needSync = true
-    const again = this.needSync && (dragging || performance.now() < this.moving)
+    if (dragging || springs || performance.now() < this.moving) this.needSync = true
+    const again = this.needSync && (dragging || springs || performance.now() < this.moving)
+    if (!again) this.lastFrame = 0
     try {
       if (this.needSync) this.sync()
       this.paint()
@@ -122,7 +144,8 @@ export class GlassCompositor {
     const z = this.rt.zoom
     const accents = this.rt.theme().accents.accents
     const before = JSON.stringify(this.shapes)
-    this.shapes = list.map(({ host, el, frame }) => {
+    this.droplets()
+    const shaped = list.map(({ host, el, frame }) => {
       const { settings: s, radius } = host.glassLook!
       const r = el.getBoundingClientRect()
       const tint = s.tint === 'none' ? null : s.tint === 'auto' ? this.wallpaper.average : accents[Number(s.tint.slice(-1)) - 1]
@@ -140,10 +163,31 @@ export class GlassCompositor {
         veil: s.variant === 'solid' ? 1 : VEIL[s.variant] / 100,
         tint: tint ? rgb01(tint) : [0, 0, 0],
         tintStrength: tint ? s.tintStrength / 100 : 0
-      }
+      } satisfies LensShape
+    })
+    this.byHost = new Map(list.map((c, i) => [c.host, shaped[i]]))
+    const all = [...list.map((c, i) => ({ ...this.motion.shape(c.host, shaped[i]), merging: c.host.glassLook!.settings.merging })), ...(list.length ? this.motion.extras().map((e) => ({ ...e, merging: true })) : [])]
+    const next = mergeNeighbors(all, LENS.merge * z)
+    this.shapes = all.map((s, i) => {
+      const { moving, merging, ...shape } = s
+      void moving
+      void merging
+      return { ...shape, next: next[i], merge: LENS.merge * z }
     })
     this.next = new Set(list.map((c) => c.host))
     if (JSON.stringify(this.shapes) !== before) this.fresh = true
+  }
+  /** Widgets just added grow from a droplet; lens widgets just removed shrink into one. Not on another board or for many at once. */
+  private droplets(): void {
+    const now = performance.now()
+    const same = this.rt.board?.id === this.boardId
+    this.boardId = this.rt.board?.id ?? ''
+    const born = [...this.rt.hosts.values()].filter((h) => !this.known.has(h))
+    for (const h of born) this.known.add(h)
+    const gone = [...this.byHost].filter(([h]) => this.rt.hosts.get(h.inst.id) !== h)
+    if (!same || now < this.readyAt) return
+    if (born.length <= MAX_DROPLETS) for (const h of born) if (h.glassLook) this.motion.grow(h)
+    if (gone.length <= MAX_DROPLETS) for (const [, s] of gone) this.motion.vanish(s)
   }
   private next = new Set<WidgetHost>()
   private fresh = true
@@ -185,7 +229,7 @@ export class GlassCompositor {
     }
     const view = this.fit()!
     const tokens = this.rt.theme().tokens
-    gl.draw({ ...view, scroll: scrollY, wall, cursor: this.still() ? null : this.cursor, surface: tokens.surface, text: tokens.text })
+    gl.draw({ ...view, scroll: scrollY, wall, cursor: this.still() ? null : this.cursor, surface: tokens.surface, text: tokens.text, ring: this.rt.theme().accents.accents[0] })
     this.stats.draws++
     this.stats.shapes = this.shapes.filter((s) => s.y + s.h > scrollY && s.y < scrollY + innerHeight).length
     this.stats.path = 'webgl'

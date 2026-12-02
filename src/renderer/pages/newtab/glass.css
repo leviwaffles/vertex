@@ -28,6 +28,8 @@ section.w.glass[data-type='search'] > .w-frame { animation: none; background: no
 section.w.glass[data-type='search'] .search { position: relative; border: 0; --w-border: 0px; }
 section.w.glass[data-type='search'] .search:hover { transform: none; }
 section.w.glass[data-type='search'] .search:focus-within { outline: var(--g-focus-ring) solid var(--accent-1); outline-offset: 1px; }
+/* On the canvas the ring is drawn with the bar's stretched glass. */
+section.w.g-lens[data-type='search'] .search:focus-within { outline: none; }
 section.w.glass[data-type='search'] .search .engine { background: color-mix(in srgb, var(--text) 8%, transparent); }
 
 section.w.glass.readable > .w-frame { text-shadow: 0 0 8px color-mix(in srgb, var(--bg) 61.8%, transparent), 0 0 2px color-mix(in srgb, var(--bg) 61.8%, transparent); }
