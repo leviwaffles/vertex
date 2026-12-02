@@ -34,7 +34,7 @@ export function noise(out: Float32Array, color: 'white' | 'pink' | 'brown', rnd 
       b6 = w * 0.115926
     } else {
       last = (last + 0.02 * w) / 1.02
-      out[i] = last * 3.5
+      out[i] = Math.max(-1, Math.min(1, last * 3.5)) // the walk can stray a little past full scale
     }
   }
   return out

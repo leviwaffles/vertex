@@ -9,7 +9,7 @@ export const calculator: WidgetDef = {
   description: 'Type or click. Keeps a history; switch on scientific for powers, roots and trigonometry.',
   category: 'tools',
   icon: 'grid',
-  size: { default: { w: 3, h: 5 }, min: { w: 2, h: 2 }, max: { w: 8, h: 12 } },
+  size: { default: { w: 3, h: 5 }, min: { w: 2, h: 2 }, max: { w: 8, h: 13 } },
   settings: [
     { key: 'scientific', label: 'Scientific keys', type: 'toggle', default: false },
     { key: 'angle', label: 'Angles in', type: 'select', default: 'deg', options: [{ value: 'deg', label: 'Degrees' }, { value: 'rad', label: 'Radians' }], showIf: { key: 'scientific', is: [true] } }
@@ -25,7 +25,7 @@ export const units: WidgetDef = {
   description: 'Length, weight, temperature, volume, area, speed, time, data, energy and pressure.',
   category: 'tools',
   icon: 'shuffle',
-  size: { default: { w: 4, h: 2 }, min: { w: 3, h: 2 }, max: { w: 8, h: 6 } },
+  size: { default: { w: 5, h: 3 }, min: { w: 3, h: 3 }, max: { w: 8, h: 8 } },
   settings: [],
   permissions: [],
   refresh: 0,
@@ -38,7 +38,7 @@ export const colortool: WidgetDef = {
   description: 'Pick a color, check text contrast, make a palette, and copy your current accents.',
   category: 'tools',
   icon: 'palette',
-  size: { default: { w: 4, h: 4 }, min: { w: 3, h: 2 }, max: { w: 8, h: 10 } },
+  size: { default: { w: 5, h: 5 }, min: { w: 3, h: 2 }, max: { w: 8, h: 13 } },
   settings: [{ key: 'format', label: 'Copy as', type: 'select', default: 'hex', options: [{ value: 'hex', label: 'Hex (#3366CC)' }, { value: 'rgb', label: 'rgb()' }, { value: 'hsl', label: 'hsl()' }] }],
   permissions: [],
   refresh: 0,
@@ -51,7 +51,7 @@ export const generators: WidgetDef = {
   description: 'Passwords, UUIDs, QR codes, dice, a coin and random numbers. Made on this computer.',
   category: 'tools',
   icon: 'shuffle',
-  size: { default: { w: 4, h: 4 }, min: { w: 3, h: 2 }, max: { w: 8, h: 10 } },
+  size: { default: { w: 5, h: 5 }, min: { w: 3, h: 2 }, max: { w: 8, h: 13 } },
   settings: [
     { key: 'length', label: 'Password length', type: 'slider', default: 20, min: 8, max: 64, step: 1 },
     { key: 'symbols', label: 'Symbols in passwords', type: 'toggle', default: true },
@@ -68,7 +68,7 @@ export const texttools: WidgetDef = {
   description: 'Count words and characters, change case, tidy spaces. The text stays on this computer.',
   category: 'tools',
   icon: 'text',
-  size: { default: { w: 4, h: 4 }, min: { w: 3, h: 2 }, max: { w: 12, h: 10 } },
+  size: { default: { w: 5, h: 5 }, min: { w: 3, h: 2 }, max: { w: 13, h: 13 } },
   settings: [{ key: 'keep', label: 'Keep the text between visits', type: 'toggle', default: false }],
   permissions: [],
   refresh: 0,
@@ -82,7 +82,7 @@ export const sysmon: WidgetDef = {
   description: 'CPU, memory, battery, disk and network, with small charts.',
   category: 'tools',
   icon: 'chart',
-  size: { default: { w: 4, h: 3 }, min: { w: 2, h: 1 }, max: { w: 12, h: 8 } },
+  size: { default: { w: 5, h: 3 }, min: { w: 2, h: 1 }, max: { w: 13, h: 8 } },
   settings: [
     { key: 'every', label: 'Update every', type: 'select', default: '2', options: [{ value: '1', label: 'Second' }, { value: '2', label: '2 seconds' }, { value: '5', label: '5 seconds' }] },
     { key: 'show', label: 'Show', type: 'select', default: 'all', options: [{ value: 'all', label: 'Everything' }, { value: 'cpu', label: 'CPU and memory' }] }
@@ -98,7 +98,7 @@ export const metronome: WidgetDef = {
   description: 'Steady clicks scheduled ahead with Web Audio, an accented first beat, and tap tempo.',
   category: 'tools',
   icon: 'timer',
-  size: { default: { w: 4, h: 3 }, min: { w: 2, h: 2 }, max: { w: 8, h: 8 } },
+  size: { default: { w: 5, h: 3 }, min: { w: 3, h: 2 }, max: { w: 8, h: 8 } },
   settings: [
     { key: 'bpm', label: 'Tempo', type: 'slider', default: 100, min: 30, max: 260, step: 1, unit: ' bpm' },
     { key: 'beats', label: 'Beats per bar', type: 'slider', default: 4, min: 1, max: 12, step: 1 },
@@ -118,7 +118,7 @@ export const tuner: WidgetDef = {
   description: 'Listens through your microphone and shows the note and how far off it is. Also plays a reference tone.',
   category: 'tools',
   icon: 'volume',
-  size: { default: { w: 4, h: 3 }, min: { w: 3, h: 2 }, max: { w: 8, h: 8 } },
+  size: { default: { w: 5, h: 3 }, min: { w: 3, h: 3 }, max: { w: 8, h: 8 } },
   settings: [
     { key: 'a4', label: 'Reference pitch (A4)', type: 'slider', default: 440, min: 415, max: 466, step: 1, unit: ' Hz' },
     { key: 'names', label: 'Note names', type: 'select', default: 'sharps', options: [{ value: 'sharps', label: 'C♯, D♯…' }, { value: 'flats', label: 'D♭, E♭…' }] }
@@ -134,7 +134,7 @@ export const ambient: WidgetDef = {
   description: 'Rain, wind and white, pink or brown noise, made live with Web Audio. Mix them with sliders.',
   category: 'tools',
   icon: 'volume',
-  size: { default: { w: 4, h: 3 }, min: { w: 2, h: 2 }, max: { w: 8, h: 8 } },
+  size: { default: { w: 5, h: 3 }, min: { w: 2, h: 2 }, max: { w: 8, h: 8 } },
   settings: [{ key: 'timer', label: 'Fade out after', type: 'select', default: '0', options: [{ value: '0', label: 'Never' }, { value: '15', label: '15 minutes' }, { value: '30', label: '30 minutes' }, { value: '60', label: 'An hour' }] }],
   permissions: [],
   refresh: 0,
@@ -147,7 +147,7 @@ export const media: WidgetDef = {
   description: 'What’s playing in your tabs: play, pause, skip back or forward, mute, or jump to the tab.',
   category: 'tools',
   icon: 'play',
-  size: { default: { w: 4, h: 2 }, min: { w: 2, h: 1 }, max: { w: 8, h: 8 } },
+  size: { default: { w: 5, h: 2 }, min: { w: 2, h: 1 }, max: { w: 8, h: 8 } },
   settings: [{ key: 'skip', label: 'Skip by', type: 'select', default: '10', options: [{ value: '5', label: '5 seconds' }, { value: '10', label: '10 seconds' }, { value: '30', label: '30 seconds' }] }],
   permissions: ['tabs'],
   refresh: 0,

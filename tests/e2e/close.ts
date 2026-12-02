@@ -1,6 +1,6 @@
-// Close the app, and don't let a stuck exit hang the tests. On a saturated machine Electron sometimes
-// finishes quitting (its 'quit' event fires, everything is saved) while its GPU process never ends;
-// see PROGRESS.md. The process tree this test started is ended then.
+// Close the app, and don't let a stuck exit hang the tests. Electron once sometimes finished
+// quitting (its 'quit' event fired, everything saved) while its process stayed; fixed on 2026-12-01 (see
+// PROGRESS.md) and kept here as a safety net. The process tree this test started is ended then.
 import type { ElectronApplication } from '@playwright/test'
 import { spawnSync } from 'node:child_process'
 

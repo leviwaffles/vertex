@@ -66,6 +66,9 @@ html, body { height: 100%; overflow: hidden; user-select: none; background: var(
 .tab.sleeping .favicon, .tab.sleeping .title { opacity: .55; }
 .tab .spinner { width: 16px; height: 16px; display: grid; place-items: center; flex: none; }
 .tab .spinner::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--a-progress); animation: vx-pulse 900ms var(--ease) infinite alternate; }
+/* Switching workspace: the tabs slide in from the side you're heading to (the page does too, in main). */
+@keyframes vx-ws-in { from { transform: translateX(calc(var(--ws-dir, 1) * 21px)); opacity: 0; } }
+.ws-in .tabs, .ws-in .sidebar .vtabs, .ws-in .sidebar .pinned-grid { animation: vx-ws-in calc(var(--dur) * 1.8) var(--ease) both; }
 @keyframes vx-pulse { from { transform: scale(.6); opacity: .5 } to { transform: scale(1.25); opacity: 1 } }
 .tab.drop-before::before, .vtab.drop-before::before { content: ''; position: absolute; left: -2px; top: 6px; bottom: 4px; width: 2px; background: var(--a-focus); border-radius: 2px; }
 .tab.grouped { box-shadow: inset 0 -2px 0 var(--group-color); }
@@ -106,6 +109,8 @@ html, body { height: 100%; overflow: hidden; user-select: none; background: var(
 .toolbar.merged { background: transparent; height: auto; padding: 0 0 0 4px; flex: 1 1 340px; min-width: 260px; }
 .toolbar.bottom { border-top: 1px solid var(--border); }
 .toolbar .tb-btn { position: relative; }
+.tb-menu.update-ready { position: relative; }
+.tb-menu.update-ready::after { content: ''; position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--a-badges); box-shadow: 0 0 0 2px var(--bg); pointer-events: none; }
 .toolbar .tb-btn .badge { position: absolute; top: 1px; right: 0; transform: scale(.85); pointer-events: none; }
 .toolbar .tb-btn.active { color: var(--a-links); }
 

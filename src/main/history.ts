@@ -148,9 +148,15 @@ export async function saveFavicon(pageUrl: string, iconUrl: string, ses: Session
   return data
 }
 
+/**
+ * At quit: fold the write-ahead log into the database file. The connection is deliberately not closed
+ * here: with Electron 45, closing it in will-quit sometimes left the process hanging (or crashed it)
+ * after everything else had finished; see PROGRESS.md. Every change is already committed to disk, and
+ * the connection ends with the process.
+ */
 export function closeHistory(): void {
   try {
-    db?.close()
+    db?.exec('PRAGMA wal_checkpoint(TRUNCATE)')
   } catch {
     /* ignore */
   }

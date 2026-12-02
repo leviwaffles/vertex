@@ -11,7 +11,7 @@ export const date: WidgetDef = {
   description: 'Today’s date in the format you like, with the week number and day of the year.',
   category: 'time',
   icon: 'calendar',
-  size: { default: { w: 4, h: 2 }, min: { w: 1, h: 1 }, max: { w: 12, h: 6 } },
+  size: { default: { w: 5, h: 2 }, min: { w: 1, h: 1 }, max: { w: 13, h: 8 } },
   settings: [
     {
       key: 'format',
@@ -41,7 +41,7 @@ export const worldclock: WidgetDef = {
   description: 'The time in other cities, how far ahead or behind they are, and whether it’s day or night there.',
   category: 'time',
   icon: 'world',
-  size: { default: { w: 4, h: 3 }, min: { w: 2, h: 1 }, max: { w: 12, h: 10 } },
+  size: { default: { w: 5, h: 3 }, min: { w: 2, h: 1 }, max: { w: 13, h: 13 } },
   settings: [
     {
       key: 'cities',
@@ -69,7 +69,7 @@ export const calendar: WidgetDef = {
   description: 'This month at a glance. Days with Agenda events or deadlines get a dot; click a day to see them.',
   category: 'time',
   icon: 'calendar',
-  size: { default: { w: 4, h: 4 }, min: { w: 2, h: 3 }, max: { w: 8, h: 8 } },
+  size: { default: { w: 5, h: 5 }, min: { w: 2, h: 3 }, max: { w: 8, h: 8 } },
   settings: [{ key: 'weeks', label: 'Show week numbers', type: 'toggle', default: false }],
   permissions: [],
   refresh: 0,
@@ -82,7 +82,7 @@ export const agenda: WidgetDef = {
   description: 'Upcoming events from calendar feeds (a calendar’s private iCal link, a school calendar). Read-only.',
   category: 'time',
   icon: 'calendar',
-  size: { default: { w: 4, h: 4 }, min: { w: 2, h: 2 }, max: { w: 12, h: 12 } },
+  size: { default: { w: 5, h: 5 }, min: { w: 2, h: 2 }, max: { w: 13, h: 13 } },
   settings: [
     {
       key: 'feeds',
@@ -113,7 +113,7 @@ export const countdown: WidgetDef = {
   description: 'Days and hours until an event, or days since one.',
   category: 'time',
   icon: 'hourglass',
-  size: { default: { w: 4, h: 2 }, min: { w: 2, h: 1 }, max: { w: 12, h: 10 } },
+  size: { default: { w: 5, h: 2 }, min: { w: 2, h: 1 }, max: { w: 13, h: 13 } },
   settings: [
     {
       key: 'events',
@@ -142,7 +142,7 @@ export const timer: WidgetDef = {
   description: 'A countdown timer with presets and a stopwatch with laps. Keeps running when you close the tab, and can tell you when it’s done.',
   category: 'time',
   icon: 'timer',
-  size: { default: { w: 4, h: 3 }, min: { w: 2, h: 2 }, max: { w: 8, h: 8 } },
+  size: { default: { w: 5, h: 3 }, min: { w: 3, h: 2 }, max: { w: 8, h: 8 } },
   settings: [
     { key: 'presets', label: 'Presets (minutes)', type: 'text', default: '1, 5, 10, 25', max: 60, help: 'Comma-separated.' },
     { key: 'notify', label: 'Windows notification when the timer ends', type: 'toggle', default: true },
@@ -159,7 +159,7 @@ export const pomodoro: WidgetDef = {
   description: 'Focus rounds and breaks, with a daily count. Can block distracting sites while you focus.',
   category: 'time',
   icon: 'target',
-  size: { default: { w: 4, h: 3 }, min: { w: 2, h: 2 }, max: { w: 8, h: 8 } },
+  size: { default: { w: 5, h: 3 }, min: { w: 3, h: 3 }, max: { w: 8, h: 8 } },
   settings: [
     { key: 'work', label: 'Focus', type: 'slider', default: 25, min: 5, max: 90, step: 5, unit: ' min' },
     { key: 'short', label: 'Short break', type: 'slider', default: 5, min: 1, max: 30, step: 1, unit: ' min' },
@@ -181,7 +181,7 @@ export const progress: WidgetDef = {
   description: 'How much of the day, week, month or year has gone, or of a range you choose (a semester, a project).',
   category: 'time',
   icon: 'progress',
-  size: { default: { w: 4, h: 2 }, min: { w: 2, h: 1 }, max: { w: 12, h: 8 } },
+  size: { default: { w: 5, h: 2 }, min: { w: 2, h: 1 }, max: { w: 13, h: 8 } },
   settings: [
     { key: 'day', label: 'Day', type: 'toggle', default: true },
     { key: 'week', label: 'Week', type: 'toggle', default: true },
@@ -213,7 +213,7 @@ export const sunmoon: WidgetDef = {
   description: 'Sunrise, sunset and the sun’s arc today, and the moon phase, for your location. Worked out on this computer.',
   category: 'time',
   icon: 'sun',
-  size: { default: { w: 4, h: 3 }, min: { w: 2, h: 2 }, max: { w: 12, h: 8 } },
+  size: { default: { w: 5, h: 3 }, min: { w: 2, h: 2 }, max: { w: 13, h: 8 } },
   settings: [
     { key: 'show', label: 'Show', type: 'select', default: 'both', options: [{ value: 'both', label: 'Sun and moon' }, { value: 'sun', label: 'Sun' }, { value: 'moon', label: 'Moon' }] },
     HOUR

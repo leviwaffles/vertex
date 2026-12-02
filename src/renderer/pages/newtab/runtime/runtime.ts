@@ -4,7 +4,7 @@
 import { vx } from '../../../common/vx'
 import { widgetDef } from '@shared/widgets/catalog'
 import { boardsFor, pickBoard } from '@shared/widgets/collection'
-import { breakpointFor, colsFor, deriveLayout, bottomOf, resolveOverlaps, type Item } from '@shared/widgets/layout'
+import { breakpointFor, colsFor, deriveLayout, bottomOf, limitsOn, resolveOverlaps, type Item } from '@shared/widgets/layout'
 import { newInstance, type Board, type BoardsDoc, type Breakpoint, type Rect, type WidgetInstance } from '@shared/widgets/model'
 import { activeTheme } from '@shared/theme'
 import { isContainer, removeWidgets, topLevel } from '@shared/widgets/groups'
@@ -262,6 +262,11 @@ export class Runtime {
     return this.board.mode === 'freeform'
   }
 
+  /** This board uses Fibonacci sizes. */
+  get fib(): boolean {
+    return !this.freeform && this.board.sizing === 'fib'
+  }
+
   breakpoint(): Breakpoint {
     return this.forceBp ?? breakpointFor(window.innerWidth)
   }
@@ -271,7 +276,7 @@ export class Runtime {
     const bp = this.breakpoint()
     this.bp = bp
     const base = this.board.grid.cols
-    this.cols = this.freeform ? base : colsFor(base, bp)
+    this.cols = this.freeform ? base : colsFor(base, bp, this.fib)
     if (this.freeform) return new Map(widgets.map((w) => [w.id, (bp !== 'normal' && w.layouts?.[bp]) || w.rect]))
     const items: (Item & { override?: Rect })[] = widgets.map((w) => ({
       id: w.id,
@@ -281,7 +286,7 @@ export class Runtime {
     }))
     const limits = (id: string) => {
       const t = widgets.find((w) => w.id === id)?.type
-      return t ? widgetDef(t)?.size : undefined
+      return t ? limitsOn(widgetDef(t)?.size, this.fib, base, this.cols) : undefined
     }
     const laid = bp === 'normal' ? items : deriveLayout(items, base, this.cols, limits)
     // Whatever was stored, what's shown never overlaps and never falls off the side.
