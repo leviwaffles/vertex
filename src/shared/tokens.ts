@@ -76,3 +76,8 @@ export function tokenVars(): Record<string, string> {
     ['--g-press-scale', String(SCALE.press)]
   ])
 }
+
+/** Scripture type, px: body → verse → hero verse, each step ≈ ×φ. Line height φ; lines cap near 55 characters. */
+export const SCRIPTURE = { body: 13, verse: 21, hero: 34, leading: PHI, measure: 55 } as const
+/** Highlights and the accent wash behind scripture, percent. */
+export const WASH = 21

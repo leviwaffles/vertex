@@ -1,4 +1,4 @@
-/* Scripture text (scripture.ts). Sizes and line height come from the tokens file once it's merged (Stage 3). */
+/* Scripture text (scripture.ts). The Bible widgets set sizes and line height from the tokens file (lib-bible.ts scriptureVars). */
 @font-face { font-family: 'IBM Plex Serif'; font-weight: 400; font-style: normal; font-display: swap; src: url('/fonts/IBMPlexSerif-Regular.woff2') format('woff2'); }
 @font-face { font-family: 'IBM Plex Serif'; font-weight: 400; font-style: italic; font-display: swap; src: url('/fonts/IBMPlexSerif-Italic.woff2') format('woff2'); }
 @font-face { font-family: 'IBM Plex Serif'; font-weight: 600; font-style: normal; font-display: swap; src: url('/fonts/IBMPlexSerif-SemiBold.woff2') format('woff2'); }

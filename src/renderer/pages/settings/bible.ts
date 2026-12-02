@@ -103,7 +103,12 @@ export function bible(): HTMLElement {
 
   return h(
     'div',
-    group('Reading', 'reading', row('Default translation', select('bible.translation', TRANSLATION_IDS.map((t) => ({ value: t, label: TRANSLATIONS[t].name }))), { key: 'translation', help: 'Widgets can choose their own.' })),
+    group(
+      'Reading',
+      'reading',
+      row('Default translation', select('bible.translation', TRANSLATION_IDS.map((t) => ({ value: t, label: TRANSLATIONS[t].name }))), { key: 'translation', help: 'Widgets can choose their own.' }),
+      row('“b” in the address bar', toggle('bible.keyword'), { key: 'keyword', help: 'Type b and a space, then a reference or words (b john 3:16), to search with Scripture Search on your new tab.' })
+    ),
     group(
       'Scripture text',
       'text',

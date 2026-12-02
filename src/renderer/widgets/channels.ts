@@ -27,3 +27,10 @@ export const CH_DEADLINES = 'deadlines:changed'
 export interface DeadlinesPayload {
   items: { title: string; due: number; tag?: string }[]
 }
+
+/** "b john 3:16" from the address bar, for Scripture Search. `at` tells a new query from the replayed last one. */
+export const CH_BIBLE_QUERY = 'bible:query'
+export interface BibleQueryPayload {
+  q: string
+  at: number
+}

@@ -5,7 +5,7 @@ import type { PaletteItem } from '@shared/ipc'
 import { SECTIONS, SETTINGS_INDEX } from '@shared/settings-index'
 import { allPalettes, allThemes } from '@shared/theme'
 import type { Suggestion } from '@shared/types'
-import { displayUrl, resolveInput } from '@shared/url'
+import { bibleKeyword, displayUrl, resolveInput } from '@shared/url'
 import { settings } from './settings'
 import { BrowserWin } from './window'
 import * as bookmarks from './bookmarks'
@@ -80,6 +80,8 @@ export function suggest(text: string, win: BrowserWin | undefined): Suggestion[]
     out.push(x)
   }
   const target = resolveInput(q, s)
+  const bible = bibleKeyword(q, s)
+  if (bible !== null) push({ kind: 'search', title: `Search the Bible for ${bible}`, url: target })
   const looksLikeUrl = !target.includes(encodeURIComponent(q)) || /^https?:|^vertex:/.test(q)
   push({ kind: looksLikeUrl ? 'url' : 'search', title: looksLikeUrl ? displayUrl(target) : q, url: target })
   if (win) {

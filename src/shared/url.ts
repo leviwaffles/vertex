@@ -50,10 +50,21 @@ export function searchUrl(s: Settings, query: string): string {
 const TLD_LIKE = /^[^\s/]+\.[a-z]{2,}(:\d+)?(\/.*)?$/i
 const HOST_PORT = /^(localhost|\d{1,3}(\.\d{1,3}){3}|\[[0-9a-f:]+\])(:\d+)?(\/.*)?$/i
 
-/** Turn address bar input into a URL to load (a URL, an internal page, or a search). */
+/** The new tab's address that hands a query to Scripture Search. */
+export const BIBLE_QUERY_HASH = '#bible='
+
+/** "b john 3:16" → "john 3:16" when the Bible keyword is on (Settings › Bible); otherwise null. */
+export function bibleKeyword(input: string, s: Settings): string | null {
+  const m = /^b\s+(\S.*)$/is.exec(input.trim())
+  return m && s.bible?.keyword ? m[1].trim().slice(0, 200) : null
+}
+
+/** Turn address bar input into a URL to load (a URL, an internal page, a search, or a Bible search). */
 export function resolveInput(input: string, s: Settings): string {
   const text = input.trim()
   if (!text) return NEWTAB_URL
+  const bible = bibleKeyword(text, s)
+  if (bible !== null) return NEWTAB_URL + BIBLE_QUERY_HASH + encodeURIComponent(bible)
   if (/^vertex:\/\//i.test(text)) return text.toLowerCase().endsWith('/') || text.includes('?') || text.includes('#') ? text : text + '/'
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(text) || /^(about|data|mailto|file):/i.test(text)) {
     try {

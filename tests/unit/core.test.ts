@@ -5,7 +5,7 @@ import { resolveAccents, resolveTheme, isDark } from '@shared/theme'
 import { normalizeSettings, setPath } from '@shared/settings'
 import { encodeThemeCode, decodeThemeCode } from '@shared/themecode'
 import { mulberry32, dailySeed } from '@shared/random'
-import { classifyUrl, resolveInput, displayUrl } from '@shared/url'
+import { bibleKeyword, classifyUrl, resolveInput, displayUrl } from '@shared/url'
 import { eventToShortcut, normalizeShortcut, findConflicts } from '@shared/shortcuts'
 import { generate } from '../../src/renderer/common/background'
 import { ACCENT_ROLES } from '@shared/types'
@@ -165,6 +165,15 @@ describe('urls', () => {
     expect(resolveInput('localhost:3000', s)).toBe('http://localhost:3000/')
     expect(resolveInput('how tall is everest', s)).toContain('google.com/search?q=how%20tall')
     expect(resolveInput('vertex://settings', s)).toBe('vertex://settings/')
+  })
+  it('sends "b …" to Scripture Search when the Bible keyword is on', () => {
+    expect(resolveInput('b john 3:16', s)).toBe('vertex://newtab/#bible=john%203%3A16')
+    expect(resolveInput('B   love one another ', s)).toBe('vertex://newtab/#bible=love%20one%20another')
+    expect(resolveInput('b', s)).toContain('google.com/search?q=b')
+    expect(resolveInput('bread recipes', s)).toContain('google.com/search?q=bread')
+    const off = { ...s, bible: { ...s.bible, keyword: false } }
+    expect(resolveInput('b john 3:16', off)).toContain('google.com/search?q=b%20john')
+    expect(bibleKeyword('b  ps 23', s)).toBe('ps 23')
   })
   it('shows clean URLs', () => expect(displayUrl('https://www.example.com/a?b=1')).toBe('example.com/a?b=1'))
 })

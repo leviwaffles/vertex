@@ -346,6 +346,7 @@ export type WsysOp =
   | 'bible.info'
   | 'bible.chapter'
   | 'bible.search'
+  | 'bible.warm'
   | 'bible.data'
   | 'bible.edit'
 
@@ -526,7 +527,7 @@ export const PERMISSIONS: Record<ApiMethod, SenderKind[]> = {
   wsys: ['newtab'],
   'geo.search': ['settings', 'newtab'],
   'bible.info': ['settings'],
-  'bible.chapter': ['settings'],
+  'bible.chapter': ['settings', 'newtab'],
   'bible.counts': ['settings'],
   'bible.export': ['settings'],
   'bible.importPick': ['settings'],

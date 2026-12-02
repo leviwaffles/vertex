@@ -70,6 +70,7 @@ export const SETTINGS_INDEX: SettingRef[] = [
   { section: 'bible', key: 'font', label: 'Scripture font', keywords: 'bible plex serif mono reading' },
   { section: 'bible', key: 'numbers', label: 'Verse numbers', keywords: 'bible superscript raised inline hidden' },
   { section: 'bible', key: 'red', label: 'Words of Jesus in red', keywords: 'bible red letter' },
+  { section: 'bible', key: 'keyword', label: 'Bible keyword in the address bar', keywords: 'bible omnibox b search scripture shortcut' },
   { section: 'bible', key: 'file', label: 'Export or import Bible data', keywords: 'bible highlights notes saved verses prayers plans memory backup file' },
   { section: 'newtab', key: 'overlay', label: 'Board on top of any page', keywords: 'board overlay widgets shortcut dashboard' },
   { section: 'newtab', key: 'capture', label: 'Quick capture from the command palette', keywords: 'todo note timer capture palette' },
