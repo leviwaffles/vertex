@@ -10,7 +10,7 @@ Read this first when resuming. The request is `BIBLE-WIDGETS.md`; the platform i
 | 2 User-data store, export/import, Settings › Bible | done |
 | 3 Verse of the Day, Scripture Search | done |
 | 4 Passage Reader | done |
-| 5 Reading Plan | not started |
+| 5 Reading Plan | done |
 | 6 Memory Verse, Prayer List, My Verses | not started |
 | 7 Online translations | not started |
 | 8 Glass, accessibility, polish | not started |
@@ -179,10 +179,50 @@ Liquid Glass stages 1–3 are merged into this branch (commit 1b6aaf1); conflict
 - Verse numbers use the widget's accent at small-text contrast, the same as the rest; the brief's "verse numbers in the accent color" is met that way.
 - Performance targets (first paint under 89 / 233 ms, jumps under 34 ms) aren't measured yet: Stage 8.
 
+## Stage 5: what exists
+
+Main merged again first (smooth workspace switching).
+
+| What | Where |
+| --- | --- |
+| Built-in plans, custom plans, the schedule, where you are (catch up / shift, streak, progress) | `src/shared/bible/plans.ts` |
+| Verses per chapter (generated from the bundled index; a test checks it) | `src/shared/bible/versecounts.ts` |
+| Reading Plan widget and its "Start a reading plan" dialog | `src/renderer/widgets/readingplan.ts` |
+| Tests | `tests/unit/bible-plans.test.ts`, the last e2e test in `widgets.spec.ts` |
+
+### Plans
+
+- Gospels in 21 days, Psalms & Proverbs in 34 (two tracks: some psalms and a chapter of Proverbs each day; Proverbs has 31 chapters, so three days have psalms only), New Testament in 89, Whole Bible in 377 (about 3.2 chapters a day), Chronological (377 days).
+- **Chronological is my own hand-made order**, approximate, at the level of books and chapter blocks: Job after Genesis 11; Psalm 90 after Deuteronomy; Psalms 1–72 after David's reign, 73–89 with the divided kingdom, 91–150 after the exile; the prophets beside the kings of their time; Ezra–Nehemiah–Esther after the exile; the four Gospels in order; the letters inside Acts. A test checks that it reads all 1,189 chapters exactly once. Tell me if you'd like a published order instead (it'd need a source).
+- Your own: any books (in Bible order), 21 / 34 / 89 / 377 days offered first, any length up to the number of chapters.
+- Days are spread by verse count with whole chapters, so they're about the same length (Psalm 119 makes the longest day of the 377-day plans). The schedule for a plan, its books and length must never change, because check-offs are stored by day and passage number.
+
+### The widget
+
+- Sizes 1×1 to 5×5; default 3×2. At 3×2 and up: the ring, the plan's name, "Day 12 of 89 · 5 days in a row", options, and the reading with a check box per passage. At 2×1 and 1×2: the ring and the next passage with its check box.
+- Missed days, chosen when starting and changeable in the options:
+  - **Catch up**: every unfinished day up to today is in the list, today's first: "Today, and 3 earlier days, whenever you like."
+  - **Shift**: one day's reading at a time; the plan simply moves on.
+- When today's reading is done: "Today's reading is done." and the next day to read ahead.
+- Days shown stay in the list, ticked, until midnight, so a tick can be taken back and nothing jumps away under the pointer.
+- Clicking a passage opens it in a Passage Reader on the board (a plain label when there's none).
+- Options: missed days, show another plan, start another, start this plan again today, delete (both ask first).
+- Streak: calendar days in a row with at least one check-off, counting yesterday until today ends. No messages about being behind.
+- Private windows: not shown.
+
+### Checked
+
+535 unit tests, 19 off-screen e2e tests, lint, typecheck, build. Off-screen at 2×1, 1×2, 3×2 and 5×5 over the busy wallpaper, Regular and Clear, light and dark: the empty state, the dialog, a plan started three days ago (four days listed), a check-off (exactly one stored), shift, a passage opening in the reader, your own plan of Ruth and James. No console errors. Found and fixed on the way: a ticked day vanished at once (and the list jumped); the earlier days stayed after switching to shift; at 2×1 the list spilled out of the widget and 1×2 showed only the ring.
+
+### Doesn't match section 1 yet
+
+- The ring's percentage is passages read, not chapters (a passage can be several chapters).
+- The options menu is a small native list (⋯), not a styled menu.
+- No reminder or notification for the day's reading (the brief doesn't ask for one).
+
 ## Later stages need from elsewhere
 
 - From `liquid-glass` (stages 1–3 merged): the contrast dimming layer (its Stage 6) and a size-aware "hero" for refraction.
-- Chronological plan order (Stage 5): needs a source or a hand-made order.
 
 ## Open points
 
