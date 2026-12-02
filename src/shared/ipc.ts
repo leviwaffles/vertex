@@ -260,6 +260,8 @@ export interface Api {
   'board.export': [[boardIds: string[] | null, withData: boolean], boolean]
   'board.import': [[], BoardImportSummary | null]
   'board.importRaw': [[raw: unknown], BoardImportSummary]
+  /** The layout a board had before Fibonacci sizes, if it's still kept. */
+  'board.oldLayout': [[boardId: string], { grid: Board['grid']; widgets: { id: string; rect: Board['widgets'][number]['rect']; layouts?: Board['widgets'][number]['layouts'] }[] } | null]
   // widget data layer
   wfetch: [[instanceId: string, url: string, opts?: WFetchOptions], WFetchResult]
   'wperm.has': [[instanceId: string, perm: WidgetPermission], boolean]
@@ -467,7 +469,7 @@ export const PERMISSIONS: Record<ApiMethod, SenderKind[]> = {
   'import.sources': ['settings'],
   'import.run': ['settings'],
   'defaultBrowser.open': ['settings', 'about'],
-  'updates.status': ['settings', 'about'],
+  'updates.status': ['settings', 'about', 'chrome'],
   'updates.check': ['settings', 'about'],
   'updates.install': ['settings', 'about', 'chrome'],
   'privacy.clear': ['settings'],
@@ -515,6 +517,7 @@ export const PERMISSIONS: Record<ApiMethod, SenderKind[]> = {
   'board.export': ['newtab', 'settings'],
   'board.import': ['newtab', 'settings'],
   'board.importRaw': ['newtab', 'settings'],
+  'board.oldLayout': ['newtab'],
   wfetch: ['newtab'],
   'wperm.has': ['newtab'],
   'wperm.request': ['newtab'],

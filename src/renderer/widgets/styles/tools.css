@@ -108,7 +108,8 @@
 .wtuner .tmark.r { left: 92%; }
 .wtuner .tneedle { --c: 0; position: absolute; top: -3px; bottom: -3px; width: 3px; border-radius: 2px; background: var(--text); left: calc(50% + var(--c) * 1% - 1.5px); transition: left 90ms linear; }
 .wtuner.intune .tneedle { background: var(--w-accent); }
-.wtuner .trow { display: flex; align-items: center; gap: 4px; }
+.wtuner .trow { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: center; }
+@container w (max-width: 280px) { .wtuner .trow .grow { display: none; } .wtuner .tdial { flex: none; } }
 .wtuner .trow .grow { flex: 1; }
 .wtuner .trow .wk-btn span svg { width: 13px; height: 13px; display: block; }
 .wtuner .trow .wk-btn.on { border-color: var(--w-accent); color: var(--w-ink-s); }

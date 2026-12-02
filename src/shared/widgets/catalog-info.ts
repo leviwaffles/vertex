@@ -12,7 +12,7 @@ export const weather: WidgetDef = {
   description: 'Now, the next hours and the next 7 days, from Open-Meteo.',
   category: 'info',
   icon: 'sun',
-  size: { default: { w: 4, h: 3 }, min: { w: 2, h: 1 }, max: { w: 12, h: 8 } },
+  size: { default: { w: 5, h: 3 }, min: { w: 2, h: 1 }, max: { w: 13, h: 8 } },
   settings: [
     PLACE,
     { key: 'show', label: 'Show', type: 'select', default: 'auto', options: [{ value: 'auto', label: 'Fit the size' }, { value: 'now', label: 'Now only' }, { value: 'hours', label: 'Now and hours' }, { value: 'days', label: 'Now and 7 days' }] },
@@ -30,7 +30,7 @@ export const airquality: WidgetDef = {
   description: 'The air quality index, the main pollutants and the UV index, from Open-Meteo.',
   category: 'info',
   icon: 'world',
-  size: { default: { w: 3, h: 2 }, min: { w: 2, h: 1 }, max: { w: 8, h: 6 } },
+  size: { default: { w: 3, h: 2 }, min: { w: 2, h: 1 }, max: { w: 8, h: 8 } },
   settings: [PLACE, { key: 'scale', label: 'Index', type: 'select', default: 'european', options: [{ value: 'european', label: 'European AQI' }, { value: 'us', label: 'US AQI' }] }],
   permissions: ['network'],
   hosts: ['air-quality-api.open-meteo.com'],
@@ -44,7 +44,7 @@ export const feed: WidgetDef = {
   description: 'Headlines from RSS and Atom feeds, with unread marks. Compact list or cards.',
   category: 'info',
   icon: 'file',
-  size: { default: { w: 6, h: 4 }, min: { w: 3, h: 2 }, max: { w: 12, h: 12 } },
+  size: { default: { w: 5, h: 5 }, min: { w: 3, h: 2 }, max: { w: 13, h: 13 } },
   settings: [
     {
       key: 'feeds',
@@ -75,7 +75,7 @@ export const dailyline: WidgetDef = {
   description: 'A quote or passage for the day, from a built-in public-domain set, your own list, or a feed.',
   category: 'info',
   icon: 'text',
-  size: { default: { w: 6, h: 2 }, min: { w: 3, h: 1 }, max: { w: 12, h: 6 } },
+  size: { default: { w: 5, h: 2 }, min: { w: 3, h: 1 }, max: { w: 13, h: 8 } },
   settings: [
     { key: 'source', label: 'From', type: 'select', default: 'builtin', options: [{ value: 'builtin', label: 'Built-in quotes (public domain)' }, { value: 'mine', label: 'My own list' }, { value: 'feed', label: 'A feed (its newest item)' }] },
     { key: 'mine', label: 'Your lines, one per line (add “ — Author” at the end if you like)', type: 'textarea', default: '', max: 20000, showIf: { key: 'source', is: ['mine'] } },
@@ -94,7 +94,7 @@ export const wordofday: WidgetDef = {
   description: 'A less common English word with its meaning, from a built-in list (no internet needed).',
   category: 'info',
   icon: 'book',
-  size: { default: { w: 4, h: 2 }, min: { w: 2, h: 1 }, max: { w: 8, h: 6 } },
+  size: { default: { w: 5, h: 2 }, min: { w: 2, h: 1 }, max: { w: 8, h: 8 } },
   settings: [{ key: 'example', label: 'Show an example sentence', type: 'toggle', default: true }],
   permissions: [],
   refresh: 0,
@@ -107,7 +107,7 @@ export const onthisday: WidgetDef = {
   description: 'Events from history on today’s date, from Wikipedia.',
   category: 'info',
   icon: 'calendar',
-  size: { default: { w: 4, h: 4 }, min: { w: 3, h: 2 }, max: { w: 12, h: 12 } },
+  size: { default: { w: 5, h: 5 }, min: { w: 3, h: 2 }, max: { w: 13, h: 13 } },
   settings: [
     { key: 'kind', label: 'Show', type: 'select', default: 'selected', options: [{ value: 'selected', label: 'Highlights' }, { value: 'events', label: 'All events' }, { value: 'births', label: 'Births' }, { value: 'deaths', label: 'Deaths' }] },
     { key: 'count', label: 'How many', type: 'slider', default: 6, min: 1, max: 20, step: 1 }
@@ -127,7 +127,7 @@ export const currency: WidgetDef = {
   description: 'Convert between currencies with the European Central Bank’s daily rates (via Frankfurter).',
   category: 'info',
   icon: 'chart',
-  size: { default: { w: 4, h: 2 }, min: { w: 3, h: 1 }, max: { w: 8, h: 6 } },
+  size: { default: { w: 5, h: 2 }, min: { w: 3, h: 1 }, max: { w: 8, h: 8 } },
   settings: [
     { key: 'from', label: 'From', type: 'select', default: 'EUR', options: CURRENCY_OPTIONS },
     { key: 'to', label: 'To', type: 'select', default: 'USD', options: CURRENCY_OPTIONS },
@@ -145,7 +145,7 @@ export const dictionary: WidgetDef = {
   description: 'Look up an English word: meanings, examples and pronunciation (Free Dictionary API).',
   category: 'info',
   icon: 'book',
-  size: { default: { w: 4, h: 3 }, min: { w: 3, h: 2 }, max: { w: 8, h: 10 } },
+  size: { default: { w: 5, h: 3 }, min: { w: 3, h: 2 }, max: { w: 8, h: 13 } },
   settings: [],
   permissions: ['network'],
   hosts: ['api.dictionaryapi.dev'],

@@ -87,7 +87,7 @@ const clock: WidgetDef = {
   description: 'The time: digital, analog, in words or as a flip clock, here or in another city.',
   category: 'time',
   icon: 'clock',
-  size: { default: { w: 6, h: 3 }, min: { w: 1, h: 1 }, max: { w: 12, h: 8 } },
+  size: { default: { w: 5, h: 3 }, min: { w: 1, h: 1 }, max: { w: 13, h: 8 } },
   settings: [
     {
       key: 'style',
@@ -120,7 +120,7 @@ const search: WidgetDef = {
   description: 'Search the web or go to an address.',
   category: 'browser',
   icon: 'search',
-  size: { default: { w: 8, h: 1 }, min: { w: 3, h: 1 }, max: { w: 12, h: 2 } },
+  size: { default: { w: 8, h: 1 }, min: { w: 3, h: 1 }, max: { w: 13, h: 2 } },
   settings: [
     {
       key: 'engine',
@@ -166,7 +166,7 @@ const pinned: WidgetDef = {
   description: 'Your favorite sites as a grid of icons.',
   category: 'browser',
   icon: 'pin',
-  size: { default: { w: 8, h: 3 }, min: { w: 2, h: 1 }, max: { w: 12, h: 10 } },
+  size: { default: { w: 8, h: 3 }, min: { w: 2, h: 1 }, max: { w: 13, h: 13 } },
   settings: [
     { key: 'look', label: 'Look', type: 'select', default: 'grid', options: [{ value: 'grid', label: 'Grid' }, { value: 'list', label: 'List' }, { value: 'dock', label: 'Dock' }] },
     { key: 'labels', label: 'Show names', type: 'toggle', default: true },
@@ -183,7 +183,7 @@ const notes: WidgetDef = {
   description: 'Notes saved as you type, several as tabs. Write Markdown and see it formatted.',
   category: 'focus',
   icon: 'file',
-  size: { default: { w: 4, h: 3 }, min: { w: 2, h: 2 }, max: { w: 12, h: 12 } },
+  size: { default: { w: 5, h: 3 }, min: { w: 2, h: 2 }, max: { w: 13, h: 13 } },
   settings: [
     { key: 'placeholder', label: 'Placeholder text', type: 'text', default: 'Quick notes…', max: 80 },
     { key: 'markdown', label: 'Format Markdown', type: 'toggle', default: true, help: '# headings, **bold**, *italic*, - lists, [ ] checkboxes, `code` and links. Click the note to edit.' },
@@ -202,7 +202,7 @@ const recent: WidgetDef = {
   description: 'Tabs you closed recently. Click one to reopen it.',
   category: 'browser',
   icon: 'undo',
-  size: { default: { w: 4, h: 3 }, min: { w: 2, h: 2 }, max: { w: 8, h: 10 } },
+  size: { default: { w: 5, h: 3 }, min: { w: 2, h: 2 }, max: { w: 8, h: 13 } },
   settings: [{ key: 'count', label: 'How many', type: 'slider', default: 8, min: 3, max: 20, step: 1 }],
   permissions: ['history'],
   refresh: 0,
@@ -216,7 +216,7 @@ const greeting: WidgetDef = {
   description: 'A hello that follows the time of day.',
   category: 'blocks',
   icon: 'sun',
-  size: { default: { w: 6, h: 1 }, min: { w: 2, h: 1 }, max: { w: 12, h: 3 } },
+  size: { default: { w: 5, h: 1 }, min: { w: 2, h: 1 }, max: { w: 13, h: 3 } },
   settings: [
     { key: 'text', label: 'Text', type: 'text', default: 'Hello', max: 120, help: 'Use {name} for your name (Settings › New Tab).' },
     { key: 'byTime', label: 'Greet by time of day', type: 'toggle', default: true, help: '“Good morning”, “Good evening”… followed by your text.' }
@@ -232,7 +232,7 @@ const logo: WidgetDef = {
   description: 'The Vertex mark, drawn in your accents.',
   category: 'blocks',
   icon: 'vertexPage',
-  size: { default: { w: 2, h: 1 }, min: { w: 1, h: 1 }, max: { w: 6, h: 6 } },
+  size: { default: { w: 2, h: 1 }, min: { w: 1, h: 1 }, max: { w: 8, h: 8 } },
   settings: [{ key: 'size', label: 'Size', type: 'slider', default: 40, min: 16, max: 160, step: 4, unit: 'px' }],
   permissions: [],
   refresh: 0,

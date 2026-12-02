@@ -46,9 +46,7 @@ electronFuses:
   enableEmbeddedAsarIntegrityValidation: true
   onlyLoadAppFromAsar: true
   grantFileProtocolExtraPrivileges: false
-# Auto-updates: electron-updater reads this. Replace owner/repo with your GitHub repository.
+# Auto-updates: electron-updater reads this. Publish with `npm run release -- <version>` (scripts/release.mjs).
 publish:
-  provider: github
-  owner: YOUR_GITHUB_USERNAME
-  repo: vertex
-  releaseType: release
+  provider: generic
+  url: https://vertex-updates.rameninmytrombone.workers.dev
