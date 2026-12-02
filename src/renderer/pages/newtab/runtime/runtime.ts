@@ -84,6 +84,8 @@ export class Runtime {
     this.snapLayer = document.createElement('div')
     this.snapLayer.className = 'snap-layer'
     this.snapLayer.setAttribute('aria-hidden', 'true')
+    void vx.invoke('page.context').then((c) => c.pageWidth && this.setPageWidth(c.pageWidth)).catch(() => undefined)
+    vx.on('pageWidth', (w) => this.setPageWidth(w))
     let t: ReturnType<typeof setTimeout> | undefined
     window.addEventListener('resize', () => {
       clearTimeout(t)
@@ -92,6 +94,15 @@ export class Runtime {
         this.layout()
       }, 60)
     })
+  }
+
+  /** Width pages have without side panels (from main). */
+  pageWidth = 0
+  private setPageWidth(w: number): void {
+    if (w === this.pageWidth) return
+    const before = this.breakpoint()
+    this.pageWidth = w
+    if (this.breakpoint() !== before) this.layout()
   }
 
   // ---------- what widgets read ----------
@@ -264,7 +275,8 @@ export class Runtime {
   }
 
   breakpoint(): Breakpoint {
-    return this.forceBp ?? breakpointFor(window.innerWidth)
+    // The window's page width, not what's left beside the AI panel: opening it must not rearrange widgets.
+    return this.forceBp ?? breakpointFor(Math.max(window.innerWidth, this.pageWidth))
   }
 
   /** Rectangles for the current width (hand-placed rects win; others are derived). Grid units, or px in freeform. */
