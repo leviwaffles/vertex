@@ -5,13 +5,27 @@
 /* Where the light is: the top left, until the cursor comes near. */
 @property --gl-x { syntax: '<length-percentage>'; inherits: false; initial-value: 21%; }
 @property --gl-y { syntax: '<length-percentage>'; inherits: false; initial-value: -34%; }
+/* Text colors fade when a widget's content switches between light and dark text (glass/legibility.ts). */
+@property --text { syntax: '<color>'; inherits: true; initial-value: #000; }
+@property --text-2 { syntax: '<color>'; inherits: true; initial-value: #5F5E58; }
+@property --gl-dim { syntax: '<color>'; inherits: true; initial-value: transparent; }
+
+section.w.glass {
+  /* The veil is the theme's surface, whichever text scheme the content has. */
+  --gl-surface: var(--surface);
+  transition: left var(--dur) var(--ease), top var(--dur) var(--ease), width var(--dur) var(--ease), height var(--dur) var(--ease), --gl-dim var(--g-dur-medium) var(--ease);
+}
+section.w.glass > .w-frame {
+  transition: opacity var(--dur) var(--ease), background-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease), --text var(--g-dur-medium) var(--ease), --text-2 var(--g-dur-medium) var(--ease);
+}
 
 :is(section.w.glass:not([data-type='search']) > .w-frame, section.w.glass[data-type='search'] .search) {
   border-color: transparent;
   border-radius: var(--w-radius);
   background:
+    linear-gradient(var(--gl-dim), var(--gl-dim)),
     linear-gradient(var(--gl-tint), var(--gl-tint)),
-    color-mix(in srgb, var(--surface) var(--gl-veil), transparent);
+    color-mix(in srgb, var(--gl-surface) var(--gl-veil), transparent);
   backdrop-filter: blur(var(--gl-blur)) saturate(var(--g-saturate));
   /* A hairline that separates it from a bright wallpaper, shade on the rim away from the light, the shadow under it. */
   box-shadow:
@@ -52,7 +66,7 @@ section.w.glass.readable > .w-frame { text-shadow: 0 0 8px color-mix(in srgb, va
 
 /* Solid: the glass is off; opaque cards in the theme's surface color. */
 :is(section.w.glass-solid:not([data-type='search']) > .w-frame, section.w.glass-solid[data-type='search'] .search) {
-  background: var(--surface); backdrop-filter: none; box-shadow: inset 0 0 0 1px var(--border), var(--w-shadow);
+  background: var(--gl-surface); backdrop-filter: none; box-shadow: inset 0 0 0 1px var(--border), var(--w-shadow);
 }
 
 /* Drawn by the compositor, on the canvas behind the board. */
@@ -88,3 +102,6 @@ body:has(> #board.switching) #glass { opacity: 0; transition: none; }
 .gpop .frow .fl .own[hidden] { display: none; }
 .gpop footer { display: flex; justify-content: flex-end; margin-top: var(--g-space-m); }
 @media (prefers-reduced-motion: reduce) { .gpop { animation: none; } }
+
+/* Pinned widgets never slide (newtab.css); only their dimming fades. */
+section.w.glass.w-pinned { transition: --gl-dim var(--g-dur-medium) var(--ease); }

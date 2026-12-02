@@ -19,11 +19,11 @@ flat out vec4 sLight;   // the light from the shape's center, how much it's the 
 flat out vec4 sMotion;  // refraction, hover, boost, merge distance
 flat out ivec4 sNext;   // shapes it flows together with (-1: none)
 flat out int sSelf;
-flat out float sRing;
+flat out vec3 sExtra;   // focus ring, dimming, toward the dark tone
 void main() {
   vec4 t[${SHAPE_TEXELS}];
   for (int i = 0; i < ${SHAPE_TEXELS}; i++) t[i] = texelFetch(uShapes, ivec2(i, gl_InstanceID), 0);
-  sBox = t[0]; sLens = t[1]; sLook = t[2]; sTint = t[3]; sMotion = t[4]; sNext = ivec4(t[5]); sSelf = gl_InstanceID; sRing = t[6].x;
+  sBox = t[0]; sLens = t[1]; sLook = t[2]; sTint = t[3]; sMotion = t[4]; sNext = ivec4(t[5]); sSelf = gl_InstanceID; sExtra = t[6].xyz;
   vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0;
   // Room for the neck toward a neighbor.
   vP = corner * (sBox.zw + 1.0 + sMotion.w);
@@ -42,14 +42,14 @@ export const SHAPE_FS = `#version 300 es
 precision highp float;
 uniform sampler2D uLevel[${BLUR_STOPS.length}];
 uniform vec3 uWall;     // the wallpaper in the window: top, width, height
-uniform vec3 uSurface, uText, uRing;
+uniform vec3 uSurface, uText, uRing, uDimLight, uDimDark;
 uniform float uDpr;
 uniform highp sampler2D uShapes;
 in vec2 vP, vWin;
 flat in vec4 sBox, sLens, sLook, sTint, sLight, sMotion;
 flat in ivec4 sNext;
 flat in int sSelf;
-flat in float sRing;
+flat in vec3 sExtra;
 out vec4 outColor;
 
 const vec3 LUM = vec3(0.2126, 0.7152, 0.0722);
@@ -126,6 +126,9 @@ void main() {
   // Mixing in a flat color takes contrast away; the brightness keeps its own.
   c = mix(c, sTint.rgb, sTint.a) + sTint.a * (l - 0.5);
 
+  // Under busy wallpaper: a layer of the text scheme's background, so the text reads at 4.5:1.
+  c = mix(c, sExtra.z > 0.5 ? uDimDark : uDimLight, sExtra.y);
+
   // The light: from the top left, or the cursor.
   vec2 away = normalize(vec2(-1.0, -1.618));
   vec2 toCursor = sLight.xy - vP;
@@ -144,7 +147,7 @@ void main() {
   float fresnel = pow(u, 8.0);
   c += (1.0 - c) * lens * bright * (0.8 + 0.2 * sLight.w + 0.34 * sMotion.y) * max(line, 0.34 * fresnel);
   // The keyboard focus ring: 2px of Accent 1 just inside the rim.
-  c = mix(c, uRing, sRing * smoothstep(-3.5, -2.5, d) * (1.0 - smoothstep(-1.0, 0.0, d)));
+  c = mix(c, uRing, sExtra.x * smoothstep(-3.5, -2.5, d) * (1.0 - smoothstep(-1.0, 0.0, d)));
   outColor = vec4(clamp(c, 0.0, 1.0), 1.0) * alpha;
 }`
 

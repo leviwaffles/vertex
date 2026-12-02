@@ -5,6 +5,7 @@ import { BackgroundRenderer, imageFilterCss } from '../../common/background'
 import type { ResolvedTheme } from '@shared/theme'
 import type { BackgroundSettings } from '@shared/types'
 import { LUMA } from '@shared/tokens'
+import { lumaMap, type LumaMap } from '@shared/legibility'
 import { averageColor, blurLevelSizes, coverRect, wallpaperMove, type WallpaperMove } from '@shared/wallpaper'
 
 /** What glass looks through. */
@@ -34,6 +35,7 @@ export class Wallpaper {
   /** The picture of an image wallpaper, loaded only while glass is on. */
   private img: { url: string; el: HTMLImageElement; ready: boolean } | null = null
   private pic: OffscreenCanvas | null = null
+  private luma: { map: LumaMap; version: number; key: string; at: number } | null = null
   /** Goes up whenever the wallpaper looks different. */
   version = 0
   /** Called after that, and when its size or movement changes. */
@@ -121,6 +123,26 @@ export class Wallpaper {
     if (this.pic?.width !== size.w || this.pic.height !== size.h) this.pic = new OffscreenCanvas(size.w, size.h)
     paint(this.pic.getContext('2d')!, size.w, size.h)
     return { canvas: this.pic, flat }
+  }
+
+  /**
+   * The wallpaper 89 px wide, as luminance, for reading text on glass. Made again when it
+   * changes; an animated one at most every 377 ms. Null while its image isn't there.
+   */
+  lumaMap(): LumaMap | null {
+    const l = this.luma
+    const now = performance.now()
+    if (l && (l.version === this.version || (l.key === this.key && now - l.at < LUMA.sampleMs))) return l.map
+    const paint = this.painter()
+    if (!paint) return l?.map ?? null
+    const { w, h } = this.geometry()
+    const cw = LUMA.sampleWidth
+    const ch = Math.max(1, Math.round((cw * h) / Math.max(1, w)))
+    const c = new OffscreenCanvas(cw, ch)
+    const ctx = c.getContext('2d', { willReadFrequently: true })!
+    paint(ctx, cw, ch)
+    this.luma = { map: lumaMap(ctx.getImageData(0, 0, cw, ch).data, cw, ch), version: this.version, key: this.key, at: now }
+    return this.luma.map
   }
 
   private loadImage(): void {

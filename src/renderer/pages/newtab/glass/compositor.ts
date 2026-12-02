@@ -14,6 +14,7 @@ import type { Runtime } from '../runtime/runtime'
 import type { Wallpaper } from '../wallpaper'
 import { GlassGL, rgb01 } from './gl'
 import { Motion } from './motion'
+import { Legibility } from './legibility'
 
 /** More widgets than this added or removed at once (another board, clean mode) just appear. */
 const MAX_DROPLETS = 3
@@ -40,6 +41,7 @@ export class GlassCompositor {
   private lit = false
   private ro = new ResizeObserver(() => this.changed())
   readonly motion: Motion
+  readonly legibility: Legibility
   private lastFrame = 0
   /** Widgets seen, and each lens widget's last shape: to tell what's new and what's gone. */
   private known = new WeakSet<WidgetHost>()
@@ -53,6 +55,7 @@ export class GlassCompositor {
     private still: () => boolean
   ) {
     this.motion = new Motion(rt, still, () => this.changed())
+    this.legibility = new Legibility(rt, wallpaper)
     this.motion.lens = (h) => this.lensed.has(h)
     this.motion.lensShapeOf = (h) => this.byHost.get(h) ?? null
     rt.emerge = (id, el) => {
@@ -118,6 +121,7 @@ export class GlassCompositor {
     const again = this.needSync && (dragging || springs || performance.now() < this.moving)
     if (!again) this.lastFrame = 0
     try {
+      if (this.legibility.update(this.needSync)) this.needSync = true
       if (this.needSync) this.sync()
       this.paint()
     } catch (err) {
@@ -166,7 +170,10 @@ export class GlassCompositor {
       } satisfies LensShape
     })
     this.byHost = new Map(list.map((c, i) => [c.host, shaped[i]]))
-    const all = [...list.map((c, i) => ({ ...this.motion.shape(c.host, shaped[i]), merging: c.host.glassLook!.settings.merging })), ...(list.length ? this.motion.extras().map((e) => ({ ...e, merging: true })) : [])]
+    const all = [...list.map((c, i) => {
+      const { dim, dark } = this.legibility.dimOf(c.host)
+      return { ...this.motion.shape(c.host, shaped[i]), dim, dimDark: dark, merging: c.host.glassLook!.settings.merging }
+    }), ...(list.length ? this.motion.extras().map((e) => ({ ...e, merging: true })) : [])]
     const next = mergeNeighbors(all, LENS.merge * z)
     this.shapes = all.map((s, i) => {
       const { moving, merging, ...shape } = s
@@ -229,7 +236,7 @@ export class GlassCompositor {
     }
     const view = this.fit()!
     const tokens = this.rt.theme().tokens
-    gl.draw({ ...view, scroll: scrollY, wall, cursor: this.still() ? null : this.cursor, surface: tokens.surface, text: tokens.text, ring: this.rt.theme().accents.accents[0] })
+    gl.draw({ ...view, scroll: scrollY, wall, cursor: this.still() ? null : this.cursor, surface: tokens.surface, text: tokens.text, ring: this.rt.theme().accents.accents[0], tones: this.legibility.tones() })
     this.stats.draws++
     this.stats.shapes = this.shapes.filter((s) => s.y + s.h > scrollY && s.y < scrollY + innerHeight).length
     this.stats.path = 'webgl'
