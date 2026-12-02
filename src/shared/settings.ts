@@ -1,7 +1,7 @@
 // Settings loading: migrations + type-safe merge onto defaults so a damaged or old file always loads.
 import { defaultSettings, SETTINGS_VERSION, DEFAULT_WIDGETS, DEFAULT_SHORTCUTS, PEEK_KEYS, DEFAULT_AI_MODEL } from './defaults'
 import { isHex, normalizeHex } from './color'
-import type { Palette, Settings, Theme } from './types'
+import type { Palette, Settings, Theme, SiteSettings } from './types'
 import { cleanBoard, cleanStyle } from './widgets/model'
 import { cleanBibleSettings } from './bible/settings'
 import { cleanGlass } from './glass'
@@ -169,9 +169,45 @@ function cleanTheme(t: unknown): Theme | null {
 export { cleanPalette, cleanTheme }
 
 /** Load anything (possibly corrupt or old) into a valid Settings object. */
+const PERMISSION_KINDS = ['media', 'geolocation', 'notifications', 'clipboard-read', 'display-capture'] as const
+const SITE_KEY = /^[a-z0-9.\-_:[\]]{1,260}$/
+
+/** Site settings from anywhere (saved file, backup, a page's request): known fields only, in range. */
+export function cleanSites(raw: unknown): Record<string, SiteSettings> {
+  const out: Record<string, SiteSettings> = {}
+  if (!isObj(raw)) return out
+  for (const [host, v] of Object.entries(raw).slice(0, 2000)) {
+    const key = host.toLowerCase()
+    if (!SITE_KEY.test(key) || !isObj(v)) continue
+    const o = v as Record<string, unknown>
+    const s: SiteSettings = {}
+    if (typeof o.zoom === 'number' && Number.isFinite(o.zoom) && o.zoom >= 0.25 && o.zoom <= 5 && o.zoom !== 1) s.zoom = o.zoom
+    for (const k of ['forceDark', 'blocked', 'originalIcon'] as const) if (o[k] === true) s[k] = true
+    if (o.adblock === false) s.adblock = false
+    if (typeof o.css === 'string' && o.css.trim()) s.css = o.css.slice(0, 50_000)
+    if (isObj(o.permissions)) {
+      const p: NonNullable<SiteSettings['permissions']> = {}
+      for (const k of PERMISSION_KINDS) {
+        const g = (o.permissions as Record<string, unknown>)[k]
+        if (g === 'allow' || g === 'deny') p[k] = g
+      }
+      if (Object.keys(p).length) s.permissions = p
+    }
+    if (Array.isArray(o.apps)) {
+      const apps = [...new Set(o.apps.filter((a): a is string => typeof a === 'string' && /^[a-z][a-z0-9+.-]{0,40}$/.test(a)))].slice(0, 50)
+      if (apps.length) s.apps = apps
+    }
+    if (Object.keys(s).length) out[key] = s
+  }
+  return out
+}
+
 export function normalizeSettings(raw: unknown): Settings {
   const def = defaultSettings()
-  const s = mergeTyped(def, migrate(raw))
+  const migrated = migrate(raw)
+  const s = mergeTyped(def, migrated)
+  // Per-site entries are objects under arbitrary host keys, which mergeTyped can't keep: cleaned here.
+  s.sites = cleanSites(isObj(migrated) ? (migrated as Record<string, unknown>).sites : undefined)
   s.version = SETTINGS_VERSION
   s.palettes = s.palettes.map(cleanPalette).filter((p): p is Palette => !!p)
   s.themes = s.themes.map(cleanTheme).filter((t): t is Theme => !!t)

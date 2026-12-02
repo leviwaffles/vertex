@@ -8,7 +8,7 @@ import { resolveTheme } from '@shared/theme'
 import { classifyUrl, NEWTAB_URL } from '@shared/url'
 import { uid } from '@shared/random'
 import { guardSubframe, preloadPath, Tab, type TabHost } from './tab'
-import { hardenSession, webPrefs } from './security'
+import { hardenSession, openExternalSafely, webPrefs, type AppAsk } from './security'
 import { registerUi, send } from './ipc'
 import { settings } from './settings'
 import * as history from './history'
@@ -379,12 +379,29 @@ export class BrowserWin implements TabHost {
   onFindResult(tab: Tab, r: Electron.Result): void {
     if (tab === this.active) send(this.win.webContents, 'find', { matches: r.matches, active: r.activeMatchOrdinal })
   }
-  confirmExternal(url: string): Promise<boolean> {
-    const scheme = url.split(':')[0]
-    return this.ask({
+  openApp(url: string, fromUrl: string): void {
+    void openExternalSafely(url, (a) => this.askApp(a), fromUrl, !this.isPrivate)
+  }
+
+  /** Chrome's question: "Open Roblox?", with "always allow" for the site (not in private windows). */
+  private async askApp(a: AppAsk): Promise<{ open: boolean; always: boolean } | null> {
+    if (!a.app) {
+      await this.ask({ kind: 'confirm', payload: { title: `No app for ${a.scheme}: links`, message: `${a.site || 'This page'} wants to open an app, but nothing on this computer is set up to open ${a.scheme}: links. Install the app, then try again.`, confirm: 'OK', cancel: null } })
+      return null
+    }
+    const r = (await this.ask({
       kind: 'confirm',
-      payload: { title: `Open ${scheme}: link?`, message: `This link wants to open another app on your computer:\n${url.slice(0, 300)}`, confirm: 'Open app', cancel: 'Cancel' }
-    }).then((v) => v === true)
+      payload: {
+        title: `Open ${a.app}?`,
+        message: a.site ? `${a.site} wants to open this application.` : `This link opens ${a.app}.`,
+        confirm: `Open ${a.app}`,
+        cancel: 'Cancel',
+        check: a.site && !this.isPrivate ? `Always allow ${a.site} to open links of this type in ${a.app}` : undefined
+      }
+    })) as boolean | { ok: boolean; checked: boolean } | null
+    if (r === true) return { open: true, always: false }
+    if (r && typeof r === 'object') return { open: r.ok, always: r.checked }
+    return { open: false, always: false }
   }
   recordVisit(_tab: Tab, url: string, title: string): void {
     if (!this.isPrivate) history.recordVisit(url, title)
