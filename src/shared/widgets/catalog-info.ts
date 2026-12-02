@@ -69,6 +69,39 @@ export const feed: WidgetDef = {
   personal: true
 }
 
+export const hackernews: WidgetDef = {
+  type: 'hackernews',
+  name: 'Hacker News',
+  description: 'Y Combinator’s Hacker News: the front page, best today, newest, Ask HN, Show HN or jobs, with points and comments.',
+  category: 'info',
+  icon: 'flame',
+  size: { default: { w: 5, h: 5 }, min: { w: 3, h: 2 }, max: { w: 13, h: 13 } },
+  settings: [
+    {
+      key: 'list',
+      label: 'Show',
+      type: 'select',
+      default: 'front',
+      options: [
+        { value: 'front', label: 'Front page' },
+        { value: 'best', label: 'Best today' },
+        { value: 'new', label: 'Newest' },
+        { value: 'ask', label: 'Ask HN' },
+        { value: 'show', label: 'Show HN' },
+        { value: 'jobs', label: 'Jobs' }
+      ]
+    },
+    { key: 'count', label: 'Stories', type: 'slider', default: 21, min: 5, max: 34, step: 1 },
+    { key: 'minPoints', label: 'At least', type: 'select', default: '0', options: [{ value: '0', label: 'Any points' }, { value: '50', label: '50 points' }, { value: '100', label: '100 points' }, { value: '250', label: '250 points' }, { value: '500', label: '500 points' }] },
+    { key: 'numbers', label: 'Numbered', type: 'toggle', default: true },
+    { key: 'every', label: 'Check every', type: 'select', default: '15', options: [{ value: '5', label: '5 minutes' }, { value: '15', label: '15 minutes' }, { value: '30', label: '30 minutes' }, { value: '60', label: 'Hour' }] }
+  ],
+  permissions: ['network'],
+  hosts: ['hn.algolia.com'],
+  refresh: 15 * 60_000,
+  multi: true
+}
+
 export const dailyline: WidgetDef = {
   type: 'dailyline',
   name: 'Daily line',
@@ -153,4 +186,4 @@ export const dictionary: WidgetDef = {
   multi: true
 }
 
-export const INFO_WIDGETS: WidgetDef[] = [weather, airquality, feed, dailyline, wordofday, onthisday, currency, dictionary]
+export const INFO_WIDGETS: WidgetDef[] = [weather, airquality, feed, hackernews, dailyline, wordofday, onthisday, currency, dictionary]

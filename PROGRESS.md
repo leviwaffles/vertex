@@ -323,3 +323,9 @@ Your choice: every width and height is a Fibonacci number of cells (not only the
 
 - Opening the AI panel made the new tab narrower, so boards switched layouts (the narrow one below 760 px, or out of the wide one): widgets moved and changed size. Main now tells new tabs how wide pages are without the panel (`pageWidth`), and boards pick their layout from that. With the panel open, widgets keep their places and just get narrower; closing it puts them back exactly.
 - Checked with `panelw.cjs` at 1700, 1200 and 900 px windows (before the change: at 900 px the board switched to its narrow layout; at 1700 px it left the wide one). board-s3's lazy-mount check now looks at the rows on screen (shorter Fibonacci rows put more widgets on the first screen).
+
+## Hacker News widget — done (2026-12-02)
+
+- New widget (Info): Y Combinator's Hacker News: front page, best today, newest, Ask HN, Show HN or jobs; 5–34 stories, an optional minimum of points, numbered or not, checked every 5–60 minutes. Title opens the story (or the post itself) in a background tab, the comment count opens the discussion; opened stories are dimmed (remembered per widget, not in private windows).
+- Data: one request per refresh to hn.algolia.com (Hacker News' public search API, no key), its only allowed host. Titles are shown as text; only http(s) links are kept (`lib-hn.ts`, unit-tested).
+- Checked with live data (`hn.cjs` 9/9) and at every size, light and dark, three palettes.
