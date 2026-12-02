@@ -26,6 +26,8 @@ export interface View {
   cursor: { x: number; y: number } | null
   surface: string
   text: string
+  /** The focus ring's color (Accent 1). */
+  ring: string
 }
 
 export const rgb01 = (hex: string): [number, number, number] => {
@@ -207,7 +209,7 @@ export class GlassGL {
     gl.enable(gl.BLEND)
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
     const u = this.shape.use()
-    gl.uniform1i(u('uShapes'), SHAPES_UNIT)
+    gl.uniform1i(u('uShapes'), SHAPES_UNIT) // both shaders read it
     gl.uniform1iv(u('uLevel'), tex.map((_, i) => i))
     gl.uniform2f(u('uCanvas'), v.w, v.h)
     gl.uniform1f(u('uTop'), v.top)
@@ -216,6 +218,7 @@ export class GlassGL {
     gl.uniform3f(u('uWall'), v.wall.y, v.wall.w, v.wall.h)
     gl.uniform3fv(u('uSurface'), rgb01(v.surface))
     gl.uniform3fv(u('uText'), rgb01(v.text))
+    gl.uniform3fv(u('uRing'), rgb01(v.ring))
     gl.uniform1f(u('uDpr'), v.dpr)
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.count)
   }

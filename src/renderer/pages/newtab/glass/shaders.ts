@@ -16,13 +16,17 @@ out vec2 vP;            // from the shape's center
 out vec2 vWin;          // in the window
 flat out vec4 sBox, sLens, sLook, sTint;
 flat out vec4 sLight;   // the light from the shape's center, how much it's the cursor's, the glint
-flat out float sStrength;
+flat out vec4 sMotion;  // refraction, hover, boost, merge distance
+flat out ivec4 sNext;   // shapes it flows together with (-1: none)
+flat out int sSelf;
+flat out float sRing;
 void main() {
   vec4 t[${SHAPE_TEXELS}];
   for (int i = 0; i < ${SHAPE_TEXELS}; i++) t[i] = texelFetch(uShapes, ivec2(i, gl_InstanceID), 0);
-  sBox = t[0]; sLens = t[1]; sLook = t[2]; sTint = t[3]; sStrength = t[4].x;
+  sBox = t[0]; sLens = t[1]; sLook = t[2]; sTint = t[3]; sMotion = t[4]; sNext = ivec4(t[5]); sSelf = gl_InstanceID; sRing = t[6].x;
   vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0;
-  vP = corner * (sBox.zw + 1.0);
+  // Room for the neck toward a neighbor.
+  vP = corner * (sBox.zw + 1.0 + sMotion.w);
   vec2 doc = sBox.xy + vP;
   vWin = doc - vec2(0.0, uScroll);
   vec2 ndc = (doc - vec2(0.0, uTop)) / uCanvas * 2.0 - 1.0;
@@ -38,22 +42,48 @@ export const SHAPE_FS = `#version 300 es
 precision highp float;
 uniform sampler2D uLevel[${BLUR_STOPS.length}];
 uniform vec3 uWall;     // the wallpaper in the window: top, width, height
-uniform vec3 uSurface, uText;
+uniform vec3 uSurface, uText, uRing;
 uniform float uDpr;
+uniform highp sampler2D uShapes;
 in vec2 vP, vWin;
-flat in vec4 sBox, sLens, sLook, sTint, sLight;
-flat in float sStrength;
+flat in vec4 sBox, sLens, sLook, sTint, sLight, sMotion;
+flat in ivec4 sNext;
+flat in int sSelf;
+flat in float sRing;
 out vec4 outColor;
 
 const vec3 LUM = vec3(0.2126, 0.7152, 0.0722);
 
-/** Distance to the rim (negative inside) and its direction outward. */
-vec3 rim(vec2 p) {
+/** Distance to the rim of a rounded box (negative inside) and its direction outward. p from its center. */
+vec3 box(vec2 p, vec2 size, float r) {
   vec2 s = vec2(p.x < 0.0 ? -1.0 : 1.0, p.y < 0.0 ? -1.0 : 1.0);
-  vec2 q = abs(p) - sBox.zw + sLens.x;
-  float d = min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - sLens.x;
+  vec2 q = abs(p) - size + r;
+  float d = min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
   vec2 g = (q.x > 0.0 && q.y > 0.0) ? normalize(q) : (q.x > q.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0));
   return vec3(d, g * s);
+}
+
+/** Smooth union of two rims (as smin() in shared/lens.ts), with its direction. */
+vec3 smin3(vec3 a, vec3 b, float k) {
+  float h = clamp(0.5 + 0.5 * (b.x - a.x) / k, 0.0, 1.0);
+  return vec3(mix(b.x, a.x, h) - k * h * (1.0 - h), normalize(mix(b.yz, a.yz, h) + 1e-5));
+}
+
+/** The rim of this shape, flowing into its neighbors. Discards what a neighbor is closer to (it draws that). */
+vec3 rim(vec2 p) {
+  vec3 own = box(p, sBox.zw, sLens.x);
+  vec3 r = own;
+  vec2 doc = sBox.xy + p;
+  for (int i = 0; i < 4; i++) {
+    int j = sNext[i];
+    if (j < 0) break;
+    vec4 b = texelFetch(uShapes, ivec2(0, j), 0);
+    vec4 l = texelFetch(uShapes, ivec2(1, j), 0);
+    vec3 other = box(doc - b.xy, b.zw, l.x);
+    if (other.x < own.x || (other.x == own.x && j < sSelf)) discard;
+    r = smin3(r, other, sMotion.w);
+  }
+  return r;
 }
 
 vec3 wall(vec2 win) {
@@ -81,7 +111,7 @@ void main() {
   float u = 1.0 - clamp(-d / sLens.y, 0.0, 1.0);
 
   // Lens: the edge shows what lies further in.
-  float off = sLens.z > 0.0 ? bend(u, sLens.y, sLens.z) : 0.0;
+  float off = sLens.z > 0.0 ? bend(u, sLens.y, sLens.z * (1.0 + sMotion.z)) : 0.0;
   vec3 c;
   if (sLook.y > 0.5 && off > 0.1) {
     float k = ${f(LENS.split / 100)} * u;
@@ -101,7 +131,7 @@ void main() {
   vec2 toCursor = sLight.xy - vP;
   vec2 dir = normalize(mix(away, toCursor / max(1.0, length(toCursor)), sLight.z) + 1e-4);
   float facing = dot(n, dir);
-  float lens = 0.34 + 0.66 * sStrength;
+  float lens = 0.34 + 0.66 * sMotion.x;
   // A faint shade inside the rim away from the light.
   c *= 1.0 - 0.21 * lens * u * u * smoothstep(0.0, 1.0, -facing);
   // A soft, broad glint on the surface under the cursor.
@@ -112,7 +142,9 @@ void main() {
   c = mix(c, uText, 0.08 * line);
   float bright = 0.13 + 0.87 * pow(max(facing, 0.0), 2.0) + 0.34 * pow(max(-facing, 0.0), 3.0);
   float fresnel = pow(u, 8.0);
-  c += (1.0 - c) * lens * bright * (0.8 + 0.2 * sLight.w) * max(line, 0.34 * fresnel);
+  c += (1.0 - c) * lens * bright * (0.8 + 0.2 * sLight.w + 0.34 * sMotion.y) * max(line, 0.34 * fresnel);
+  // The keyboard focus ring: 2px of Accent 1 just inside the rim.
+  c = mix(c, uRing, sRing * smoothstep(-3.5, -2.5, d) * (1.0 - smoothstep(-1.0, 0.0, d)));
   outColor = vec4(clamp(c, 0.0, 1.0), 1.0) * alpha;
 }`
 

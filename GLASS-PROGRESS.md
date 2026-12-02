@@ -8,7 +8,7 @@ Read this first when resuming. The request is `LIQUID-GLASS.md`. One stage at a 
 | 2 Wallpaper layer | done (2026-12-01) |
 | 3 CSS fallback glass | done (2026-12-01) |
 | 4 WebGL2 GlassCompositor | done (2026-12-01) |
-| 5 Liquid merging and motion | not started |
+| 5 Liquid merging and motion | done (2026-12-01) |
 | 6 Adaptive legibility | not started |
 | 7 System integration and polish | not started |
 
@@ -78,6 +78,27 @@ Read this first when resuming. The request is `LIQUID-GLASS.md`. One stage at a 
 - Pinned and hover-only widgets, and a widget on another one, have no lens.
 - Battery/Balanced and Windows transparency are Stage 7; Balanced and Full draw the same for now.
 - Many open new tabs share a limit of WebGL contexts per process; a tab whose context is taken away shows CSS glass until it reloads.
+
+## Stage 5: done
+
+- `src/shared/spring.ts`: one spring for everything (stiffness 233, damping 21, fixed 1/240 s sub-steps, so it's the same at any frame rate; overshoots under 10%). `src/shared/lens.ts`: `mergeNeighbors`, `smin`, `droplet`, `gap`. `newtab/glass/motion.ts`: the motions. The shader gained smooth-min merging and the focus ring.
+- **Merging:** shapes flow together with a polynomial smooth-min over 21 px. Each pixel of a merged shape is drawn once, by whichever shape it's closer to; up to 4 neighbors each, read from the shapes texture. The lens bends along the merged edge, so a neck forms as shapes pull apart.
+- **Choice:** only shapes where one is moving merge (dragged, growing, shrinking, the emerging popover). The board's gaps (12 px, 13 on main) are narrower than 21 px, so merging everything at rest would make every board one blob. Liquid merging off (page or widget) stops it.
+- **Hover** lifts a glass widget to 1.02 (the CSS `scale` property, so the editor's drag transform is untouched) and brightens its rim. **Press** squashes to 0.98, then springs back. Not in edit mode, nor on the search widget.
+- **Search focus:** the bar's glass stretches 13 px each side and 5 px up and down. The radius grows with it (concentric), and refraction kicks up about 15% for a moment, then settles. On the canvas only the glass stretches, not the text, and the 2 px Accent 1 focus ring is drawn on the stretched glass. On the CSS path the bar scales.
+- **Add / remove:** a new widget grows from a droplet (a circle of 1/φ² its short side) while its content fades in. A removed one shrinks into a droplet and fades. Not on another board, nor for more than 3 at once (clean mode, another tab's changes), nor in the first second of the page.
+- **Popover:** comes out of the widget's edge nearest to it. On the canvas a droplet merges out of the widget and grows into the popover's shape, then the real popover fades in on top. On the CSS path the popover grows out of the widget.
+- Reduced motion: no springs, lift, stretch or droplets; the popover fades in over 89 ms. Glass off: none of it.
+- Fixed on the way: the CSS light measured the cursor in the wrong units on a lifted widget.
+- Checks: lint, typecheck, 335 unit tests (8 new), build, e2e 9 of 9. Off-screen `glass-s5.cjs` 34 of 34: hover lift on a spring and its glass with it, press, release, leave, 0 draws once settled, search stretch, boost, ring, unscaled text, droplets in and out, none on a board switch, drag merges with a neighbor and separates when pulled away, nothing merged at rest, merging off, popover emergence on both paths, Battery saver, reduced motion, glass off exactly as before, no console errors. Stage 4's 32/32, Stage 3's 46/46, Stage 2's 40/40 again.
+- Timings: unchanged (34 widgets scroll at 4.2 ms a frame; a draw 0.5 ms). Not measured on integrated graphics.
+
+### Doesn't match the design intent yet
+
+- Merged shapes take each side's own look, so two widgets with different tints show a seam in the neck. The neck has no shadow (shadows are still CSS, per widget).
+- While dragging, a widget's glass merges with neighbors, but their text shows through it where they overlap: the canvas is behind all text.
+- Text doesn't adapt yet (Stage 6).
+- The CSS rim light lags up to 3 px behind a widget springing back until the cursor moves.
 
 ## Where the prompt and Vertex differ
 

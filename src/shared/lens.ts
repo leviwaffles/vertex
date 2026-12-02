@@ -40,8 +40,10 @@ export function bend(inside: number, bevel: number, depth: number): number {
   return Math.tan(a) * depth * ((1 + height) / 2)
 }
 
-/** Floats per shape: five texels of the shapes texture. */
-export const SHAPE_TEXELS = 5
+/** Floats per shape: seven texels of the shapes texture. */
+export const SHAPE_TEXELS = 7
+/** The most shapes one shape flows together with. */
+export const MAX_NEIGHBORS = 4
 export const SHAPE_FLOATS = SHAPE_TEXELS * 4
 
 export interface LensShape extends Box {
@@ -59,6 +61,15 @@ export interface LensShape extends Box {
   tint: [number, number, number]
   /** 0..1 */
   tintStrength: number
+  /** 0..1: the cursor rests on it (a brighter rim). */
+  hover?: number
+  /** Extra refraction for a moment, as a fraction (search bar focus). */
+  boost?: number
+  /** 0..1: the focus ring (the search bar's, drawn with its stretched glass). */
+  ring?: number
+  /** Shapes it flows together with (indexes into the list), and how far, px. */
+  next?: number[]
+  merge?: number
 }
 
 /** One shape as the shader reads it. */
@@ -68,7 +79,46 @@ export function packShape(s: LensShape, out: Float32Array, at: number): void {
   out.set([r, bevelFor(s.w, s.h, r), depthFor(s.w, s.h) * s.refraction, s.alpha], at + 4)
   out.set([s.level, s.chromatic ? 1 : 0, s.highlights ? 1 : 0, s.veil], at + 8)
   out.set([...s.tint, s.tintStrength], at + 12)
-  out.set([s.refraction, 0, 0, 0], at + 16)
+  out.set([s.refraction, s.hover ?? 0, s.boost ?? 0, s.next?.length ? (s.merge ?? 0) : 0], at + 16)
+  const n = s.next ?? []
+  out.set([0, 1, 2, 3].map((i) => n[i] ?? -1), at + 20)
+  out.set([s.ring ?? 0, 0, 0, 0], at + 24)
+}
+
+/** The gap between two boxes, px (0 when they touch or overlap). */
+export function gap(a: Box, b: Box): number {
+  return Math.hypot(Math.max(0, a.x - b.x - b.w, b.x - a.x - a.w), Math.max(0, a.y - b.y - b.h, b.y - a.y - a.h))
+}
+
+/**
+ * Which shapes flow together like liquid: those closer than `merge` px where at least one is moving (being
+ * dragged, growing, shrinking, emerging) and both allow it. Shapes at rest on the grid keep their own edges:
+ * the grid's gaps are narrower than the merge distance, so otherwise every board would be one blob.
+ */
+export function mergeNeighbors(shapes: (Box & { moving: boolean; merging: boolean })[], merge: number): number[][] {
+  return shapes.map((a, i) =>
+    shapes
+      .map((b, j) => ({ j, d: gap(a, b) }))
+      .filter(({ j, d }) => j !== i && d < merge && a.merging && shapes[j].merging && (a.moving || shapes[j].moving))
+      .sort((p, q) => p.d - q.d)
+      .slice(0, MAX_NEIGHBORS)
+      .map(({ j }) => j)
+  )
+}
+
+/** Polynomial smooth minimum (as the shader's): the union of two distances, filleted over `k` px. */
+export function smin(a: number, b: number, k: number): number {
+  if (k <= 0) return Math.min(a, b)
+  const h = Math.min(1, Math.max(0, 0.5 + (0.5 * (b - a)) / k))
+  return b + (a - b) * h - k * h * (1 - h)
+}
+
+/** A droplet: what a widget grows from and shrinks into, a circle in the middle of its box. 0 = droplet, 1 = the box. */
+export function droplet(box: Box, radius: number, p: number): Box & { radius: number } {
+  const d = Math.min(box.w, box.h) / PHI ** 2
+  const lerp = (a: number, b: number) => a + (b - a) * p
+  const w = lerp(d, box.w), h = lerp(d, box.h)
+  return { x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / 2, w, h, radius: lerp(d / 2, radius) }
 }
 
 /**

@@ -63,6 +63,8 @@ export class Runtime {
   readonly onBoard = new Set<(b: Board) => void>()
   /** Called when a widget's glass may look different or be elsewhere. */
   onGlass: (() => void) | null = null
+  /** The per-widget glass popover opened next to a widget: it comes out of it. */
+  emerge: ((id: string, el: HTMLElement) => void) | null = null
   /** Edit mode takes over removals so they can be undone. */
   onRemove: ((id: string) => void) | null = null
   private io: IntersectionObserver

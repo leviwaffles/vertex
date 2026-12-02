@@ -84,6 +84,7 @@ export function openGlassPop(host: GlassPopHost, id: string): void {
   document.body.append(el)
   fill()
   place()
+  host.rt.emerge?.(id, el)
   ;(el.querySelector('.gp-rows button.on') as HTMLElement | null)?.focus({ preventScroll: true })
 }
 
