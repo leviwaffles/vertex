@@ -7,8 +7,8 @@
 //  - Page text and screenshots are re-checked before sending: right tab, same page, not on the
 //    never-send list, not an internal page, sane sizes, real JPEG.
 //  - Private windows can't use AI unless Settings → AI allows it.
+import { KeyStore } from './aikeys'
 import { app, clipboard, safeStorage } from 'electron'
-import fs from 'node:fs'
 import { GoogleGenAI, type Content, type Part } from '@google/genai'
 import {
   BLOCK_REASONS,
@@ -29,7 +29,7 @@ import {
 } from '@shared/ai'
 import { uid } from '@shared/random'
 import type { AiContext, AiError, AiMessage, AiMode } from '@shared/types'
-import type { AiSendRequest } from '@shared/ipc'
+import type { AiSendRequest, AiKeyStatus } from '@shared/ipc'
 import { handle, send, broadcast, v } from './ipc'
 import { settings } from './settings'
 import { dataPath } from './store'
@@ -43,34 +43,37 @@ const MODES: readonly AiMode[] = ['text', 'visual', 'both']
 const KEEP_IMAGES = 2
 const MAX_MESSAGES = 60
 
-// ---------- API key (encrypted at rest) ----------
-const keyFile = () => dataPath('ai-key.bin')
+// ---------- API keys (several can be saved; each encrypted at rest; one is in use) ----------
+const keys = new KeyStore(() => dataPath('ai-keys.json'), {
+  available: () => safeStorage.isEncryptionAvailable(),
+  encrypt: (s) => safeStorage.encryptString(s),
+  decrypt: (b) => safeStorage.decryptString(b)
+}, () => dataPath('ai-key.bin'))
 
-function readKey(): string | null {
-  try {
-    if (!safeStorage.isEncryptionAvailable() || !fs.existsSync(keyFile())) return null
-    return safeStorage.decryptString(fs.readFileSync(keyFile()))
-  } catch {
-    return null
-  }
-}
+const readKey = (id?: string): string | null => (safeStorage.isEncryptionAvailable() ? keys.get(id) : null)
+const hasKey = () => keys.list().active !== null
 
-const hasKey = () => fs.existsSync(keyFile())
-
-function saveKey(key: string): { ok: boolean; message: string } {
-  if (!looksLikeApiKey(key)) return { ok: false, message: 'That doesn’t look like a Gemini API key. Copy it again from Google AI Studio.' }
-  if (!safeStorage.isEncryptionAvailable()) return { ok: false, message: 'Windows encryption isn’t available, so Vertex won’t store the key.' }
-  fs.writeFileSync(keyFile(), safeStorage.encryptString(key), { mode: 0o600 })
+/** Something about the keys changed: Settings and every AI panel redraw. */
+function keysChanged(): void {
   broadcast('aiKey', keyStatus())
   pushAll()
-  return { ok: true, message: 'API key saved (encrypted with your Windows account).' }
+}
+
+function saveKey(key: string, name?: string): { ok: boolean; message: string } {
+  if (!looksLikeApiKey(key)) return { ok: false, message: 'That doesn’t look like a Gemini API key. Copy it again from Google AI Studio.' }
+  const r = keys.add(key, name)
+  if (r.ok) keysChanged()
+  return r
 }
 
 const AI_STUDIO_KEYS = 'https://aistudio.google.com/apikey'
 /** How long after clicking "Get a key with Google" Settings may check the clipboard for the new key. */
 const CONNECT_WINDOW = 15 * 60_000
 let connectUntil = 0
-const keyStatus = () => ({ set: hasKey(), encryption: safeStorage.isEncryptionAvailable() })
+const keyStatus = (): AiKeyStatus => {
+  const l = keys.list()
+  return { set: l.active !== null, encryption: safeStorage.isEncryptionAvailable(), active: l.active, keys: l.keys }
+}
 
 function client(apiKey: string): GoogleGenAI {
   // Tests point this at a local mock server; release builds always talk to Google.
@@ -107,6 +110,8 @@ function context(win: BrowserWin): AiContext {
     enabled: s.enabled,
     unavailable: !s.enabled ? 'AI features are turned off.' : win.isPrivate && !s.allowPrivate ? 'AI is off in private windows.' : undefined,
     hasKey: hasKey(),
+    keys: keys.list().keys.map((k) => ({ id: k.id, name: k.name })),
+    activeKey: keys.list().active,
     model: s.model,
     defaultMode: s.defaultMode,
     tabId: tab?.id ?? null,
@@ -144,6 +149,10 @@ function pushAll(): void {
 }
 
 // ---------- requests ----------
+/** Stop waiting when nothing arrives: before the first part of an answer, and between parts. Tests can shorten them. */
+const testStall = !app.isPackaged ? Number(process.env.VERTEX_AI_STALL_MS) || 0 : 0
+const STALL_FIRST_MS = testStall || 90_000
+const STALL_NEXT_MS = testStall || 45_000
 /** Request history: alternating turns, failed exchanges left out, only the newest screenshots kept. */
 function buildContents(chat: Chat, uptoId: string): Content[] {
   const out: Content[] = []
@@ -193,6 +202,18 @@ async function run(tabId: number, chat: Chat, reply: AiMessage): Promise<void> {
   const abort = new AbortController()
   chat.abort = abort
   chat.busy = true
+  // Waiting forever looks broken: give up if nothing at all comes back for a while (a model may think
+  // before it writes, so the first wait is longer).
+  let stalled = false
+  let watchdog: ReturnType<typeof setTimeout> | undefined
+  const wait = (ms: number) => {
+    clearTimeout(watchdog)
+    watchdog = setTimeout(() => {
+      stalled = true
+      abort.abort()
+    }, ms)
+  }
+  wait(STALL_FIRST_MS)
   try {
     const stream = await client(key).models.generateContentStream({
       model: settings.value.ai.model,
@@ -202,6 +223,7 @@ async function run(tabId: number, chat: Chat, reply: AiMessage): Promise<void> {
     let blocked = false
     for await (const chunk of stream) {
       if (abort.signal.aborted) break
+      wait(STALL_NEXT_MS)
       const fb = chunk.promptFeedback?.blockReason
       const finish = chunk.candidates?.[0]?.finishReason
       if ((fb && fb !== 'BLOCKED_REASON_UNSPECIFIED') || (finish && BLOCK_REASONS.has(String(finish)) && finish !== 'OTHER')) blocked = true
@@ -211,6 +233,7 @@ async function run(tabId: number, chat: Chat, reply: AiMessage): Promise<void> {
         send(panel(), 'ai', { type: 'delta', tabId, id: reply.id, text })
       }
     }
+    if (stalled) return fail(aiError('slow'))
     if (abort.signal.aborted) {
       reply.stopped = true
     } else if (blocked) {
@@ -224,6 +247,7 @@ async function run(tabId: number, chat: Chat, reply: AiMessage): Promise<void> {
     const w = BrowserWin.findTab(tabId)?.win
     if (w) pushContext(w, true)
   } catch (err) {
+    if (stalled) return fail(aiError('slow'))
     if (abort.signal.aborted) {
       reply.stopped = true
       reply.streaming = false
@@ -235,6 +259,7 @@ async function run(tabId: number, chat: Chat, reply: AiMessage): Promise<void> {
     }
     fail(classifyError(err))
   } finally {
+    clearTimeout(watchdog)
     if (chat.abort === abort) chat.abort = undefined
   }
 }
@@ -415,9 +440,15 @@ export function initAi(): void {
     winFor(c.sender).newTab(u)
   })
 
-  // ---- key management (Settings → AI only) ----
+  // ---- key management (Settings → AI; the panel may only see names and pick one) ----
   handle('ai.key.status', () => keyStatus())
-  handle('ai.key.set', (_c, raw) => saveKey(v.str(raw, 300).trim()))
+  handle('ai.key.set', (_c, raw, name) => saveKey(v.str(raw, 300).trim(), typeof name === 'string' ? v.str(name, 40) : undefined))
+  handle('ai.key.select', (_c, id) => {
+    if (keys.select(v.str(id, 40))) keysChanged()
+  })
+  handle('ai.key.rename', (_c, id, name) => {
+    if (keys.rename(v.str(id, 40), v.str(name, 40))) keysChanged()
+  })
 
   // "Get a key with Google": open AI Studio (you sign in and create a key there), then offer to take
   // the key you copy. The clipboard is only looked at during this flow, only when Settings asks
@@ -444,17 +475,12 @@ export function initAi(): void {
     }
     return r
   })
-  handle('ai.key.clear', () => {
-    try {
-      fs.rmSync(keyFile(), { force: true })
-    } catch {
-      /* already gone */
-    }
-    broadcast('aiKey', keyStatus())
-    pushAll()
+  handle('ai.key.clear', (_c, id) => {
+    const which = typeof id === 'string' ? v.str(id, 40) : keys.list().active
+    if (which && keys.remove(which)) keysChanged()
   })
-  handle('ai.key.test', async () => {
-    const key = readKey()
+  handle('ai.key.test', async (_c, id) => {
+    const key = readKey(typeof id === 'string' ? v.str(id, 40) : undefined)
     if (!key) return { ok: false, message: aiError('nokey').message }
     const model = settings.value.ai.model
     try {
