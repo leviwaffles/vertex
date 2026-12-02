@@ -385,7 +385,7 @@ function registerHandlers(): void {
   handle('page.context', (c) => {
     const w = winFor(c.sender)
     const tab = w.tabs.find((t) => t.wc === c.sender)
-    return { workspaceId: tab?.workspaceId ?? w.workspaceId, private: w.isPrivate }
+    return { workspaceId: tab?.workspaceId ?? w.workspaceId, private: w.isPrivate, pageWidth: w.pageWidth() }
   })
   handle('layout.content', (c, rect, visible, tbh, aiRect) => winFor(c.sender).setContentRect(v.rect(rect), !!visible, v.num(tbh), aiRect ? v.rect(aiRect) : null))
   handle('tab.activate', (c, id) => {

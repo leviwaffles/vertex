@@ -405,6 +405,26 @@ export class BrowserWin implements TabHost {
   }
 
   // ---------- layout ----------
+  /**
+   * How wide pages would be without the AI panel. New tabs lay their boards out for this width, so
+   * opening or closing the panel only makes widgets a little narrower or wider, never rearranges them.
+   */
+  pageWidth(): number {
+    const c = this.contentRect
+    const a = this.aiOpen && this.aiRect && !this.htmlFull ? this.aiRect : null
+    if (!a) return Math.round(c.width)
+    return Math.round(Math.max(c.x + c.width, a.x + a.width) - Math.min(c.x, a.x))
+  }
+
+  private sentPageWidth = 0
+  private sendPageWidth(): void {
+    const w = this.pageWidth()
+    if (w === this.sentPageWidth || w <= 0) return
+    this.sentPageWidth = w
+    for (const t of this.tabs) if (t.wc && !t.wc.isDestroyed() && t.url.startsWith('vertex://newtab')) send(t.wc, 'pageWidth', w)
+    if (this.boardView && !this.boardView.webContents.isDestroyed()) send(this.boardView.webContents, 'pageWidth', w)
+  }
+
   setContentRect(rect: Rect, chromeVisible: boolean, titleBarHeight: number, aiRect: Rect | null = null): void {
     this.contentRect = rect
     this.chromeVisible = chromeVisible
@@ -464,6 +484,7 @@ export class BrowserWin implements TabHost {
     }
     this.layoutAi(radius)
     this.layoutBoard(radius)
+    this.sendPageWidth()
   }
 
   // ---------- AI panel ----------
