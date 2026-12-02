@@ -14,6 +14,7 @@ import { dataPath, readJson, writeFileAtomic } from '../store'
 
 const FILE = () => dataPath('boards.json')
 const BACKUPS = 5
+const OLD_LAYOUT = () => dataPath('boards.before-fibonacci.json')
 /** At most one backup per this interval, so a burst of edits doesn't rotate out older states. */
 const BACKUP_EVERY = 60 * 60 * 1000
 const DATA_DIR = () => dataPath('widget-data')
@@ -138,6 +139,13 @@ function sweepRemoved(): void {
 
 export function initBoards(): void {
   const raw = readJson(FILE())
+  // Boards from before Fibonacci sizes: keep that layout (once) so a board can have it back.
+  try {
+    const old = (raw as { boards?: { sizing?: unknown }[] } | null)?.boards
+    if (Array.isArray(old) && old.some((b) => b && b.sizing === undefined) && !fs.existsSync(OLD_LAYOUT())) fs.copyFileSync(FILE(), OLD_LAYOUT())
+  } catch (err) {
+    console.error('[boards] could not keep the old layout', err)
+  }
   const loaded = loadDoc(raw)
   if (loaded) doc = loaded
   else if (raw !== null || fs.existsSync(FILE())) {
@@ -162,6 +170,14 @@ export function initBoards(): void {
     }
   }, 10_000)
   setInterval(sweepRemoved, 60_000).unref?.()
+}
+
+/** A board's layout from before Fibonacci sizes: its grid and where each widget was. */
+function oldLayout(id: string): { grid: Board['grid']; widgets: { id: string; rect: Board['widgets'][number]['rect']; layouts?: Board['widgets'][number]['layouts'] }[] } | null {
+  const raw = readJson(OLD_LAYOUT()) as { boards?: Record<string, unknown>[] } | null
+  const found = Array.isArray(raw?.boards) ? raw.boards.find((b) => b && b.id === id && b.mode !== 'freeform') : null
+  const b = found ? cleanBoard({ ...found, sizing: 'free' }) : null
+  return b ? { grid: b.grid, widgets: b.widgets.map((w) => ({ id: w.id, rect: w.rect, layouts: w.layouts })) } : null
 }
 
 export function boardsDoc(): BoardsDoc {
@@ -414,6 +430,7 @@ export function initBoardIpc(): void {
   })
   handle('board.remove', (c, id) => removeBoard(v.str(id, 64), c.sender.id))
   handle('board.order', (c, ids) => orderBoards(ids, c.sender.id))
+  handle('board.oldLayout', (_c, id) => oldLayout(v.str(id, 64)))
   handle('board.export', (c, ids, withData) => exportToFile(c.sender, ids, withData === true))
   handle('board.import', (c) => importFromFile(c.sender))
   // Share codes are decoded in the page; what comes out is validated here like a file (layout only).

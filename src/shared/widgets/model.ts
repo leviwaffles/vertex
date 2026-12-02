@@ -1,5 +1,6 @@
 // Board data model: types, defaults, validation (every loaded or imported board goes through it) and
 // migrations, including the one-time move from the old fixed new tab layout.
+import { FIB_COLS, FIB_GAPS, FIB_ROWS, nearestOf, snapSpan, stepCols, toFibonacci } from './fibsize'
 import type { AccentChoice } from './schema'
 import { validateSettings, defaultsFor } from './schema'
 import { widgetDef, type Size } from './catalog'
@@ -63,6 +64,8 @@ export interface Board {
   workspaces: string[] | 'all'
   mode: 'grid' | 'freeform'
   grid: { cols: number; row: number; gap: number }
+  /** Widget sizes: Fibonacci numbers of cells (the default), or any size. Boards from before this have none and are converted. */
+  sizing: 'fib' | 'free'
   collision: 'push' | 'swap' | 'overlap'
   compact: boolean
   align: 'top' | 'center'
@@ -107,9 +110,8 @@ export const GLOBAL_STYLE_DEFAULTS: BoardsDoc['styleDefaults'] = {
 export const BOARD_DEFAULTS: Omit<Board, 'id' | 'name' | 'widgets'> = {
   workspaces: 'all',
   mode: 'grid',
-  // 60px rows + 12px gaps = the old new tab's 72px rows (it padded each widget by 6px), so migrated
-  // layouts look exactly as before.
-  grid: { cols: 12, row: 60, gap: 12 },
+  grid: { cols: 13, row: 55, gap: 13 },
+  sizing: 'fib',
   collision: 'push',
   compact: false,
   align: 'center',
@@ -159,7 +161,7 @@ function cleanRect(v: unknown, freeform: boolean): Rect | null {
   if (!isObj(v)) return null
   const lim = freeform ? 100_000 : 10_000
   const r = { x: num(v.x, 0, 0, lim), y: num(v.y, 0, 0, lim), w: num(v.w, 1, 1, lim), h: num(v.h, 1, 1, lim) }
-  return freeform ? r : { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.w), h: Math.round(r.h) }
+  return freeform ? r : { x: Math.round(r.x * 2) / 2, y: Math.round(r.y), w: Math.round(r.w), h: Math.round(r.h) }
 }
 
 export function cleanStyle(v: unknown): WidgetStyle {
@@ -240,6 +242,35 @@ export function cleanBgPartial(v: Record<string, unknown>): Partial<BackgroundSe
   return o
 }
 
+/** A freely sized grid board as a Fibonacci one (see fibsize.ts). Freeform boards only get the setting. */
+export function fibBoard(b: Board): Board {
+  const out: Board = { ...b, sizing: 'fib' }
+  if (b.mode === 'freeform') return out
+  const from = b.grid.cols
+  const cols = nearestOf(FIB_COLS, from)
+  const spacious = b.grid.row === 60 && b.grid.gap === 12
+  out.grid = spacious ? { cols, row: 55, gap: 13 } : { cols, row: nearestOf(FIB_ROWS, b.grid.row), gap: nearestOf(FIB_GAPS, b.grid.gap) }
+  const inside = new Set(b.widgets.flatMap((w) => w.children ?? []))
+  const free = { min: { w: 1, h: 1 }, max: { w: 13, h: 13 } }
+  const convert = (rects: [string, string, Rect][], a: number, z: number) =>
+    toFibonacci(rects.map(([id, type, rect]) => ({ id, rect, min: widgetDef(type)?.size.min ?? free.min, max: widgetDef(type)?.size.max ?? free.max })), a, z)
+  const top = b.widgets.filter((w) => !inside.has(w.id))
+  const main = convert(top.map((w) => [w.id, w.type, w.rect]), from, cols)
+  const oldCols = { narrow: Math.max(4, Math.round(from / 2)), wide: Math.round((from * 4) / 3) }
+  const sides = Object.fromEntries(
+    (['narrow', 'wide'] as const).map((bp) => [bp, convert(top.filter((w) => w.layouts?.[bp]).map((w) => [w.id, w.type, w.layouts![bp]!]), oldCols[bp], stepCols(cols, bp === 'narrow' ? -1 : 1))])
+  )
+  out.widgets = b.widgets.map((w) => {
+    if (inside.has(w.id)) return w
+    const layouts: WidgetInstance['layouts'] = {}
+    for (const bp of ['narrow', 'wide'] as const) if (sides[bp].has(w.id)) layouts[bp] = sides[bp].get(w.id)
+    const { layouts: _old, ...rest } = w
+    void _old
+    return { ...rest, rect: main.get(w.id) ?? w.rect, ...(Object.keys(layouts).length ? { layouts } : {}) }
+  })
+  return out
+}
+
 export function cleanBoard(v: unknown): Board | null {
   if (!isObj(v) || typeof v.id !== 'string' || !ID.test(v.id)) return null
   const d = BOARD_DEFAULTS
@@ -258,6 +289,7 @@ export function cleanBoard(v: unknown): Board | null {
     workspaces: ws,
     mode,
     grid: { cols: Math.round(num(g.cols, d.grid.cols, 4, 24)), row: Math.round(num(g.row, d.grid.row, 24, 240)), gap: Math.round(num(g.gap, d.grid.gap, 0, 48)) },
+    sizing: v.sizing === 'free' ? 'free' : 'fib',
     collision: mode === 'grid' && v.collision === 'overlap' ? 'push' : oneOf(v.collision, ['push', 'swap', 'overlap'] as const, d.collision),
     compact: v.compact === true,
     align: oneOf(v.align, ['top', 'center'] as const, d.align),
@@ -275,6 +307,17 @@ export function cleanBoard(v: unknown): Board | null {
     if (Object.keys(s).length) b.background.settings = s
   }
   if (typeof v.paletteId === 'string' && v.paletteId.length <= 64) b.paletteId = v.paletteId
+  // Boards (and imports) from before Fibonacci sizes are converted; later ones are only checked.
+  if (v.sizing !== 'fib' && v.sizing !== 'free') return fibBoard(b)
+  if (b.sizing === 'fib' && mode === 'grid') {
+    b.grid = { cols: nearestOf(FIB_COLS, b.grid.cols), row: nearestOf(FIB_ROWS, b.grid.row), gap: nearestOf(FIB_GAPS, b.grid.gap) }
+    const inside = new Set(b.widgets.flatMap((w) => w.children ?? []))
+    for (const w of b.widgets) {
+      const size = widgetDef(w.type)?.size
+      if (!size || inside.has(w.id)) continue
+      w.rect = { ...w.rect, w: snapSpan(w.rect.w, size.min.w, Math.min(b.grid.cols, size.max.w)), h: snapSpan(w.rect.h, size.min.h, size.max.h) }
+    }
+  }
   return b
 }
 
@@ -341,8 +384,8 @@ export interface LegacyNewTab {
 }
 
 /**
- * The old new tab → a board. Same 12-column grid and row height, so every enabled widget keeps its
- * exact place and size; each one's options move into its settings. Disabled widgets aren't placed
+ * The old new tab → a board: every enabled widget keeps its place (at the nearest Fibonacci size, see
+ * fibsize.ts); each one's options move into its settings. Disabled widgets aren't placed
  * (they weren't shown), and the old notes text stays where it was, so nothing is lost: the first
  * Notes widget picks it up.
  */
@@ -356,8 +399,7 @@ export function migrateLegacy(nt: LegacyNewTab): BoardsDoc {
     if (w.id === 'greeting') inst.settings = { ...inst.settings, text: nt.greeting, byTime: nt.greetingByTime }
     widgets.push(inst)
   }
-  const board = newBoard('Home', widgets)
-  board.align = 'center'
+  const board = fibBoard({ ...newBoard('Home', widgets), grid: { cols: 12, row: 60, gap: 12 }, align: 'center' })
   return {
     version: BOARD_SCHEMA_VERSION,
     boards: [board],

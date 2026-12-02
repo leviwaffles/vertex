@@ -6,6 +6,7 @@ import fs from 'node:fs'
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
+import { snapSpan, stepSpan } from '../../src/shared/widgets/fibsize'
 import { closeApp } from './close'
 import type { AddressInfo } from 'node:net'
 import type { BoardsDoc, WidgetInstance } from '../../src/shared/widgets/model'
@@ -152,7 +153,7 @@ test('keyboard only: focus, move, resize, settings, remove', async () => {
   await nt.keyboard.press('ArrowDown')
   await expect.poll(async () => (await s.widget('search')).rect.y).toBe(r0.y + 1)
   await nt.keyboard.press('Shift+ArrowLeft')
-  await expect.poll(async () => (await s.widget('search')).rect.w).toBe(r0.w - 1)
+  await expect.poll(async () => (await s.widget('search')).rect.w).toBe(stepSpan(r0.w, -1))
 
   await nt.keyboard.press('Enter')
   await expect(nt.locator('.wpanel')).toBeVisible()
@@ -213,7 +214,7 @@ test('migration from the old new tab layout', async () => {
   const board = (await s.doc()).boards[0]
   const enabled = old.widgets.filter((w: { enabled: boolean }) => w.enabled)
   expect(board.widgets.map((w) => w.type).sort()).toEqual(enabled.map((w: { id: string }) => w.id).sort())
-  for (const o of enabled) expect(board.widgets.find((w) => w.type === o.id)!.rect).toEqual({ x: o.x, y: o.y, w: o.w, h: o.h })
+  for (const o of enabled) expect(board.widgets.find((w) => w.type === o.id)!.rect).toMatchObject({ w: snapSpan(o.w), h: snapSpan(o.h) })
   expect((await s.widget('clock')).settings.style).toBe(old.clockStyle)
   expect((await s.widget('greeting')).settings.text).toBe(old.greeting)
   await expect(s.nt.locator('section.w[data-type=clock] .clock.analog')).toBeVisible()
