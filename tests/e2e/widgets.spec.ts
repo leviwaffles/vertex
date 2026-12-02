@@ -603,3 +603,55 @@ test('Reading Plan: start a plan, missed days wait with today’s, check off, sh
   await expect(p.locator('.rp-item')).toHaveText(['Ruth 1–2'])
   expect(errors).toEqual([])
 })
+
+test('Memory Verse, Prayer List and My Verses: learn a verse, review it, pray and mark answered, find saved verses and highlights', async () => {
+  const { nt } = s
+  const errors: string[] = []
+  nt.on('pageerror', (e) => errors.push(e.message))
+  const at = (id: string, type: string, x: number, y: number, w: number, h: number) => ({ id, type, rect: { x, y, w, h }, z: 1, settings: {}, style: {} })
+  await nt.evaluate(async (ws) => {
+    const b = ((await window.vertex!.invoke('board.doc')) as { doc: BoardsDoc }).doc.boards[0]
+    await window.vertex!.invoke('board.put', { ...b, widgets: ws } as never)
+  }, [at('m', 'memoryverse', 0, 0, 5, 3), at('pr', 'prayerlist', 5, 0, 5, 5), at('my', 'myverses', 0, 3, 5, 5), at('r', 'reader', 5, 5, 8, 5)])
+  const sys = (op: string, ...args: unknown[]) => nt.evaluate(([o, a]) => window.vertex!.invoke('wsys', 'm', o as never, a as unknown[]), [op, args] as const) as Promise<never>
+  type Data = { memory: { ref: string; step: number; due: string }[]; prayers: { text: string; answered?: number }[] }
+
+  // Memory Verse: add by reference, turn the card, Got it.
+  const m = nt.locator('section.w[data-id=m]')
+  for (const x of ((await sys('bible.data')) as { memory: { id: string }[] }).memory) await sys('bible.edit', { op: 'remove', kind: 'memory', id: x.id })
+  await m.hover()
+  await m.getByRole('button', { name: /^Add a verse/ }).first().click()
+  const dlg = nt.locator('dialog.w-dialog')
+  await dlg.locator('input').first().fill('Ps 119:105')
+  await dlg.getByRole('button', { name: 'Add' }).click()
+  await expect(m.locator('.mv-front')).toContainText('Psalm 119:105')
+  await m.locator('.mv-card').press('Enter')
+  await expect(m.locator('.mv-card')).toHaveAttribute('aria-pressed', 'true')
+  await expect(m.locator('.mv-text')).toContainText('lamp')
+  await m.getByRole('button', { name: 'Got it' }).click()
+  await expect.poll(async () => ((await sys('bible.data')) as Data).memory.map((x) => [x.ref, x.step])).toEqual([['Ps.119.105', 1]])
+  await expect(m.locator('.mv-front')).toContainText('Next review in 2 days')
+
+  // Prayer List: three to pray for, mark one answered.
+  const pr = nt.locator('section.w[data-id=pr]')
+  for (const text of ['One', 'Two', 'Three', 'Four']) await sys('bible.edit', { op: 'put', kind: 'prayers', item: { text } })
+  await expect(pr.locator('.pl-section').first()).toHaveText('Pray for today')
+  const first = pr.locator('.pl-item').first()
+  await first.hover()
+  await first.getByRole('button', { name: /^Mark/ }).click()
+  await expect.poll(async () => ((await sys('bible.data')) as Data).prayers.filter((x) => x.answered).length).toBe(1)
+  await expect(pr.locator('.pl-answered')).toHaveText(/Answered \(1\)/)
+
+  // My Verses: a saved verse and a highlight; filter; open in the reader.
+  await sys('bible.edit', { op: 'put', kind: 'saved', item: { ref: 'Rom.12.2', translation: 'bsb', tags: ['mind'] } })
+  await sys('bible.edit', { op: 'highlight', refs: ['Isa.26.3', 'Isa.26.4'], accent: 1 })
+  const my = nt.locator('section.w[data-id=my]')
+  await expect(my.locator('.myv-head .bv-ref', { hasText: 'Isa 26:3–4' })).toHaveCount(1)
+  await expect(my.locator('.myv-head .bv-ref', { hasText: 'Rom 12:2' })).toHaveCount(1)
+  await my.locator('select[aria-label=Tag]').selectOption('mind')
+  await expect(my.locator('.myv-head .bv-ref')).toHaveText(['Rom 12:2'])
+  await expect(my.locator('.myv-text').first()).toContainText('transformed')
+  await my.locator('button.myv-open').first().click()
+  await expect(nt.locator('section.w[data-id=r] .rd-sellabel')).toHaveText('Rom 12:2')
+  expect(errors).toEqual([])
+})
