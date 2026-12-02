@@ -141,6 +141,8 @@ export interface SiteSettings {
   adblock?: boolean
   originalIcon?: boolean
   permissions?: Partial<Record<PermissionKind, 'allow' | 'deny' | 'ask'>>
+  /** App links this site may open without asking (schemes like roblox-player, zoommtg). */
+  apps?: string[]
 }
 
 export type ThreatKind = 'phishing' | 'malware'

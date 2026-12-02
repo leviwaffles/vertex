@@ -1668,7 +1668,19 @@ function siteEditor(host: string, site: SiteSettings): HTMLElement {
   return h(
     'details.site.card',
     h('summary', h('b', host), h('span.muted.small', describeSite(site))),
-    h('div.site-body', h('div.inline.wrap', h('label.inline', 'Zoom', zoom), h('label.inline', ad, 'Block ads'), chk('forceDark', 'Force dark mode'), chk('originalIcon', 'Keep original icon'), chk('blocked', 'Block this site')), perms, css, h('div.inline', h('div', { style: 'flex:1' }), button('Remove site settings', () => vx.invoke('site.set', host, null), 'small danger')))
+    h('div.site-body', h('div.inline.wrap', h('label.inline', 'Zoom', zoom), h('label.inline', ad, 'Block ads'), chk('forceDark', 'Force dark mode'), chk('originalIcon', 'Keep original icon'), chk('blocked', 'Block this site')), perms, appsRow(host, site, upd), css, h('div.inline', h('div', { style: 'flex:1' }), button('Remove site settings', () => vx.invoke('site.set', host, null), 'small danger')))
+  )
+}
+
+/** App links this site may open without asking, each removable. */
+function appsRow(host: string, site: SiteSettings, upd: (p: Partial<SiteSettings>) => unknown): HTMLElement | null {
+  const apps = site.apps ?? []
+  if (!apps.length) return null
+  void host
+  return h(
+    'div.inline.wrap',
+    h('span.muted.small', 'Opens apps without asking:'),
+    ...apps.map((a) => h('span.ns-chip', `${a}:`, h('button', { title: `Ask again before opening ${a}: links`, 'aria-label': `Ask again before opening ${a}: links`, html: icons.close, onclick: () => void upd({ apps: apps.filter((x) => x !== a).length ? apps.filter((x) => x !== a) : undefined }) })))
   )
 }
 
@@ -1680,6 +1692,7 @@ function describeSite(s: SiteSettings): string {
   if (s.adblock === false) parts.push('ads allowed')
   if (s.css) parts.push('custom CSS')
   if (s.originalIcon) parts.push('original icon')
+  if (s.apps?.length) parts.push(`opens ${s.apps.join(', ')}`)
   const p = Object.entries(s.permissions ?? {}).filter(([, v]) => v !== 'ask')
   if (p.length) parts.push(p.map(([k, v]) => `${k}: ${v}`).join(', '))
   return parts.length ? ' · ' + parts.join(' · ') : ''

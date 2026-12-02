@@ -224,16 +224,20 @@ function permission(req: OverlayRequest): void {
 
 // ---------- confirm / prompt (modal) ----------
 function confirmView(req: OverlayRequest): void {
-  const p = req.payload as { title: string; message?: string; confirm?: string; cancel?: string; input?: string }
+  const p = req.payload as { title: string; message?: string; confirm?: string; cancel?: string | null; input?: string; check?: string }
   const input = p.input !== undefined ? (h('input.input', { value: p.input }) as HTMLInputElement) : null
-  const ok = () => vx.invoke('overlay.resolve', req.id!, input ? input.value : true)
+  // An optional checkbox ("always allow…"): the answer becomes { ok, checked }.
+  const check = p.check ? (h('input.check', { type: 'checkbox' }) as HTMLInputElement) : null
+  const ok = () => vx.invoke('overlay.resolve', req.id!, input ? input.value : check ? { ok: true, checked: check.checked } : true)
+  const no = () => vx.invoke('overlay.resolve', req.id!, check ? { ok: false, checked: false } : false)
   const pop = h(
     'div.pop.cardpop.centered',
     { role: 'dialog' },
     h('h3', p.title),
     p.message ? h('p', p.message) : null,
     input,
-    h('div.row.end', h('button.btn', { onclick: () => vx.invoke('overlay.resolve', req.id!, false) }, p.cancel ?? 'Cancel'), h('button.btn.primary', { onclick: ok }, p.confirm ?? 'OK'))
+    check ? h('label.row.confirm-check', check, h('span', p.check!)) : null,
+    h('div.row.end', p.cancel === null ? null : h('button.btn', { onclick: no }, p.cancel ?? 'Cancel'), h('button.btn.primary', { onclick: ok }, p.confirm ?? 'OK'))
   )
   keyHandler = (e) => {
     if (e.key === 'Enter') ok()

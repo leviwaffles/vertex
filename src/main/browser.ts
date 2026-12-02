@@ -14,7 +14,7 @@ import { BrowserWin, type SavedWindow } from './window'
 import { hooks } from './hooks'
 import { glassSys, glassSysReady, initGlassSys } from './glasssys'
 import { closedTabs } from './state'
-import { setNewTabMicGate, setPermissionAsker, setThreatGate } from './security'
+import { setExternalAsker, setNewTabMicGate, setPermissionAsker, setThreatGate } from './security'
 import { hasPermission as widgetHas } from './widgets/permissions'
 import { allowHostForSession, initThreats, threatFor, threatStatus, updateThreatLists } from './threats'
 import { getArticle } from './reader'
@@ -191,6 +191,11 @@ export function initBrowser(): void {
     })) as { allow: boolean; remember: boolean } | null
   })
 
+  // Pages and frames that launch apps (Roblox, Zoom…) get the same question as app links you click.
+  setExternalAsker((wc, url, fromUrl) => {
+    const win = BrowserWin.fromWebContents(wc)
+    if (win && !win.win.isDestroyed()) win.openApp(url, fromUrl)
+  })
   setPermissionAsker(async (wc, host, kind, label) => {
     const win = BrowserWin.fromWebContents(wc)
     if (!win) return false
