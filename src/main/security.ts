@@ -43,7 +43,8 @@ const PROMPTABLE: Record<string, { kind: PermissionKind; label: string }> = {
 }
 /** Harmless permissions granted without asking. */
 const ALWAYS_ALLOW = new Set(['fullscreen', 'clipboard-sanitized-write', 'pointerLock', 'window-management', 'idle-detection-off'])
-// Notably absent (always denied): fileSystem, openExternal, hid, serial, usb, midiSysex, keyboardLock,
+// openExternal (apps) is asked about by Vertex itself, see openExternalSafely.
+// Notably absent (always denied): fileSystem, hid, serial, usb, midiSysex, keyboardLock,
 // speaker-selection, storage-access, top-level-storage-access.
 
 export type PermissionAsker = (wc: WebContents, host: string, kind: PermissionKind, label: string) => Promise<boolean>
@@ -78,6 +79,12 @@ export function hardenSession(ses: Session): void {
 
   ses.setPermissionRequestHandler((wc, permission, callback, details) => {
     const url = details.requestingUrl || wc.getURL()
+    // A page or frame launching an app (Roblox, Zoom, Steam…): Vertex asks and opens it itself.
+    if (permission === 'openExternal') {
+      const ext = (details as { externalURL?: string }).externalURL
+      if (ext && /^https?:/i.test(url)) externalAsker?.(wc, ext, url)
+      return callback(false)
+    }
     const verdict = classifyUrl(url)
     if (verdict === 'internal') {
       // The new tab may use the microphone (audio only) when a widget holds Vertex's own microphone grant.
@@ -193,11 +200,61 @@ export function guardNavigation(from: string, to: string, isMainFrame: boolean, 
   return true
 }
 
-/** Opens mailto:, ms-settings: and other OS protocols after the user confirms. */
-export async function openExternalSafely(url: string, confirm: (url: string) => Promise<boolean>): Promise<void> {
-  if (classifyUrl(url) !== 'external') return
-  if (/^(file|ms-msdt|search-ms|ms-officecmd|ms-word|ms-excel|ms-powerpoint):/i.test(url)) return // abused schemes
-  if (await confirm(url)) await shell.openExternal(url)
+/** Schemes that have been used to attack Windows; never opened from a page. */
+const ABUSED_SCHEMES = /^(file|ms-msdt|search-ms|ms-officecmd|ms-word|ms-excel|ms-powerpoint|ms-cxh|ms-cxh-full|shell|vbscript|javascript):/i
+
+/** What to ask before an app opens: the app's name (as Windows knows it), the site asking, the scheme. */
+export interface AppAsk {
+  url: string
+  scheme: string
+  app: string
+  site: string
+}
+/** The answer: open it, and (from a normal window) stop asking for this site and scheme. */
+export type AppAsker = (info: AppAsk) => Promise<{ open: boolean; always: boolean } | null>
+
+const asking = new Set<string>()
+/** The same launch often arrives twice (as a navigation and as Chromium's request): one answer covers both. */
+const answered = new Map<string, number>()
+
+/**
+ * Open a link meant for another app (roblox-player:, zoommtg:, mailto:, ms-settings:…), like Chrome:
+ * ask first, naming the app; "always allow" skips the question for that site and scheme next time.
+ * A page that keeps trying while the question is open gets no second one.
+ */
+export async function openExternalSafely(url: string, ask: AppAsker, fromUrl = '', canRemember = true): Promise<void> {
+  if (classifyUrl(url) !== 'external' || ABUSED_SCHEMES.test(url) || url.length > 8000) return
+  const scheme = url.slice(0, url.indexOf(':')).toLowerCase()
+  const site = /^https?:/i.test(fromUrl) ? hostOf(fromUrl) : ''
+  let appName = ''
+  try {
+    appName = app.getApplicationNameForProtocol(url)
+  } catch {
+    /* unknown */
+  }
+  if (site && appName && settings.value.sites[site]?.apps?.includes(scheme)) return void shell.openExternal(url).catch(() => undefined)
+  const key = `${site}|${scheme}`
+  if (asking.has(key) || Date.now() - (answered.get(url) ?? 0) < 2000) return
+  asking.add(key)
+  try {
+    const r = await ask({ url, scheme, app: appName.replace(/\.exe$/i, ''), site })
+    if (!r?.open || !appName) return
+    if (r.always && site && canRemember) {
+      const cur = settings.value.sites[site] ?? {}
+      settings.set('sites', { ...settings.value.sites, [site]: { ...cur, apps: [...new Set([...(cur.apps ?? []), scheme])].slice(0, 50) } })
+    }
+    await shell.openExternal(url).catch(() => undefined)
+  } finally {
+    asking.delete(key)
+    answered.set(url, Date.now())
+    if (answered.size > 50) answered.delete(answered.keys().next().value!)
+  }
+}
+
+/** Who asks about app links that come through Chromium (pages and frames launching apps). */
+let externalAsker: ((wc: WebContents, url: string, fromUrl: string) => void) | null = null
+export function setExternalAsker(fn: (wc: WebContents, url: string, fromUrl: string) => void): void {
+  externalAsker = fn
 }
 
 export function webPrefs(ses: Session, preload: string) {

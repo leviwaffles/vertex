@@ -4,7 +4,7 @@ import path from 'node:path'
 import { classifyUrl, hostOf, isInternalUrl, NEWTAB_URL } from '@shared/url'
 import { sameExtension } from '@shared/extensions'
 import type { TabState } from '@shared/types'
-import { guardNavigation, openExternalSafely, webPrefs } from './security'
+import { guardNavigation, webPrefs } from './security'
 import { settings } from './settings'
 import { isFocusBlocked } from './widgets/focusblock'
 import { hooks } from './hooks'
@@ -32,7 +32,8 @@ export interface TabHost {
   onContextMenu(tab: Tab, params: Electron.ContextMenuParams): void
   onHtmlFullscreen(tab: Tab, on: boolean): void
   onFindResult(tab: Tab, result: Electron.Result): void
-  confirmExternal(url: string): Promise<boolean>
+  /** A link meant for another app: ask, then open it (see openExternalSafely). */
+  openApp(url: string, fromUrl: string): void
   recordVisit(tab: Tab, url: string, title: string): void
   updateVisitTitle(url: string, title: string): void
   saveFavicon(pageUrl: string, iconUrl: string, ses: Session): Promise<string | undefined>
@@ -138,7 +139,7 @@ export class Tab {
     const verdict = classifyUrl(url)
     if (verdict === 'blocked') return
     if (verdict === 'external') {
-      void openExternalSafely(url, (u) => this.host.confirmExternal(u))
+      this.host.openApp(url, '')
       return
     }
     if (this.isSiteBlocked(url)) return this.showBlocked(url)
@@ -252,7 +253,7 @@ export class Tab {
       const from = wc.getURL()
       if (!guardNavigation(from, e.url, e.isMainFrame, false)) {
         e.preventDefault()
-        if (classifyUrl(e.url) === 'external' && e.isMainFrame) void openExternalSafely(e.url, (u) => this.host.confirmExternal(u))
+        if (classifyUrl(e.url) === 'external') this.host.openApp(e.url, from)
         return
       }
       if (e.isMainFrame && this.isSiteBlocked(e.url)) {
@@ -271,7 +272,7 @@ export class Tab {
       const verdict = classifyUrl(url)
       const fromInternal = isInternalUrl(wc.getURL())
       if (verdict === 'external') {
-        void openExternalSafely(url, (u) => this.host.confirmExternal(u))
+        this.host.openApp(url, wc.getURL())
         return { action: 'deny' }
       }
       if (verdict === 'blocked' || verdict === 'file' || (verdict === 'internal' && !fromInternal)) return { action: 'deny' }

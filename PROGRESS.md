@@ -329,3 +329,9 @@ Your choice: every width and height is a Fibonacci number of cells (not only the
 - New widget (Info): Y Combinator's Hacker News: front page, best today, newest, Ask HN, Show HN or jobs; 5–34 stories, an optional minimum of points, numbered or not, checked every 5–60 minutes. Title opens the story (or the post itself) in a background tab, the comment count opens the discussion; opened stories are dimmed (remembered per widget, not in private windows).
 - Data: one request per refresh to hn.algolia.com (Hacker News' public search API, no key), its only allowed host. Titles are shown as text; only http(s) links are kept (`lib-hn.ts`, unit-tested).
 - Checked with live data (`hn.cjs` 9/9) and at every size, light and dark, three palettes.
+
+## App links like Roblox — done (2026-12-02)
+
+- Games and apps launched from a site (Roblox's `roblox-player:`, Zoom, Steam…) did nothing: those launches reach Vertex as Chromium's "open external" request, which was always refused silently. Now every way a page opens an app (navigating, a hidden frame like Roblox uses, a new window, a clicked link) asks like Chrome: "Open Roblox?", naming the app Windows has registered, with "Always allow <site> to open links of this type in <app>" (not in private windows). Nothing installed for the link: Vertex says so. A page that keeps trying gets one question; the same launch arriving twice is answered once. Attack-prone schemes stay blocked.
+- **Older bug found on the way:** saving any setting threw away every per-site entry (remembered permissions, per-site zoom, ad-block exceptions, blocked sites, dark mode, custom CSS), since the first version. Site settings are now cleaned and kept (`cleanSites`).
+- Checks: `apps.cjs` 12/12 with Windows' own Settings app (apps are never really opened in the test), 2 new unit tests, 375 unit and 13 end-to-end tests. Not tried with Roblox itself.
