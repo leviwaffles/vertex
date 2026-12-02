@@ -9,5 +9,5 @@
 .scripture .vnum { color: var(--vnum, var(--ink-s-links, var(--text-2))); font-size: .7em; line-height: 0; margin-right: .3em; }
 .scripture.nums-inline .vnum { vertical-align: baseline; font-size: 1em; line-height: inherit; }
 /* Dark red on light pages, light red on dark ones. */
-.scripture .red { color: #A3262A; }
-:root[data-dark] .scripture .red { color: #F2A09A; }
+.scripture .red { color: var(--s-red, #A3262A); }
+:root[data-dark] { --s-red: #F2A09A; }

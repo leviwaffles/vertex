@@ -81,6 +81,16 @@ export const GLASS_DEFAULTS: GlassSettings = {
 const REFRACTION_STEP = 20
 /** Search bar, clock and greeting. */
 export const HERO_TYPES: readonly string[] = ['search', 'clock', 'greeting']
+/** Widgets that are hero elements only at their hero size, in grid cells: Verse of the Day at 5×3 (BIBLE-WIDGETS.md). */
+export const HERO_AT: Readonly<Record<string, { w: number; h: number }>> = { votd: { w: 5, h: 3 } }
+
+/** A hero element: by type, or by type and size. (A freeform board's rect is in px, far above any grid size, so it counts as large.) */
+export function isHero(w: string | { type: string; rect?: { w: number; h: number } }): boolean {
+  const type = typeof w === 'string' ? w : w.type
+  if (HERO_TYPES.includes(type)) return true
+  const at = HERO_AT[type]
+  return !!at && typeof w !== 'string' && !!w.rect && w.rect.w >= at.w && w.rect.h >= at.h
+}
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
@@ -150,10 +160,10 @@ export function variantPatch(variant: GlassVariant, tint: GlassTint): GlassOverr
 }
 
 /** The refraction to draw: none when solid, one step stronger on hero widgets that don't set their own. */
-export function refractionFor(type: string, global: GlassSettings, overrides?: GlassOverrides): number {
+export function refractionFor(type: string | { type: string; rect?: { w: number; h: number } }, global: GlassSettings, overrides?: GlassOverrides): number {
   const g = effectiveGlass(global, overrides)
   if (g.variant === 'solid') return 0
-  if (!HERO_TYPES.includes(type) || overrides?.refraction !== undefined || g.refraction === 0) return g.refraction
+  if (!isHero(type) || overrides?.refraction !== undefined || g.refraction === 0) return g.refraction
   return Math.min(100, g.refraction + REFRACTION_STEP)
 }
 
@@ -163,6 +173,7 @@ export interface GlassSubject {
   type: string
   glass?: GlassOverrides
   style: { surface?: string; radius?: number; padding?: number }
+  rect?: { w: number; h: number }
 }
 
 /**
@@ -171,7 +182,7 @@ export interface GlassSubject {
  */
 export function isGlass(w: GlassSubject, defaultSurface: string): boolean {
   const surface = w.style.surface ?? defaultSurface
-  return HERO_TYPES.includes(w.type) || !!w.glass || (surface !== 'ghost' && surface !== 'outline')
+  return isHero(w) || !!w.glass || (surface !== 'ghost' && surface !== 'outline')
 }
 
 export interface GlassLookStyle {
@@ -191,7 +202,7 @@ export function glassStyle(w: GlassSubject, global: GlassSettings, defaultSurfac
   const cls = ['glass', `glass-${g.variant}`]
   if (w.glass) cls.push('glass-custom')
   const tint = g.tint === 'none' ? 'transparent' : g.tint === 'auto' ? 'var(--g-auto, transparent)' : `var(--accent-${g.tint.slice(-1)})`
-  const radius = w.style.radius ?? (HERO_TYPES.includes(w.type) ? RADIUS.hero : RADIUS.widget)
+  const radius = w.style.radius ?? (isHero(w) ? RADIUS.hero : RADIUS.widget)
   return {
     settings: g,
     radius,

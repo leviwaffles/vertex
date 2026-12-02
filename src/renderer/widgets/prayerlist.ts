@@ -11,6 +11,7 @@ import { toKjv } from '@shared/bible/versemap'
 import type { SizeClass, WidgetContext, WidgetHandle } from './api'
 import {
   onReaders,
+  timer,
   openInReader,
   readerAvailable,
   readingOf,
@@ -37,6 +38,7 @@ const spanOf = (p: Prayer): Span | null => {
 }
 
 export function mount(ctx: WidgetContext): WidgetHandle {
+  const firstPaint = timer('prayerlist:first-paint')
   const root = h('div.plist')
   const live = h('span.sr-only', { 'aria-live': 'polite' })
   ctx.el.append(root, live)
@@ -181,6 +183,7 @@ export function mount(ctx: WidgetContext): WidgetHandle {
   }
 
   function draw(): void {
+    queueMicrotask(firstPaint)
     if (ctx.private) return void ctx.state.empty('Your prayer list isn’t shown in private windows')
     ctx.state.ready()
     const open = list.filter((p) => !p.answered).sort((a, b) => b.at - a.at)

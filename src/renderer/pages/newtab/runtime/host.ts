@@ -10,7 +10,7 @@ import { settingsUrls, validateSettings } from '@shared/widgets/schema'
 import type { BoardsDoc, WidgetInstance, WidgetStyle } from '@shared/widgets/model'
 import type { MemberInfo, SizeClass, WidgetContext, WidgetHandle } from '../../../widgets/api'
 import { isContainer } from '@shared/widgets/groups'
-import { glassStyle, type GlassLookStyle } from '@shared/glass'
+import { glassStyle, isHero, type GlassLookStyle } from '@shared/glass'
 import { isOverlay } from '../overlay'
 import { loadWidget } from './registry'
 import { refreshLoop, widgetFetch } from './net'
@@ -414,8 +414,10 @@ export class WidgetHost {
     const approvalChanged = !!next.approved !== !!this.inst.approved
     const heldChanged = !!next.held !== !!this.inst.held
     const glassChanged = JSON.stringify(next.glass) !== JSON.stringify(this.inst.glass)
+    // A widget can become a hero element by its size (Verse of the Day at 5×3).
+    const heroChanged = isHero(next) !== isHero(this.inst)
     this.inst = next
-    if (styleChanged || glassChanged) this.applyStyle()
+    if (styleChanged || glassChanged || heroChanged) this.applyStyle()
     if (heldChanged) {
       void this.reload()
       return

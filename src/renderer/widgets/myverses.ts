@@ -16,6 +16,7 @@ import {
   chapterOf,
   transLabel,
   onReaders,
+  timer,
   openInReader,
   readerAvailable,
   readingOf,
@@ -42,6 +43,7 @@ type D = { kind: '' | 'saved' | 'highlight'; book: string; accent: '' | '1' | '2
 const NONE: D = { kind: '', book: '', accent: '', tag: '' }
 
 export function mount(ctx: WidgetContext): WidgetHandle {
+  const firstPaint = timer('myverses:first-paint')
   const root = h('div.myv')
   const live = h('span.sr-only', { 'aria-live': 'polite' })
   ctx.el.append(root, live)
@@ -224,6 +226,7 @@ export function mount(ctx: WidgetContext): WidgetHandle {
   }
 
   function draw(): void {
+    queueMicrotask(firstPaint)
     if (ctx.private) return void ctx.state.empty('Your verses aren’t shown in private windows')
     ctx.state.ready()
     io?.disconnect()

@@ -1,6 +1,6 @@
 # Bible widgets — progress
 
-Read this first when resuming. The request is `BIBLE-WIDGETS.md`; the platform is in `WIDGETS.md` and `WIDGETS-GUIDE.md`. Work happens in the worktree `Vertex-bible`, branch `bible-widgets`. Stages are done strictly in order; stop after each one and wait for "next".
+Read this first when resuming. The request is `BIBLE-WIDGETS.md`; the platform is in `WIDGETS.md` and `WIDGETS-GUIDE.md`. Work happens in the worktree `Vertex-bible`, branch `bible-widgets`. Stages are done strictly in order; stop after each one and wait for "next". **All eight stages are done** (2026-12-02); the branch is local only, never pushed.
 
 ## Status
 
@@ -13,7 +13,7 @@ Read this first when resuming. The request is `BIBLE-WIDGETS.md`; the platform i
 | 5 Reading Plan | done |
 | 6 Memory Verse, Prayer List, My Verses | done |
 | 7 Online translations | done |
-| 8 Glass, accessibility, polish | not started |
+| 8 Glass, accessibility, polish | done |
 
 ## Stage 1: what exists
 
@@ -312,6 +312,55 @@ I read the ESV API's documentation and conditions (api.esv.org) and API.Bible's 
 - API.Bible's documentation names the FUMS token `fumsToken` on one page and lists `fums` / `fumsId` on another; Vertex sends whichever is there.
 - One API.Bible translation at a time.
 - Several ESV widgets on one page could together show more than 500 verses in theory (each shows a chapter at most).
+
+## Stage 8: what exists
+
+Glass, accessibility and performance, checked against sections 5 to 7 of the brief.
+
+| What | Where |
+| --- | --- |
+| Hero by size: Verse of the Day at 5×3 or larger is a hero element (radius 34, refraction one step stronger), like the search bar, clock and greeting | `isHero`, `HERO_AT` in `src/shared/glass.ts`; the compositor and `host.ts` (re-styles when a resize makes it one) |
+| Words of Jesus follow a widget whose text flipped to suit the wallpaper (`--s-red`, set from the glass legibility's `data-ink`) | `common/scripture.css`, `styles/bible.css` |
+| Focus rings 2 px in Accent 1 in every Bible widget, its panels and the plan dialog | `styles/bible.css` |
+| The progress ring's motion follows reduced motion | `styles/bible.css` |
+| Timings: `performance.measure('bible:…')` for each widget's first paint, reference jumps and searches | `timer()` in `lib-bible.ts` |
+| Tests | `tests/unit/bible-glass.test.ts` |
+
+### Section 5, glass
+
+- Every Bible widget uses the page's glass and the platform's per-widget override (right-click › Glass › Custom…), and the 5×3 Verse of the Day is one step stronger in refraction with the hero radius.
+- Contrast safety comes from the glass branch's adaptive legibility (merged with main): text flips to dark or light per widget and a dimming layer is added when contrast would fall under 4.5:1. Checked in pixels with Clear glass, dark mode, over a plain white wallpaper: scripture 17.9:1, verse numbers 15.7:1, every Bible widget flipped to dark text, the words of Jesus in the dark red.
+- Highlights: a 21% accent wash.
+
+### Section 6, accessibility
+
+- Everything is reachable by keyboard (checked stage by stage), with a 2 px focus ring in Accent 1.
+- Reader text zoom: Ctrl + / Ctrl − / Ctrl 0 along 13 → 21 → 34 (Stage 4).
+- Screen readers hear references in full ("John chapter 3, verse 16", "Psalm 23, verses 1 to 3"): passages, results, check boxes, cards, rows and the live announcements; the short forms are only visual.
+- Reduced motion: the Verse of the Day crossfade and the memory card turn become 89 ms fades (checked: the card's turn is 89 ms with reduced motion on), and the ring doesn't animate.
+
+### Section 7, performance (off-screen, this PC, busy)
+
+| Target | Measured |
+| --- | --- |
+| First paint under 89 ms warm, 233 ms cold | Cold: Verse of the Day 51 ms, Passage Reader 50–72 ms, Scripture Search 106 ms (until its box is drawn); warm (page reloaded): 25–89 ms. The list widgets (plan, memory, prayers, My Verses) 1–4 ms from their data. |
+| Reference jump under 34 ms | 8–16 ms (typing to passage shown) |
+| Full-text search under 144 ms | 30–61 ms (typing pause excluded; the index already built) |
+| Bundled data under 21 MB | 5.0 MB |
+| Only the open chapter in memory per reader | The reader keeps its chapter (and the second translation's in parallel); the page shares a cache of the last 5 chapters read by any Bible widget, so Next and back don't read the book again. |
+| No network without an online key | Checked by the e2e test (Stage 7) |
+
+### Checked
+
+585 unit tests, 21 off-screen e2e tests, lint, typecheck, build; the off-screen script for this stage (timings cold and warm, hero radius, focus ring colour, contrast in pixels, red letter under a flip, reduced motion).
+
+### Doesn't match the brief, all stages
+
+- The online translations haven't been tried with real keys (Stage 7).
+- The reader's warm first paint was at the 89 ms target on this busy PC (88.6 ms once, 49 ms another time).
+- The memory card turn is an overshooting ease, not a spring simulation (Stage 6).
+- Chronological plan order is my own (Stage 5).
+- Default reader text is 13 px (21 is one Ctrl+= away), because 21 px mono is only about 22 characters a line next to the notes margin at 5×3.
 
 ## Later stages need from elsewhere
 

@@ -20,6 +20,7 @@ import {
   chapterOf,
   transLabel,
   readingOf,
+  timer,
   reducedMotion,
   refText,
   scriptureVars,
@@ -39,6 +40,7 @@ const spanOf = (m: MemoryVerse): Span => {
 }
 
 export function mount(ctx: WidgetContext): WidgetHandle {
+  const firstPaint = timer('memoryverse:first-paint')
   const root = h('div.mverse')
   const live = h('span.sr-only', { 'aria-live': 'polite' })
   const pop = h('div.mv-pop', { popover: 'manual', role: 'dialog', 'aria-label': 'Memory verse' })
@@ -324,6 +326,7 @@ export function mount(ctx: WidgetContext): WidgetHandle {
       : []
 
   async function draw(keepFlip = false): Promise<void> {
+    queueMicrotask(firstPaint)
     if (ctx.private) return void ctx.state.empty('Memory verses aren’t shown in private windows')
     if (!keepFlip) flipped = false
     const { due, later } = byDue(list, today())
