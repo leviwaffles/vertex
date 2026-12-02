@@ -64,6 +64,6 @@ export class LivePreview {
     const bg = activeBackground(s, workspaceId)
     this.renderer.reduceMotion = true
     this.renderer.virtualSize = newTabSize()
-    requestAnimationFrame(() => this.renderer.update({ ...bg, animate: false, kind: 'generated' }, { accents: theme.accents.accents, mix: theme.accents.bgMix, dark: theme.dark }))
+    requestAnimationFrame(() => this.renderer.update({ ...bg, animate: false }, { accents: theme.accents.accents, mix: theme.accents.bgMix, dark: theme.dark, bg: theme.tokens.background }))
   }
 }

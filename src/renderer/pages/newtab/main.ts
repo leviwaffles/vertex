@@ -3,7 +3,6 @@
 // three scroll modes), the board's own accent palette, and the corner dock.
 import { vx } from '../../common/vx'
 import { bootTheme, setThemeAdjust, type ThemeState } from '../../common/theme'
-import { BackgroundRenderer, imageFilterCss } from '../../common/background'
 import { h } from '../../common/dom'
 import { icons } from '../../common/icons'
 import { activeBackground, type ResolvedTheme } from '@shared/theme'
@@ -14,21 +13,22 @@ import type { Editor } from './edit/editor'
 import { BoardChrome } from './scroll'
 import { initPeek } from './peek'
 import { initOverlay, isOverlay } from './overlay'
+import { Wallpaper } from './wallpaper'
+import { GlassLight } from './runtime/light'
+import { tokenVars } from '@shared/tokens'
 
 const board = document.getElementById('board')!
 const dock = document.getElementById('dock')!
-const canvas = document.getElementById('bg') as HTMLCanvasElement
-const bgImage = document.getElementById('bg-image')!
-const renderer = new BackgroundRenderer(canvas)
 const root = document.documentElement
+const wallpaper = new Wallpaper(document.getElementById('bg') as HTMLCanvasElement, document.getElementById('bg-image')!)
+// For the debug overlay and the off-screen checks.
+Object.assign(window, { vxWallpaper: wallpaper })
+for (const [k, v] of Object.entries(tokenVars())) root.style.setProperty(k, v)
 
 let st: ThemeState
 let theme: ResolvedTheme
 let rt: Runtime | null = null
 let editor: Editor | null = null
-let lastBg = ''
-/** Parallax background moves at this fraction of the scroll speed. */
-const PARALLAX = 0.35
 
 /** The board's own accent palette, if it has one, replaces the workspace palette while it's shown. */
 function withBoardPalette(s: Settings): Settings {
@@ -45,66 +45,9 @@ function backgroundFor(b: Board | undefined): BackgroundSettings {
 
 const reduce = () => st.system.reduceMotion || st.settings.appearance.reduceMotion === 'on'
 
-/** The tallest background canvas drawn (browsers limit canvas size; memory grows with it). */
-const BG_MAX = () => Math.floor(30000 / Math.max(1, devicePixelRatio))
-
-/**
- * Fixed (default), scroll with content (one seamless background as tall as the board), or parallax.
- * A board taller than the biggest background Vertex draws falls back to fixed rather than show a seam.
- */
-function bgMode(): 'fixed' | 'scroll' | 'parallax' {
-  const m = rt?.board?.background.mode ?? 'fixed'
-  if (m === 'parallax' && reduce()) return 'fixed'
-  const docH = document.documentElement.scrollHeight
-  const need = m === 'scroll' ? Math.ceil(docH / innerHeight) * innerHeight : m === 'parallax' ? innerHeight + Math.max(0, docH - innerHeight) * PARALLAX : 0
-  return need > BG_MAX() ? 'fixed' : m
-}
-
 function paintBackground(): void {
   if (isOverlay) return // the page under the board is the background
-  const bg = backgroundFor(rt?.board)
-  renderer.reduceMotion = reduce()
-  root.dataset.bgmode = bgMode()
-  sizeBackground()
-  const key = JSON.stringify([bg, theme.accents.accents, theme.accents.bgMix, theme.dark, renderer.reduceMotion])
-  if (key === lastBg) return
-  lastBg = key
-  if (bg.kind === 'image' && bg.imagePath) {
-    canvas.hidden = true
-    renderer.stop()
-    bgImage.hidden = false
-    const f = imageFilterCss(bg.imageFilter, bg.imageFilterStrength)
-    bgImage.style.backgroundImage = `url("vertex://bg/${encodeURIComponent(bg.imagePath)}")`
-    bgImage.style.filter = f.filter
-    const tint = bgImage.firstElementChild as HTMLElement
-    tint.style.background = f.overlay ?? 'transparent'
-    tint.style.mixBlendMode = f.blend
-    bgImage.style.setProperty('--tint-strength', String(bg.imageFilter === 'none' ? 0 : bg.imageFilterStrength))
-    return
-  }
-  bgImage.hidden = true
-  canvas.hidden = false
-  renderer.update(bg, { accents: theme.accents.accents, mix: theme.accents.bgMix, dark: theme.dark })
-}
-
-/**
- * Background height per mode. Scroll-with-content draws one background as tall as the page (rounded
- * up to whole screens, so adding a row doesn't redraw it); parallax is a little taller than the window
- * and slides at a fraction of the scroll speed.
- */
-function sizeBackground(): void {
-  const mode = bgMode()
-  root.dataset.bgmode = mode
-  const docH = document.documentElement.scrollHeight
-  let hgt = innerHeight
-  if (mode === 'scroll') hgt = Math.ceil(docH / innerHeight) * innerHeight
-  if (mode === 'parallax') hgt = Math.ceil(innerHeight + Math.max(0, docH - innerHeight) * PARALLAX)
-  root.style.setProperty('--bg-h', `${hgt}px`)
-  scrollBackground()
-}
-
-function scrollBackground(): void {
-  root.style.setProperty('--bg-y', bgMode() === 'parallax' ? `${-Math.round(scrollY * PARALLAX)}px` : '0px')
+  wallpaper.update({ bg: backgroundFor(rt?.board), theme, board: rt?.board?.background.mode ?? 'fixed', glass: st.settings.newTab.glass.enabled, reduce: reduce() })
 }
 
 function reshuffle(): void {
@@ -169,6 +112,7 @@ async function main(): Promise<void> {
       if (!rt) return
       paintBackground()
       rt.setTheme(s, t)
+      editor?.settingsChanged()
     },
     { workspace: true }
   )
@@ -178,8 +122,9 @@ async function main(): Promise<void> {
   // Colors follow the shown board's palette; this re-applies the theme (and calls back above).
   rt.onBoard.add(() => setThemeAdjust(withBoardPalette))
   const chrome = new BoardChrome(rt)
-  chrome.onScroll.add(scrollBackground)
-  rt.onLayout.add(sizeBackground)
+  chrome.onScroll.add(() => wallpaper.scroll())
+  rt.onLayout.add(() => wallpaper.resize())
+  new GlassLight(rt, reduce)
   // The theme callback can't reach the board before it exists: hand it the first theme directly.
   setThemeAdjust(null)
   rt.setTheme(st, theme)
@@ -205,7 +150,10 @@ async function main(): Promise<void> {
   vx.on('boardOp', () => void runOps())
   void runOps()
   // Another new tab (or Settings) changed the boards: follow along.
-  vx.on('boards', (e) => rt?.setDoc(e.doc, e.rev))
+  vx.on('boards', (e) => {
+    rt?.setDoc(e.doc, e.rev)
+    editor?.settingsChanged()
+  })
   vx.on('wdata', (e) => rt?.hostFor(e.id)?.dataChanged(e.data))
   document.addEventListener('visibilitychange', async () => {
     if (document.hidden || !rt) return

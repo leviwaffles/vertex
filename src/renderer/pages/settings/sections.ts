@@ -17,6 +17,8 @@ import type { ImportSource, SystemInfo, UpdateStatus } from '@shared/ipc'
 import type { BoardsDoc } from '@shared/widgets/model'
 import { PERMISSION_LABELS, widgetDef, type WidgetPermission } from '@shared/widgets/catalog'
 import type { WidgetPermState } from '@shared/ipc'
+import { glassGroup } from './glass'
+import { uploadImage, wallpaperGroup } from './wallpaper'
 
 export type Rerender = () => void
 let rerender: Rerender = () => {}
@@ -609,7 +611,7 @@ function bgThumb(bg: BackgroundSettings): HTMLCanvasElement {
   r.virtualSize = newTabSize()
   r.reduceMotion = true
   const theme = resolveTheme(ctx.settings, matchMedia('(prefers-color-scheme: dark)').matches)
-  requestAnimationFrame(() => r.update({ ...bg, animate: false }, { accents: theme.accents.accents, mix: theme.accents.bgMix, dark: theme.dark }))
+  requestAnimationFrame(() => r.update({ ...bg, animate: false }, { accents: theme.accents.accents, mix: theme.accents.bgMix, dark: theme.dark, bg: theme.tokens.background }))
   thumbRenderers.push(r)
   return c
 }
@@ -643,6 +645,7 @@ export function background(): HTMLElement {
   )
   return h(
     'div',
+    wallpaperGroup(),
     group('Style', 'style', h('div.pad', styleGrid), row('Shape color', segmented('background.colorMode', [{ value: 'accents', label: 'My accents' }, { value: 'white', label: 'White' }]), { help: 'Which accents and how much of each is set under Accents → Geometric background shapes.' })),
     group(
       'Shape',
@@ -677,14 +680,7 @@ export function background(): HTMLElement {
         'Image',
         h(
           'div.inline',
-          button('Upload image…', async () => {
-            try {
-              const name = await vx.invoke('background.pickImage')
-              if (name) await set('background', { ...ctx.settings.background, kind: 'image', imagePath: name })
-            } catch (e) {
-              toast((e as Error).message)
-            }
-          }),
+          button('Upload image…', uploadImage),
           bg.kind === 'image' ? button('Use generated background', () => set('background.kind', 'generated')) : null,
           bg.imagePath && bg.kind !== 'image' ? button('Use uploaded image', () => set('background.kind', 'image')) : null
         )
@@ -1089,6 +1085,7 @@ export function newtab(): HTMLElement {
       row('Units', segmented('widgetGlobals.units', [{ value: 'metric', label: 'Metric' }, { value: 'imperial', label: 'Imperial' }])),
       row('Week starts on', segmented('widgetGlobals.weekStart', [{ value: 'monday', label: 'Monday' }, { value: 'sunday', label: 'Sunday' }]))
     ),
+    glassGroup(),
     widgetStyleDefaults(),
     boardsGroup(),
     widgetPermsGroup(),

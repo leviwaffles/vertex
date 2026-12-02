@@ -5,6 +5,8 @@ import { validateSettings, defaultsFor } from './schema'
 import { widgetDef, type Size } from './catalog'
 import { cleanMembership } from './groups'
 import type { BackgroundSettings, WidgetLayout } from '../types'
+import { cleanGlassOverrides, type GlassOverrides } from '../glass'
+import { WALLPAPER_KINDS, cleanSolid } from '../wallpaper'
 
 export const BOARD_SCHEMA_VERSION = 1
 
@@ -48,6 +50,8 @@ export interface WidgetInstance {
   pinned?: boolean
   settings: Record<string, unknown>
   style: WidgetStyle
+  /** Its own Liquid Glass: only the keys it overrides. Absent = the page's settings. */
+  glass?: GlassOverrides
   /** Group / Stack members (instance ids). */
   children?: string[]
   /** Imported custom code stays off until approved. */
@@ -201,6 +205,8 @@ export function cleanInstance(v: unknown, freeform: boolean): WidgetInstance | n
     }
     if (Object.keys(l).length) w.layouts = l
   }
+  const glass = cleanGlassOverrides(v.glass)
+  if (glass) w.glass = glass
   if (v.locked === true) w.locked = true
   if (v.pinned === true) w.pinned = true
   if (Array.isArray(v.children)) w.children = v.children.filter((c): c is string => typeof c === 'string' && ID.test(c)).slice(0, 12)
@@ -217,7 +223,10 @@ export function cleanBgPartial(v: Record<string, unknown>): Partial<BackgroundSe
   const n = (k: keyof BackgroundSettings, min: number, max: number) => {
     if (typeof v[k] === 'number' && Number.isFinite(v[k])) (o as Record<string, number>)[k] = Math.min(max, Math.max(min, v[k] as number))
   }
-  if (v.kind === 'generated' || v.kind === 'image') o.kind = v.kind
+  if (WALLPAPER_KINDS.includes(v.kind as BackgroundSettings['kind'])) o.kind = v.kind as BackgroundSettings['kind']
+  if (v.gradientStops === 2 || v.gradientStops === 3) o.gradientStops = v.gradientStops
+  const solid = cleanSolid(v.solidColor)
+  if (solid) o.solidColor = solid
   if (SHAPES.includes(v.style as (typeof SHAPES)[number])) o.style = v.style as BackgroundSettings['style']
   if (v.colorMode === 'accents' || v.colorMode === 'white') o.colorMode = v.colorMode
   n('seed', 0, 1e9)
