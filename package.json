@@ -1,7 +1,7 @@
 {
   "name": "vertex",
   "productName": "Vertex",
-  "version": "0.1.0",
+  "version": "0.2.2",
   "description": "Vertex: a minimal, deeply customizable browser",
   "author": "Levi",
   "license": "UNLICENSED",
@@ -19,11 +19,11 @@
     "test:e2e": "npm run build && playwright test",
     "lint": "eslint src",
     "format": "prettier --write src",
-    "dist": "npm run build && electron-builder --win --x64 --arm64",
-    "dist:x64": "npm run build && electron-builder --win --x64",
+    "dist": "npm run build && electron-builder --win --x64 --arm64 --publish never",
+    "dist:x64": "npm run build && electron-builder --win --x64 --publish never",
     "predev": "npm run fonts",
     "prepreview": "npm run fonts",
-    "release": "npm run build && electron-builder --win --x64 --arm64 --publish always"
+    "release": "node scripts/release.mjs"
   },
   "dependencies": {
     "@ghostery/adblocker-electron": "2.20.3",

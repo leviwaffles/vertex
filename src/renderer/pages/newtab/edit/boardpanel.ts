@@ -6,8 +6,9 @@ import { icons } from '../../../common/icons'
 import { vx } from '../../../common/vx'
 import { allPalettes } from '@shared/theme'
 import { widgetDef } from '@shared/widgets/catalog'
-import { deriveLayout, resolveOverlaps } from '@shared/widgets/layout'
-import { newBoard, type Board, type BoardsDoc } from '@shared/widgets/model'
+import { deriveLayout, resolveOverlaps, limitsOn } from '@shared/widgets/layout'
+import { FIB_COLS, FIB_GAPS, FIB_ROWS } from '@shared/widgets/fibsize'
+import { fibBoard, newBoard, type Board, type BoardsDoc } from '@shared/widgets/model'
 import { availableStarters, starterBoard } from '@shared/widgets/starters'
 import { decodeBoardCode, encodeBoardCode } from '@shared/widgets/sharecode'
 import type { ShapeStyle } from '@shared/types'
@@ -345,7 +346,22 @@ function boardTab(host: BoardPanelHost): HTMLElement {
   // Layout conversions keep widgets where they are when the grid or mode changes.
   const limits = (id: string) => {
     const t = b.widgets.find((w) => w.id === id)?.type
-    return t ? widgetDef(t)?.size : undefined
+    return t ? limitsOn(widgetDef(t)?.size, rt.board.sizing === 'fib', 1, 1) : undefined
+  }
+  const setSizing = async (sizing: Board['sizing']) => {
+    const cur = rt.board
+    if (sizing === cur.sizing) return
+    if (sizing === 'fib') set({ ...fibBoard(cur) }, 'sizing')
+    else set({ sizing }, 'sizing')
+    setTimeout(() => refreshBoardPanel(host), 0)
+  }
+  const useOld = async () => {
+    const old = await vx.invoke('board.oldLayout', rt.board.id)
+    if (!old) return toast('There’s no earlier layout for this board')
+    const at = new Map(old.widgets.map((w) => [w.id, w]))
+    set({ sizing: 'free', grid: old.grid, widgets: rt.board.widgets.map((w) => (at.has(w.id) ? { ...w, rect: at.get(w.id)!.rect, layouts: at.get(w.id)!.layouts } : w)) }, 'old-layout')
+    toast('This board has its old layout back, with free sizes')
+    setTimeout(() => refreshBoardPanel(host), 0)
   }
   const setCols = (cols: number) => {
     const cur = rt.board
@@ -452,9 +468,16 @@ function boardTab(host: BoardPanelHost): HTMLElement {
     h(
       'div.fform',
       fieldRow('Placement', segmented(b.mode, [{ value: 'grid', label: 'Grid' }, { value: 'freeform', label: 'Freeform' }], setMode, 'Placement'), { help: 'Freeform places widgets by the pixel and lets them overlap.' }),
-      b.mode === 'grid' ? fieldRow('Columns', sliderEl(g.cols, 4, 24, 1, String, (v) => setCols(v), 'Columns'), { stack: true }) : null,
-      b.mode === 'grid' ? fieldRow('Row height', sliderEl(g.row, 24, 240, 4, (v) => `${v}px`, (v) => set({ grid: { ...rt.board.grid, row: v } }, 'row'), 'Row height'), { stack: true }) : null,
-      fieldRow('Gap', sliderEl(g.gap, 0, 48, 1, (v) => `${v}px`, (v) => set({ grid: { ...rt.board.grid, gap: v } }, 'gap'), 'Gap'), { stack: true }),
+      b.mode === 'grid'
+        ? fieldRow('Widget sizes', segmented(b.sizing, [{ value: 'fib', label: 'Fibonacci' }, { value: 'free', label: 'Free' }], (v) => void setSizing(v), 'Widget sizes'), { help: 'Fibonacci: widths and heights of 1, 2, 3, 5, 8 or 13 cells.' })
+        : null,
+      b.mode === 'grid' && b.sizing === 'fib' ? fieldRow('Columns', segmented(String(g.cols), FIB_COLS.map((n) => ({ value: String(n), label: String(n) })), (v) => setCols(Number(v)), 'Columns')) : null,
+      b.mode === 'grid' && b.sizing === 'fib' ? fieldRow('Row height', segmented(String(g.row), FIB_ROWS.slice(0, 5).map((n) => ({ value: String(n), label: String(n) })), (v) => set({ grid: { ...rt.board.grid, row: Number(v) } }, 'row'), 'Row height'), { stack: true }) : null,
+      b.mode === 'grid' && b.sizing === 'fib' ? fieldRow('Gap', segmented(String(g.gap), FIB_GAPS.map((n) => ({ value: String(n), label: String(n) })), (v) => set({ grid: { ...rt.board.grid, gap: Number(v) } }, 'gap'), 'Gap'), { stack: true }) : null,
+      b.mode === 'grid' && b.sizing === 'fib' ? fieldRow('Layout from before', h('button.btn.small', { type: 'button', onclick: () => void useOld() }, 'Use it'), { help: 'The sizes and places this board had before Fibonacci sizes. Switches it to free sizes; undo works.' }) : null,
+      b.mode === 'grid' && b.sizing === 'free' ? fieldRow('Columns', sliderEl(g.cols, 4, 24, 1, String, (v) => setCols(v), 'Columns'), { stack: true }) : null,
+      b.mode === 'grid' && b.sizing === 'free' ? fieldRow('Row height', sliderEl(g.row, 24, 240, 4, (v) => `${v}px`, (v) => set({ grid: { ...rt.board.grid, row: v } }, 'row'), 'Row height'), { stack: true }) : null,
+      b.mode === 'freeform' || b.sizing === 'free' ? fieldRow('Gap', sliderEl(g.gap, 0, 48, 1, (v) => `${v}px`, (v) => set({ grid: { ...rt.board.grid, gap: v } }, 'gap'), 'Gap'), { stack: true }) : null,
       fieldRow(
         'When widgets meet',
         segmented(b.collision, [{ value: 'push', label: 'Push' }, { value: 'swap', label: 'Swap' }, ...(b.mode === 'freeform' ? [{ value: 'overlap' as const, label: 'Overlap' }] : [])], (v) => set({ collision: v }, 'collision'), 'When widgets meet'),

@@ -3,6 +3,7 @@
 // mutates its input, so callers can keep snapshots for undo.
 import type { Breakpoint, Rect } from './model'
 import type { Size } from './catalog'
+import { snapSpan, snapX, stepCols } from './fibsize'
 
 export interface Item {
   id: string
@@ -13,6 +14,8 @@ export interface Item {
 export interface Limits {
   min: Size
   max: Size
+  /** Only Fibonacci widths and heights (the board's sizes setting). */
+  fib?: boolean
 }
 
 export const overlaps = (a: Rect, b: Rect): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
@@ -23,6 +26,10 @@ const clone = (items: Item[]): Item[] => items.map((i) => ({ ...i, rect: { ...i.
 export function clampRect(r: Rect, cols: number, lim?: Limits): Rect {
   const minW = Math.min(cols, lim?.min.w ?? 1)
   const maxW = Math.min(cols, lim?.max.w ?? cols)
+  if (lim?.fib) {
+    const fw = snapSpan(r.w, minW, maxW)
+    return { x: snapX(r.x, fw, cols), y: Math.max(0, Math.round(r.y)), w: fw, h: snapSpan(r.h, lim.min.h, lim.max.h) }
+  }
   const w = Math.max(minW, Math.min(maxW, Math.round(r.w)))
   const h = Math.max(lim?.min.h ?? 1, Math.min(lim?.max.h ?? 1000, Math.round(r.h)))
   const x = Math.max(0, Math.min(cols - w, Math.round(r.x)))
@@ -129,8 +136,9 @@ export function breakpointFor(width: number): Breakpoint {
   return width < NARROW_MAX ? 'narrow' : width >= WIDE_MIN ? 'wide' : 'normal'
 }
 
-/** Columns at a breakpoint: narrow halves the grid, wide adds a third. */
-export function colsFor(cols: number, bp: Breakpoint): number {
+/** Columns at a breakpoint: one Fibonacci step down or up; on free-size boards narrow halves the grid and wide adds a third. */
+export function colsFor(cols: number, bp: Breakpoint, fib = false): number {
+  if (fib && bp !== 'normal') return stepCols(cols, bp === 'narrow' ? -1 : 1)
   if (bp === 'narrow') return Math.max(4, Math.round(cols / 2))
   if (bp === 'wide') return Math.round((cols * 4) / 3)
   return cols
@@ -187,6 +195,14 @@ export function resolveOverlaps(items: Item[], cols: number, limits: (id: string
     settled.push(it)
   }
   return out
+}
+
+/** A widget's size limits on a board; on a grid wider than the board's own, they grow with it. */
+export function limitsOn(size: { min: Size; max: Size } | undefined, fib: boolean, baseCols: number, cols: number): Limits | undefined {
+  if (!size) return undefined
+  if (!fib) return { min: size.min, max: size.max }
+  const k = Math.max(1, cols / baseCols)
+  return { min: size.min, max: k > 1 ? { w: snapSpan(size.max.w * k), h: size.max.h } : size.max, fib: true }
 }
 
 // ---------------- alignment guides (the Vertex motif: lines that meet at a point) ----------------

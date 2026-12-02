@@ -8,7 +8,13 @@ import { logoSvg } from '@shared/logo'
 import { displayUrl, hostOf, NEWTAB_URL } from '@shared/url'
 import type { ResolvedTheme } from '@shared/theme'
 import type { BookmarkNode, DownloadItemState, Suggestion, TabGroup, TabState, ToolbarButton, WindowState } from '@shared/types'
-import type { MenuItem, Rect } from '@shared/ipc'
+import type { MenuItem, Rect, UpdateStatus } from '@shared/ipc'
+
+/** Clears the workspace slide-in class. */
+let wsInTimer: ReturnType<typeof setTimeout> | undefined
+
+/** Version of a downloaded update, waiting for a restart. */
+let updateReady: string | null = null
 
 type WinState = WindowState & { workspaceId: string; overlayOpen: boolean }
 
@@ -241,7 +247,7 @@ function buildToolbar(mode: 'top' | 'bottom' | 'merged'): HTMLElement {
         bar.append(btn('settings', icons.settings, 'Settings', () => vx.invoke('action.run', 'open.settings')))
         break
       case 'menu':
-        bar.append(btn('menu', icons.more, 'Menu', (e) => openMainMenu(e.currentTarget as Element)))
+        bar.append(markUpdate(btn('menu', icons.more, 'Menu', (e) => openMainMenu(e.currentTarget as Element))))
         break
       case 'ai':
         if (st.settings.ai.enabled) bar.append(btn('ai', icons.sparkle, 'AI panel (Ctrl+Shift+A)', () => vx.invoke('action.run', 'ai.panel')))
@@ -753,10 +759,20 @@ function openTabMenu(id: number, anchor: Rect): void {
   openMenu(anchor, 'tab', items, { tabId: id })
 }
 
+/** An update is downloaded: a dot on the menu button, and "Restart to update" at the top of the menu. */
+function markUpdate(b: HTMLElement): HTMLElement {
+  const label = updateReady ? `Menu (update ${updateReady} is ready)` : 'Menu'
+  b.title = label
+  b.setAttribute('aria-label', label)
+  b.classList.toggle('update-ready', !!updateReady)
+  return b
+}
+
 function openMainMenu(anchor: Element): void {
   const s = st.settings
   const t = active()
   openMenu(anchor, 'main', [
+    ...(updateReady ? [{ id: 'app.update', label: `Restart to update (${updateReady})` }, { id: 's0', label: '', separator: true }] : []),
     { id: 'tab.new', label: 'New tab', shortcut: s.shortcuts['tab.new'] },
     { id: 'window.new', label: 'New window', shortcut: s.shortcuts['window.new'] },
     { id: 'window.private', label: 'New private window', shortcut: s.shortcuts['window.private'] },
@@ -1007,6 +1023,16 @@ async function main(): Promise<void> {
     const wsChanged = ws !== st.workspaceId
     win = w as WinState
     if (wsChanged) {
+      // The tabs of the new workspace slide in from the side you're heading to.
+      const order = st.settings.workspaces.map((x) => x.id)
+      const dir = order.indexOf(ws) >= order.indexOf(st.workspaceId ?? '') ? 1 : -1
+      const root = document.documentElement
+      root.style.setProperty('--ws-dir', String(dir))
+      root.classList.remove('ws-in')
+      void root.offsetWidth
+      root.classList.add('ws-in')
+      clearTimeout(wsInTimer)
+      wsInTimer = setTimeout(() => root.classList.remove('ws-in'), 600)
       st.workspaceId = ws
       // re-resolve theme for the workspace palette
       void import('../common/theme').then(({ applyTheme }) => {
@@ -1016,6 +1042,12 @@ async function main(): Promise<void> {
       })
     } else refresh()
   })
+  const onUpdate = (u: UpdateStatus) => {
+    updateReady = u.state === 'ready' ? (u.version ?? '') : null
+    document.querySelectorAll<HTMLElement>('.tb-menu').forEach(markUpdate)
+  }
+  void vx.invoke('updates.status').then(onUpdate)
+  vx.on('updates', onUpdate)
   vx.on('bookmarks', (b) => {
     bookmarkTree = b
     renderBookmarksBar()

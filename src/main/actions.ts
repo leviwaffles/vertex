@@ -13,6 +13,7 @@ import { closedTabs } from './state'
 import { allPalettes, allThemes } from '@shared/theme'
 import { addToReading } from './widgets/reading'
 import { boardOp } from './widgets/boardops'
+import { installUpdate } from './updater'
 import { runCapture } from './widgets/capture'
 import { parseCapture } from '@shared/widgets/capture'
 
@@ -101,7 +102,7 @@ export function runAction(win: BrowserWin | null, id: string, arg?: string, tabI
   }
   if (id.startsWith('workspace.goto')) {
     const ws = s.workspaces[Number(id.slice(14)) - 1]
-    if (ws) w!.switchWorkspace(ws.id)
+    if (ws) w!.switchWorkspaceAnimated(ws.id)
     return
   }
   switch (id) {
@@ -191,7 +192,7 @@ export function runAction(win: BrowserWin | null, id: string, arg?: string, tabI
       w?.win.close()
       break
     case 'workspace.switch':
-      if (arg) w!.switchWorkspace(arg)
+      if (arg) w!.switchWorkspaceAnimated(arg)
       break
     case 'nav.back':
       if (tab?.wc?.navigationHistory.canGoBack()) tab.wc.navigationHistory.goBack()
@@ -330,6 +331,8 @@ export function runAction(win: BrowserWin | null, id: string, arg?: string, tabI
     case 'open.settings':
       openInternal(w!, 'settings', arg)
       break
+    case 'app.update':
+      return installUpdate()
     case 'open.about':
       openInternal(w!, 'about')
       break

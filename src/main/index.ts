@@ -64,7 +64,7 @@ if (!app.requestSingleInstanceLock()) {
     void initExtensions().catch((err) => console.error('extensions failed to start', err))
     restoreOrOpen(urlFromArgs(process.argv))
     void initAdblock()
-    void initUpdater()
+    void initUpdater().catch((err) => console.error('updates failed to start', err))
   })
 
   app.on('window-all-closed', () => {

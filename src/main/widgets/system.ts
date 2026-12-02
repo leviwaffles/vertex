@@ -103,7 +103,7 @@ const OPS: Record<WsysOp, Op> = {
   },
   'workspace.switch': {
     perm: null,
-    run: (c, [id]) => BrowserWin.fromWebContents(c.wc)?.switchWorkspace(str(id, 64))
+    run: (c, [id]) => BrowserWin.fromWebContents(c.wc)?.switchWorkspaceAnimated(str(id, 64))
   },
   'system.stats': { perm: 'system', run: () => sysStats() },
   'media.list': { perm: 'tabs', personal: true, empty: [], run: () => mediaList() },
