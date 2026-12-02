@@ -425,3 +425,90 @@
 .rp-hint { margin: 2px 0 0; }
 .rplan[data-size='tiny'] .rp-open, .rplan[data-size='tiny'] .rp-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .rplan[data-size='tiny'] .rp-item { min-width: 0; max-width: 100%; padding: 0; }
+
+/* ---------- Memory Verse ---------- */
+.mverse { position: relative; display: flex; flex-direction: column; gap: 4px; height: 100%; min-height: 0; }
+.mv-card { flex: 1; min-height: 0; perspective: 610px; cursor: pointer; border-radius: var(--g-radius-control, 13px); outline: none; }
+.mv-card:focus-visible { outline: 2px solid var(--w-accent); outline-offset: 2px; }
+.mv-inner { position: relative; height: 100%; transform-style: preserve-3d; transition: transform var(--mv-dur, 377ms) var(--mv-ease, ease); }
+.mv-card.flipped .mv-inner { transform: rotateY(180deg); }
+.mv-front, .mv-back { position: absolute; inset: 0; backface-visibility: hidden; display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.mv-front { justify-content: center; align-items: center; text-align: center; }
+.mv-back { transform: rotateY(180deg); overflow-y: auto; scrollbar-width: thin; }
+/* Reduced motion: a quick fade instead of a turn. */
+.mv-card.reduce .mv-inner, .mv-card.reduce.flipped .mv-inner { transform: none; transition: none; }
+.mv-card.reduce .mv-front, .mv-card.reduce .mv-back { transform: none; transition: opacity var(--mv-dur, 89ms) linear; }
+.mv-card.reduce .mv-back, .mv-card.reduce.flipped .mv-front { opacity: 0; }
+.mv-card.reduce.flipped .mv-back { opacity: 1; }
+.mv-ref { font-size: var(--s-body); }
+.mv-backhead { display: flex; align-items: baseline; gap: var(--g-space-s, 8px); }
+.mv-text { margin: 0; font-size: var(--s-body); line-height: var(--s-leading); }
+.mv-blank { border: 0; background: color-mix(in srgb, var(--w-accent) var(--s-wash, 21%), transparent); color: var(--text-2); font: inherit; padding: 0 1px; border-radius: 3px; cursor: pointer; letter-spacing: .05em; }
+.mv-blank:focus-visible { outline: 2px solid var(--w-accent); outline-offset: 1px; }
+.mv-acts { display: flex; gap: 6px; align-items: center; margin-top: auto; }
+.mv-acts .grow { flex: 1; }
+.mv-tools, .mv-popfoot { position: absolute; top: 0; right: 0; display: flex; gap: 2px; opacity: 0; transition: opacity var(--g-dur-short, 144ms) ease; }
+.mverse:hover .mv-tools, .mverse:focus-within .mv-tools { opacity: 1; }
+.mv-popfoot { position: static; opacity: 1; justify-content: flex-end; }
+.mv-small { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 100%; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; border-radius: var(--g-radius-chip, 8px); min-width: 0; }
+.mv-small:focus-visible { outline: 2px solid var(--w-accent); outline-offset: 1px; }
+.mv-small .bv-ref { overflow: hidden; text-overflow: ellipsis; }
+.mv-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--w-accent); flex: none; }
+.mv-empty { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: var(--g-space-s, 8px); height: 100%; }
+.mv-empty p { margin: 0; }
+.mverse[data-size='tiny'] .mv-empty { align-items: center; }
+.mv-pop { position: fixed; inset: auto; margin: 0; width: min(377px, calc(100vw - 16px)); height: 233px; padding: var(--g-space-m, 13px); border: 1px solid var(--border); border-radius: var(--g-radius-widget, 21px); background: var(--surface); color: var(--text); box-shadow: var(--shadow); display: none; flex-direction: column; gap: 6px; }
+.mv-pop:popover-open { display: flex; }
+
+/* ---------- Prayer List ---------- */
+.plist { display: flex; flex-direction: column; gap: 6px; height: 100%; min-height: 0; }
+.pl-list { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; display: flex; flex-direction: column; gap: 2px; }
+.pl-section { font-size: 11px; color: var(--text-2); letter-spacing: .04em; margin-top: 4px; }
+.pl-item { display: flex; align-items: flex-start; gap: 4px; padding: 4px 6px; border-radius: var(--g-radius-chip, 8px); }
+.pl-item:hover { background: var(--hover); }
+.pl-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pl-text { white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.pl-item.answered .pl-text { color: var(--text-2); }
+.pl-meta { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 11px; color: var(--text-2); }
+.pl-person { color: var(--text); }
+.pl-verse { color: var(--w-ink-s); border: 0; background: transparent; font: inherit; padding: 0; cursor: default; }
+button.pl-verse { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+button.pl-verse:focus-visible { outline: 2px solid var(--w-accent); outline-offset: 1px; }
+.pl-acts { display: flex; gap: 0; opacity: 0; transition: opacity var(--g-dur-short, 144ms) ease; flex: none; }
+.pl-item:hover .pl-acts, .pl-item:focus-within .pl-acts, .myv-row:hover .pl-acts, .myv-row:focus-within .pl-acts { opacity: 1; }
+.pl-answered { display: flex; align-items: center; gap: 4px; border: 0; background: transparent; color: var(--text-2); font: inherit; font-size: 12px; padding: 6px 6px 2px; cursor: pointer; }
+.pl-answered:focus-visible { outline: 2px solid var(--w-accent); outline-offset: 1px; }
+.pl-chev svg { width: 12px; height: 12px; }
+.pl-none { margin: 4px 6px; }
+.pl-empty { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: var(--g-space-s, 8px); height: 100%; }
+.pl-empty p { margin: 0; }
+.pl-tiny { display: flex; flex-direction: column; gap: 2px; justify-content: center; height: 100%; min-width: 0; overflow: hidden; }
+.pl-tiny .pl-text { -webkit-line-clamp: 2; font-size: 12px; }
+
+/* ---------- My Verses ---------- */
+.myv { display: flex; flex-direction: column; gap: 6px; height: 100%; min-height: 0; }
+.myv-filters { display: flex; gap: 4px; flex-wrap: wrap; flex: none; }
+.myv-f { max-width: 144px; }
+.myv-list { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; display: flex; flex-direction: column; gap: 2px; }
+.myv-row { display: flex; align-items: flex-start; gap: 4px; border-radius: var(--g-radius-chip, 8px); }
+.myv-row:hover { background: var(--hover); }
+.myv-open { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 4px 6px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; border-radius: var(--g-radius-chip, 8px); }
+button.myv-open { cursor: pointer; }
+button.myv-open:focus-visible { outline: 2px solid var(--w-accent); outline-offset: -2px; }
+.myv-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.myv-tag { font-size: 11px; color: var(--text-2); border: 1px solid var(--border); border-radius: var(--g-radius-chip, 8px); padding: 0 6px; }
+.myv-text { font-size: 12px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; border-radius: 3px; min-height: 1.5em; }
+.myv-text.hl1 { background: color-mix(in srgb, var(--accent-1) var(--s-wash, 21%), transparent); }
+.myv-text.hl2 { background: color-mix(in srgb, var(--accent-2) var(--s-wash, 21%), transparent); }
+.myv-text.hl3 { background: color-mix(in srgb, var(--accent-3) var(--s-wash, 21%), transparent); }
+/* The back of the card: the text scrolls, the review buttons stay in view. */
+.mv-back { overflow: hidden; }
+.mv-back .mv-text { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.mv-acts { flex: none; }
+/* Actions over the end of a row, on hover or focus, so the text keeps the full width. */
+.pl-item, .myv-row { position: relative; }
+.pl-item .pl-acts, .myv-row .pl-acts { position: absolute; top: 2px; right: 2px; background: var(--surface); border-radius: var(--g-radius-chip, 8px); box-shadow: 0 0 0 1px var(--border); }
+.pl-item:not(:hover):not(:focus-within) .pl-acts, .myv-row:not(:hover):not(:focus-within) .pl-acts { pointer-events: none; }
+.myv .pl-tiny { flex-direction: row; align-items: center; gap: var(--g-space-s, 8px); }
+.mv-acts { gap: 4px; }
+.mv-acts .wk-btn { height: 26px; padding: 0 8px; font-size: 12px; }

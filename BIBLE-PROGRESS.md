@@ -11,7 +11,7 @@ Read this first when resuming. The request is `BIBLE-WIDGETS.md`; the platform i
 | 3 Verse of the Day, Scripture Search | done |
 | 4 Passage Reader | done |
 | 5 Reading Plan | done |
-| 6 Memory Verse, Prayer List, My Verses | not started |
+| 6 Memory Verse, Prayer List, My Verses | done |
 | 7 Online translations | not started |
 | 8 Glass, accessibility, polish | not started |
 
@@ -219,6 +219,49 @@ Main merged again first (smooth workspace switching).
 - The ring's percentage is passages read, not chapters (a passage can be several chapters).
 - The options menu is a small native list (⋯), not a styled menu.
 - No reminder or notification for the day's reading (the brief doesn't ask for one).
+
+## Stage 6: what exists
+
+Main merged first (Vertex 0.2.3).
+
+| What | Where |
+| --- | --- |
+| Spaced repetition, fill-in, the daily prayer rotation, highlights joined into passages (pure) | `src/shared/bible/memorize.ts` |
+| Memory Verse | `src/renderer/widgets/memoryverse.ts` |
+| Prayer List | `src/renderer/widgets/prayerlist.ts` |
+| My Verses | `src/renderer/widgets/myverses.ts` |
+| Tests | `tests/unit/bible-memorize.test.ts`, the last e2e test in `widgets.spec.ts` |
+
+### Memory Verse (1×1 to 5×3; default 2×1)
+
+- Add a verse with + (a reference of up to 5 verses of one chapter, and a translation). Stop learning one with the bin (asks first).
+- One card at a time: what's due, most overdue first; otherwise the next one with "Next review in 3 days". Click it, Enter or Space turns it between the reference and the text: a 377 ms turn with a slight overshoot (from the spring tokens); with reduced motion an 89 ms fade.
+- Intervals 1, 2, 3, 5, 8, 13, 21, 34, 55, 89 days. Got it: one step on. Missed: two steps back. A new verse is due the day it's added.
+- Fill-in follows the step: none at steps 0–1, every 3rd word at 2–3, every 2nd at 4–5, all from 6. A hidden word is a blank of the same length (punctuation stays); click it to see the word, or Show all.
+- At 1×1 and 2×1: the reference and a dot when it's due; click to open the card over the board (Escape closes).
+
+### Prayer List (1×1 to 5×8; default 3×2)
+
+- Add or edit: the request, who it's for, a verse (optional). Each shows the person, the verse (opens in a Passage Reader on the board) and the date added.
+- Mark answered: it moves to "Answered (n)", folded, with the date; Undo moves it back. Deleting asks first. Nothing is ever removed by itself.
+- "Pray for today" (on by default, a setting): three open requests a day, the same all day, every one in turn over the days; shown when there are more than three.
+- At 1×1 and 1×2: how many, and the first to pray for.
+
+### My Verses (2×1 to 8×8; default 3×2)
+
+- Saved verses and highlights in one list, newest first. Highlights next to each other in one accent make one passage (Psalm 23:1–2).
+- Filters, remembered per widget: All / Saved / Highlights, book, color, tag (book, color and tag from 5×3 up).
+- Each row: the reference, translation or "Highlight", tags, and the text (read when the row scrolls into view; highlights in the accent's wash). Click to open in a Passage Reader. Tags… for saved verses; Remove for either (asks first).
+
+### Checked
+
+541 unit tests, 20 off-screen e2e tests, lint, typecheck, build. Off-screen at every size used above over the busy wallpaper, Regular and Clear, light and dark: adding Psalm 119:11, turning the card, Got it (step 1, due in 2 days), a verse at step 4 with every 2nd word blank, a blank revealed, Missed (two steps back), the 1×1 card, five prayers with today's three, one answered with its date, a prayer's verse opening in the reader, saved and highlighted verses with their text, the filters, opening in the reader. No console errors. Found and fixed on the way: on a 3×2 card Got it / Missed were scrolled out of view; prayer actions took width even while hidden; My Verses' 2×1 lost its second line.
+
+### Doesn't match section 1 yet
+
+- The card turn is a CSS transition with an overshooting curve, not a real spring simulation.
+- At 3×2 a long memory verse needs scrolling inside the card.
+- My Verses has no text search (the brief asks for tag, book and color only).
 
 ## Later stages need from elsewhere
 

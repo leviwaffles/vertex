@@ -103,4 +103,60 @@ export const readingplan: WidgetDef = {
   bible: ['plans']
 }
 
-export const BIBLE_WIDGETS: WidgetDef[] = [votd, reader, readingplan, biblesearch]
+export const memoryverse: WidgetDef = {
+  type: 'memoryverse',
+  name: 'Memory Verse',
+  description:
+    'Learn verses by heart: a card that turns between the reference and the text, back on Fibonacci days.',
+  category: 'bible',
+  icon: 'book',
+  size: { default: { w: 2, h: 1 }, min: { w: 1, h: 1 }, max: { w: 5, h: 3 } },
+  settings: [],
+  permissions: [],
+  refresh: 0,
+  multi: true,
+  personal: true,
+  bible: ['memory']
+}
+
+export const prayerlist: WidgetDef = {
+  type: 'prayerlist',
+  name: 'Prayer List',
+  description:
+    'Your requests, who they’re for and a verse; answered ones kept with the date. Stays on this computer.',
+  category: 'bible',
+  icon: 'heart',
+  size: { default: { w: 3, h: 2 }, min: { w: 1, h: 1 }, max: { w: 5, h: 8 } },
+  settings: [{ key: 'rotation', label: 'Show three to pray for each day', type: 'toggle', default: true }],
+  permissions: [],
+  refresh: 0,
+  multi: true,
+  personal: true,
+  bible: ['prayers']
+}
+
+export const myverses: WidgetDef = {
+  type: 'myverses',
+  name: 'My Verses',
+  description:
+    'Your saved verses and highlights, by book, color or tag. Click one to read it in the Passage Reader.',
+  category: 'bible',
+  icon: 'bookmark',
+  size: { default: { w: 3, h: 2 }, min: { w: 2, h: 1 }, max: { w: 8, h: 8 } },
+  settings: READING,
+  permissions: [],
+  refresh: 0,
+  multi: true,
+  personal: true,
+  bible: ['saved', 'highlights']
+}
+
+export const BIBLE_WIDGETS: WidgetDef[] = [
+  votd,
+  reader,
+  readingplan,
+  memoryverse,
+  prayerlist,
+  myverses,
+  biblesearch
+]
