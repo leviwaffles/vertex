@@ -161,7 +161,7 @@ export class GlassCompositor {
         radius: radius * z,
         alpha: Number(getComputedStyle(frame).opacity),
         level: BLUR_STOPS.indexOf(s.blur),
-        refraction: refractionFor(host.inst.type, g, host.inst.glass) / 100,
+        refraction: refractionFor(host.inst, g, host.inst.glass) / 100,
         chromatic: s.chromatic,
         highlights: s.highlights,
         veil: s.variant === 'solid' ? 1 : VEIL[s.variant] / 100,

@@ -17,7 +17,7 @@ import {
 } from '@shared/bible/plans'
 import { localDay, type BibleUserData, type PlanProgress } from '@shared/bible/userdata'
 import type { SizeClass, WidgetContext, WidgetHandle } from './api'
-import { onReaders, openInReader, readerAvailable, spokenRef } from './lib-bible'
+import { onReaders, timer, openInReader, readerAvailable, spokenRef } from './lib-bible'
 import { confirmAsk } from './lib-form'
 import './styles/bible.css'
 
@@ -173,6 +173,7 @@ function setupDialog(
 }
 
 export function mount(ctx: WidgetContext): WidgetHandle {
+  const firstPaint = timer('readingplan:first-paint')
   const root = h('div.rplan')
   const live = h('span.sr-only', { 'aria-live': 'polite' })
   ctx.el.append(root, live)
@@ -321,6 +322,7 @@ export function mount(ctx: WidgetContext): WidgetHandle {
   }
 
   function draw(): void {
+    queueMicrotask(firstPaint)
     const p = current()
     if (!p) {
       if (plans.length && editable()) {

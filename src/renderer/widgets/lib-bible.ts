@@ -210,3 +210,22 @@ export function onOnlineChange(ctx: WidgetContext, fn: () => void): () => void {
     fn()
   })
 }
+
+// ---------------- timings (BIBLE-WIDGETS.md §7) ----------------
+/**
+ * Starts a timer; calling the result once records a performance measure "bible:<name>" from then (a widget's
+ * first paint, a reference jump, a search). Read with performance.getEntriesByType('measure').
+ */
+export function timer(name: string): () => void {
+  const t0 = performance.now()
+  let done = false
+  return () => {
+    if (done) return
+    done = true
+    try {
+      performance.measure(`bible:${name}`, { start: t0 })
+    } catch {
+      /* not essential */
+    }
+  }
+}

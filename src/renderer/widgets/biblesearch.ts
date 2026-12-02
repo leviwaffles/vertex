@@ -22,6 +22,7 @@ import {
   openInReader,
   readerAvailable,
   readingOf,
+  timer as measure,
   scriptureVars,
   spokenRef,
   type Span
@@ -59,6 +60,8 @@ export function snippet(text: string, marks: [number, number][], lead = 89): Nod
 }
 
 export function mount(ctx: WidgetContext): WidgetHandle {
+  const firstPaint = measure('biblesearch:first-paint')
+  requestAnimationFrame(() => firstPaint())
   const id = `bs${++uid}`
   const input = h('input.wk-input.bs-input', {
     type: 'search',
@@ -187,6 +190,7 @@ export function mount(ctx: WidgetContext): WidgetHandle {
 
   const passage = async (ref: BibleRef, target?: number) => {
     const my = ++seq
+    const jump = measure('search:jump')
     stopWait()
     const b = readingOf(ctx)
     const span = ref.spans[0]
@@ -276,6 +280,7 @@ export function mount(ctx: WidgetContext): WidgetHandle {
     input.removeAttribute('aria-activedescendant')
     showPanel()
     panel.scrollTop = 0
+    jump()
     panel.querySelector('.bs-target')?.scrollIntoView({ block: 'center' })
     live.textContent = label
   }
@@ -324,6 +329,7 @@ export function mount(ctx: WidgetContext): WidgetHandle {
 
   const search = async (text: string, offset = 0) => {
     const my = ++seq
+    const took = measure(offset ? 'search:more' : 'search:full-text')
     stopWait()
     query = text
     fromHit = false
@@ -356,6 +362,7 @@ export function mount(ctx: WidgetContext): WidgetHandle {
     hits = offset ? [...hits, ...r.hits] : r.hits
     total = r.total
     drawHits()
+    took()
     live.textContent = offset ? `${r.hits.length} more` : total ? `${total} verses found` : 'Nothing found'
     if (offset) document.getElementById(`${id}-h${offset}`)?.scrollIntoView({ block: 'nearest' })
   }

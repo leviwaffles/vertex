@@ -18,6 +18,7 @@ import {
   fitScale,
   transLabel,
   onReaders,
+  timer,
   openInReader,
   readerAvailable,
   readingOf,
@@ -39,6 +40,7 @@ type D = { day: number; next: number }
 const STEPS = [SCRIPTURE.hero, SCRIPTURE.verse, SCRIPTURE.body] as const
 
 export function mount(ctx: WidgetContext): WidgetHandle {
+  const firstPaint = timer('votd:first-paint')
   const s = () => ctx.settings as S
   const quote = h('blockquote')
   const box = h('div.bv-box', quote)
@@ -156,6 +158,7 @@ export function mount(ctx: WidgetContext): WidgetHandle {
     shownDay = today()
     ctx.state.ready()
     paint()
+    firstPaint()
   }
 
   const show = async (fade: boolean) => {

@@ -27,6 +27,7 @@ import {
   attributionLine,
   chapterOf,
   readingOf,
+  timer,
   refText,
   registerReader,
   scriptureVars,
@@ -43,6 +44,7 @@ type D = ReaderPos
 const ZOOM = [SCRIPTURE.body, SCRIPTURE.verse, SCRIPTURE.hero] as const
 
 export function mount(ctx: WidgetContext): WidgetHandle {
+  const firstPaint = timer('reader:first-paint')
   const btn = (label: string, icon: string, run: () => void, cls = '') =>
     h(`button.wk-icon${cls}`, {
       type: 'button',
@@ -176,6 +178,7 @@ export function mount(ctx: WidgetContext): WidgetHandle {
       otherChap = oc
       ctx.state.ready()
       draw(keepTop ? pos.top : 1)
+      firstPaint()
     } catch {
       if (my === seq) ctx.state.error('This chapter couldn’t be read.', () => void load())
     }
