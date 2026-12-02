@@ -311,3 +311,10 @@ Your choice: every width and height is a Fibonacci number of cells (not only the
 - It's a small transparent view per window (`src/main/wsfx.ts`): plain HTML, no Vertex APIs, sandboxed, can't navigate. Back-to-back switches run in order and land on the last one.
 - Switches at once (as before) with reduced motion, in full screen or split view, when the page is asleep, or when the page can't be captured within 160 ms. Switching because you picked a tab from another workspace (tab search, Open tabs widget, media controls) isn't animated.
 - Checks: `wsfx.cjs` (switch, frames, rapid switching, reduced motion), a new end-to-end test, 300 unit tests, 13 end-to-end tests.
+
+## Several AI keys, and answers that never arrive — done (2026-12-02)
+
+- **Saved keys:** Settings › AI lists every saved Gemini key with a name you can edit, its last four characters, Test and Remove; a radio button picks the one in use. The AI panel has a key menu next to the model when there are two or more. Saving a key you already have just switches to it; removing the key in use switches to another. Each key is encrypted on its own (`ai-keys.json`, `src/main/aikeys.ts`); the old `ai-key.bin` is brought over once as "My key".
+- **Stuck answers:** the panel showed three dots plus a blinking cursor block, and waited up to 2 minutes if Gemini sent nothing. The cursor block is gone; after 4 s it says "Thinking… N s"; if nothing arrives in 90 s (or 45 s between parts) it stops with "No answer" and a Regenerate button.
+- **Checked:** the whole path against a local stand-in for Gemini (`aiflow.cjs` 11/11, `aistall2.cjs`), and the real Google endpoint from Vertex with a made-up key (answers in 0.35 s, so the connection works). Not checked with a real key: the cause of the user's stuck answer isn't known; most likely the model took long before writing.
+- 307 unit tests (7 new), 13 end-to-end tests.

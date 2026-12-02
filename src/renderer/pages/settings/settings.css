@@ -257,3 +257,14 @@ dialog.dlg p { margin: 0; font-size: 12.5px; }
 .loc-results { margin: 0 14px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
 .loc-results button.li { width: 100%; border: 0; border-top: 1px solid var(--border); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .loc-results button.li:first-child { border-top: 0; }
+
+/* Saved AI keys */
+.keylist { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.keyrow { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.keyrow.on { border-color: var(--a-controls); background: color-mix(in srgb, var(--a-controls) 6%, transparent); }
+.keyrow .kuse { display: grid; place-items: center; }
+.keyrow .kuse input { accent-color: var(--a-controls); width: 15px; height: 15px; margin: 0; }
+.keyrow .kname { width: 170px; height: 28px; }
+.keyrow .khint { font-size: 12px; font-variant-numeric: tabular-nums; }
+.keyrow .kbadge { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--a-controls); color: var(--on-a-controls); }
+.keyrow .grow { flex: 1; }

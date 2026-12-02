@@ -74,11 +74,13 @@ document.addEventListener('click', (e) => {
 
 // ---------- skeleton ----------
 const modelLabel = h('span.model')
+const keyPick = h('select.keypick', { title: 'API key in use', 'aria-label': 'API key in use' }) as HTMLSelectElement
+keyPick.addEventListener('change', () => void vx.invoke('ai.key.select', keyPick.value))
 const siteBtn = h('button.icon-btn', { html: icons.eyeOff, 'aria-label': 'Never send this site to AI' }) as HTMLButtonElement
 const newBtn = h('button.icon-btn', { html: icons.newChat, title: 'New chat', 'aria-label': 'New chat' }) as HTMLButtonElement
 const settingsBtn = h('button.icon-btn', { html: icons.settings, title: 'AI settings', 'aria-label': 'AI settings' })
 const closeBtn = h('button.icon-btn', { html: icons.close, title: 'Close panel (Ctrl+Shift+A)', 'aria-label': 'Close AI panel' })
-const head = h('div.head', h('div.title', h('span', { html: icons.sparkle }), h('span', 'AI'), modelLabel), newBtn, siteBtn, settingsBtn, closeBtn)
+const head = h('div.head', h('div.title', h('span', { html: icons.sparkle }), h('span', 'AI'), modelLabel), keyPick, newBtn, siteBtn, settingsBtn, closeBtn)
 
 const MODES: { id: AiMode; label: string; title: string }[] = [
   { id: 'text', label: 'Text', title: 'Send the page’s readable text' },
@@ -253,6 +255,7 @@ const ERR_TITLES: Record<string, string> = {
   blocked: 'Blocked by safety filters',
   model: 'Model not available',
   toolarge: 'Too much to send',
+  slow: 'No answer',
   other: 'Something went wrong'
 }
 
@@ -281,11 +284,32 @@ function sentLine(m: AiMessage): HTMLElement | null {
 
 const msgEls = new Map<string, { el: HTMLElement; body: HTMLElement; text: string }>()
 
+// While an answer hasn't started: after a few seconds, how long it's been (so a slow model doesn't look stuck).
+const waitStart = new Map<string, number>()
+let waitTimer: ReturnType<typeof setInterval> | undefined
+function tickWaits(): void {
+  const els = [...document.querySelectorAll<HTMLElement>('.waited')]
+  for (const el of els) {
+    const s = Math.round((Date.now() - (waitStart.get(el.dataset.id ?? '') ?? Date.now())) / 1000)
+    el.textContent = s >= 4 ? `Thinking… ${s} s` : ''
+  }
+  if (els.length && !waitTimer) waitTimer = setInterval(tickWaits, 1000)
+  if (!els.length && waitTimer) {
+    clearInterval(waitTimer)
+    waitTimer = undefined
+  }
+}
+
 function renderMessage(m: AiMessage, last: boolean): HTMLElement {
   if (m.role === 'user') return h('div.msg.user', h('div.bubble', m.text), sentLine(m))
   const body = h(`div.md${m.streaming ? '.streaming' : ''}`)
   if (m.text) body.append(renderMarkdown(m.text))
-  else if (m.streaming) body.append(h('span.typing', { 'aria-label': 'Thinking' }, h('i'), h('i'), h('i')))
+  else if (m.streaming) {
+    if (!waitStart.has(m.id)) waitStart.set(m.id, Date.now())
+    body.append(h('span.typing', { 'aria-label': 'Thinking' }, h('i'), h('i'), h('i')), h('span.waited', { dataset: { id: m.id } }))
+    // Counted once it's on the page.
+    if (!waitTimer) waitTimer = setInterval(tickWaits, 1000)
+  }
   const el = h(`div.msg.model${last ? '.last' : ''}`, body)
   if (m.error) el.append(errorBox(m))
   if (!m.streaming && (m.text || m.error)) {
@@ -418,6 +442,14 @@ function drawComposer(): void {
       : `Never sent: matches “${ctx!.blockedBy}”. Edit the list in Settings → AI.`
     : 'Never send this site to AI'
   modelLabel.textContent = ctx?.model ?? ''
+  // Several saved keys: pick which one the panel uses (Settings › AI names and manages them).
+  const ks = ctx?.keys ?? []
+  keyPick.hidden = ks.length < 2
+  if (ks.map((k) => k.id + k.name).join() !== keyPick.dataset.sig) {
+    keyPick.dataset.sig = ks.map((k) => k.id + k.name).join()
+    keyPick.replaceChildren(...ks.map((k) => h('option', { value: k.id }, k.name)))
+  }
+  if (ctx?.activeKey) keyPick.value = ctx.activeKey
 }
 
 async function send(): Promise<void> {
