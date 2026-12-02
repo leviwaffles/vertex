@@ -89,7 +89,8 @@ void main() {
   } else c = wall(vWin - n * off);
 
   // Richer colors, a thin veil of the theme's surface (thinnest at the rim, where the lens is), the tint.
-  c = max(mix(vec3(dot(c, LUM)), c, ${f(SATURATE)}), 0.0);
+  // Gentler than the CSS glass's: there, the frost had already taken some color away.
+  c = max(mix(vec3(dot(c, LUM)), c, ${f(1 + (SATURATE - 1) / SATURATE)}), 0.0);
   c = mix(c, uSurface, sLook.w * (1.0 - 0.618 * u * step(0.001, sLens.z)));
   float l = dot(c, LUM);
   // Mixing in a flat color takes contrast away; the brightness keeps its own.

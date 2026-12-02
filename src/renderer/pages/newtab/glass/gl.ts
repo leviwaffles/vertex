@@ -149,6 +149,33 @@ export class GlassGL {
     this.made.delete(i)
   }
 
+  /** For the checks: makes every blur level now and reads each back (w, h, RGBA). */
+  debugLevels(): { stop: number; w: number; h: number; px: Uint8Array }[] {
+    const gl = this.gl
+    return blurLevelSizes(this.size.w, this.size.h).map((s, i) => {
+      const tex = this.level(i)
+      const l = this.levels[i]
+      const w = l && tex === l.tex ? l.w : this.source!.w
+      const h = l && tex === l.tex ? l.h : this.source!.h
+      let fbo = l && tex === l.tex ? l.fbo : null
+      if (!fbo) {
+        fbo = gl.createFramebuffer()!
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fbo)
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0)
+      } else gl.bindFramebuffer(gl.FRAMEBUFFER, fbo)
+      const px = new Uint8Array(w * h * 4)
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px)
+      return { stop: s.stop, w, h, px }
+    })
+  }
+
+  /** For the checks: a new picture and every blur level, finished on the GPU. */
+  remake(p: WallpaperPicture, w: number, h: number): void {
+    this.setWallpaper(p, w, h)
+    for (let i = 0; i < LEVELS; i++) this.level(i)
+    this.gl.readPixels(0, 0, 1, 1, this.gl.RGBA, this.gl.UNSIGNED_BYTE, new Uint8Array(4))
+  }
+
   // ---------- shapes ----------
   setShapes(list: LensShape[]): void {
     const gl = this.gl

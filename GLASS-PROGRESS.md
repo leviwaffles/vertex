@@ -7,7 +7,7 @@ Read this first when resuming. The request is `LIQUID-GLASS.md`. One stage at a 
 | 1 Tokens and settings model | done (2026-12-01) |
 | 2 Wallpaper layer | done (2026-12-01) |
 | 3 CSS fallback glass | done (2026-12-01) |
-| 4 WebGL2 GlassCompositor | **in progress** (2026-12-01) |
+| 4 WebGL2 GlassCompositor | done (2026-12-01) |
 | 5 Liquid merging and motion | not started |
 | 6 Adaptive legibility | not started |
 | 7 System integration and polish | not started |
@@ -56,18 +56,28 @@ Read this first when resuming. The request is `LIQUID-GLASS.md`. One stage at a 
 - "Performance" changes nothing yet; Windows transparency, battery and the focus ring everywhere are Stage 7.
 - While scrolling, only rims near the cursor follow the light; the rest catch up when scrolling stops.
 
-## Stage 4: in progress
+## Stage 4: done
 
-Built: `src/shared/lens.ts` (pure), `newtab/glass/` (shaders, gl, compositor), `.g-lens` in glass.css, `Wallpaper.picture()` (blur levels are now made in WebGL; `blurLevels()` is gone). `window.vxGlass.stats`.
-Choices: the canvas draws only the glass, not the wallpaper, and scrolls with the page so glass can't lag behind its text. Pinned, hover-only and overlapping freeform widgets keep the CSS glass.
-Smoke check (off-screen, `glass-s4.cjs`): draws, 0 draws at rest, Battery saver, lost and restored context, glass off. Lint, typecheck, 321 unit tests, build.
+- `src/shared/lens.ts` (pure: bevel 13 to 21 px, glass depth, `bend()` = Snell's law at index 1.5 on a squircle edge, shape packing, canvas placement, overlap). `newtab/glass/`: `shaders.ts`, `gl.ts` (WebGL2: programs, blur levels, drawing), `compositor.ts` (what, when, fallback).
+- One WebGL2 canvas behind the board draws every glass widget as a rounded-rectangle SDF, one instanced quad each, read from a float texture: lens refraction at the rim (strongest at the edge, none in the middle), chromatic edge (B bends 8% more than R, rim only), frost from the blur level that matches, φ-ish saturation, the theme's surface veil (thinner at the rim), tint that keeps the brightness contrast, hairline, rim light facing the light (top left, or the cursor within 377 px), a faint shade on the far rim, a soft glint under the cursor.
+- **Choice:** the canvas draws only the glass, not the wallpaper (the prompt says both). It scrolls with the page, 144 px taller than the window at each end, so glass can't lag behind the text on it while Chromium scrolls on its own thread; the wallpaper keeps its own elements and its parallax. Only what's seen through the glass is redrawn while scrolling.
+- Blur levels are now made in WebGL (mipmapped source, two Gaussian passes per level, only the levels in use). `Wallpaper.picture()` replaces `blurLevels()`. Gradient and solid wallpapers skip blurring: they're a 144 px picture.
+- Render on demand: a frame only for scroll, a cursor near glass, layout, a widget's look, wallpaper frames, and while transitions, animations or a drag run. 0 draws at rest. DPR at most 2.
+- Shapes follow ResizeObserver, layout, transitions and animations (their end times), dragging, the edit panel; widgets the runtime's IntersectionObserver has out of view aren't drawn.
+- CSS glass stays for: no WebGL2 (or only a software one), Battery saver, a lost context (until it's restored; after 3 losses for good), an error. And per widget: Solid, pinned (it must blur the widgets passing under it), hover-only (fades by itself), on freeform boards a widget lying on another one. The canvas fades with peek and board switching.
+- `window.vxGlass`: `stats` (draws, shapes on screen, path, why) for the Stage 7 overlay.
+- Settings note updated.
+- Checks: lint, typecheck, 327 unit tests (6 new), build, e2e 9 of 9. Off-screen `glass-s4.cjs` 32 of 32: path, which widgets, frames clear, 0 idle draws, cursor redraws only near glass, reduced motion keeps the light still, canvas covers the window and glass sits on its widget at top / middle / bottom (0 px off), refraction and chromatic change the edge's pixels, per-widget overrides, drag, scaled to fit, freeform overlap, animated gradient (18 a s) and shapes (31 a s), Battery saver, lost and restored context, glass off again exactly as before, no console errors. Stage 3's 46 of 46 now run in Battery saver (the CSS path); Stage 2's 40 of 40 (the blur checks now on the WebGL levels).
+- Timings (off-screen, this PC's GPU): blur levels for a new wallpaper 1.4 to 4.3 ms (target 144); scrolling 34 widgets 4.2 ms a frame, the same as CSS and glass off; one draw of 30 shapes 0.5 ms; one animated-shapes wallpaper frame for glass 1.3 ms. **Not measured on integrated graphics or a visible window.**
 
-Left:
-- Colors are too strong (saturation φ in the shader; Clear especially). Tune by eye, also in dark mode.
-- Unit tests for lens.ts; the Settings note still says glass is drawn the simple way.
-- glass-s2.cjs (uses blurLevels) and glass-s3.cjs (expects CSS glass) need updating; run them and e2e.
-- Check: drag, resize, edit panel, fit zoom, freeform, pinned, board switch, peek, parallax and scroll-mode wallpapers, animated wallpapers, images with filters, chromatic edge off, highlights off, reduced motion, popover changes live.
-- Timings: 34 widgets scrolling, blur levels on a wallpaper change, startup flash from CSS glass to lens.
+### Doesn't match the design intent yet
+
+- No merging, no springs, no stretch (Stage 5). The edge's shadow is still CSS, per widget.
+- Text doesn't adapt (Stage 6): **Clear in dark mode over a bright picture is unreadable**, and clear glass on a busy picture is busy behind text.
+- The lens is only in the bevel; Apple's glass also magnifies a little across the middle of small controls.
+- Pinned and hover-only widgets, and a widget on another one, have no lens.
+- Battery/Balanced and Windows transparency are Stage 7; Balanced and Full draw the same for now.
+- Many open new tabs share a limit of WebGL contexts per process; a tab whose context is taken away shows CSS glass until it reloads.
 
 ## Where the prompt and Vertex differ
 
