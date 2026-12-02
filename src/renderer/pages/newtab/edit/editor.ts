@@ -28,6 +28,7 @@ import { CLEAN_SEARCH_ID, type PxRect, type Runtime } from '../runtime/runtime'
 import { closeGallery, galleryOpen, openGallery, refreshGallery } from './gallery'
 import { closePanel, openPanel, panelOpen } from './panel'
 import { boardPanelOpen, closeBoardPanel, openBoardPanel, refreshBoardPanel } from './boardpanel'
+import { closeGlassPop, openGlassPop, refreshGlassPop, withoutGlass } from './glasspop'
 import { closeMenu, dismissToast, showMenu, toast, type MenuItem } from './ui'
 import { containerOf, copyWithMembers, groupInto, isContainer, memberIds, removeWidgets, reorderMember, takeOut, topLevel, MAX_MEMBERS } from '@shared/widgets/groups'
 import { askKeepData } from './keepdata'
@@ -187,6 +188,11 @@ export class Editor {
     this.afterChange()
   }
 
+  /** Settings or boards changed elsewhere: an open glass popover follows. */
+  settingsChanged(): void {
+    refreshGlassPop()
+  }
+
   private afterChange(): void {
     for (const id of [...this.sel]) if (!this.rt.instance(id)) this.sel.delete(id)
     this.drawBar()
@@ -207,6 +213,7 @@ export class Editor {
     dismissToast()
     this.rt.put(prev)
     this.afterChange()
+    refreshGlassPop()
     this.refreshPanel()
     refreshBoardPanel(this.boardHost())
   }
@@ -216,6 +223,7 @@ export class Editor {
     if (!next) return
     this.rt.put(next)
     this.afterChange()
+    refreshGlassPop()
     this.refreshPanel()
     refreshBoardPanel(this.boardHost())
   }
@@ -406,7 +414,12 @@ export class Editor {
     this.apply({ ...this.rt.board, widgets: this.rt.board.widgets.map((w) => (w.layouts?.[bp] ? { ...w, layouts: dropKey(w.layouts, bp) } : w)) }, 'reset-width')
   }
 
+  openGlass(id: string): void {
+    openGlassPop({ rt: this.rt, update: (i, fn, key) => this.update([i], fn, key) }, id)
+  }
+
   openPanel(ids: string[], tab: 'settings' | 'style'): void {
+    closeGlassPop()
     closeGallery()
     closeBoardPanel()
     openPanel(
@@ -715,7 +728,7 @@ export class Editor {
   private pointerDown(e: PointerEvent): void {
     if (!this.on || e.button !== 0 || this.drag) return
     const t = e.target as HTMLElement
-    if (t.closest('.wpanel, .gallery, .editbar, .vx-menu, #dock, .vx-toast, dialog')) return
+    if (t.closest('.wpanel, .gallery, .gpop, .editbar, .vx-menu, #dock, .vx-toast, dialog')) return
     const host = t.closest(TOP) as HTMLElement | null
     const id = host?.dataset.id
     const base = { pointerId: e.pointerId, sx: e.clientX, sy: e.clientY, scroll0: scrollY, started: false, start: new Map(), startGrid: new Map(), result: null, lx: e.clientX, ly: e.clientY }
@@ -1105,7 +1118,7 @@ export class Editor {
       }
       return
     }
-    if ((e.target as HTMLElement).closest?.('.wpanel, .gallery, .vx-menu, dialog')) return
+    if ((e.target as HTMLElement).closest?.('.wpanel, .gallery, .gpop, .vx-menu, dialog')) return
     const handled = () => {
       e.preventDefault()
       e.stopPropagation()
@@ -1163,7 +1176,7 @@ export class Editor {
     if (e.defaultPrevented) return
     const t = e.target as HTMLElement
     // Text fields, selected text and links keep the normal menu (copy, paste, open in new tab…).
-    if (isTyping(t) || t.closest('a[href], .wpanel, .gallery, .editbar, .vx-menu, dialog') || (getSelection()?.toString() ?? '') !== '') return
+    if (isTyping(t) || t.closest('a[href], .wpanel, .gallery, .gpop, .editbar, .vx-menu, dialog') || (getSelection()?.toString() ?? '') !== '') return
     const host = t.closest(TOP) as HTMLElement | null
     const id = host?.dataset.id
     e.preventDefault()
@@ -1177,6 +1190,18 @@ export class Editor {
       const items: MenuItem[] = [
         { label: 'Settings', icon: 'settings', run: () => this.openPanel([id], 'settings'), disabled: !def?.settings.length },
         { label: 'Style', icon: 'palette', run: () => this.openPanel([id], 'style') },
+        ...(this.rt.settings().newTab.glass.enabled
+          ? [
+              {
+                label: 'Glass',
+                icon: 'sparkle' as const,
+                sub: [
+                  { label: 'Use page default', icon: inst.glass ? undefined : ('check' as const), run: () => inst.glass && this.update([id], withoutGlass, 'glass-reset') },
+                  { label: 'Custom…', icon: inst.glass ? ('check' as const) : undefined, run: () => this.openGlass(id) }
+                ]
+              }
+            ]
+          : []),
         { label: 'Duplicate', icon: 'copy', run: () => this.duplicate([id]), disabled: !def?.multi || locked },
         { label: 'Move to board', icon: 'layers', sub: others.map((b) => ({ label: b.name, run: () => this.moveToBoard(id, b.id) })), disabled: locked },
         { label: inst.pinned ? 'Unpin from screen' : 'Pin to screen', icon: 'pin', run: () => this.update([id], (w) => ({ ...w, pinned: !w.pinned || undefined }), 'pin'), disabled: locked },

@@ -111,7 +111,8 @@ async function handle(request: Request): Promise<Response> {
     if (fromWeb(request)) return forbidden()
     const file = safeJoin(dataPath('backgrounds'), url.pathname)
     if (!file || !fs.existsSync(file)) return notFound()
-    return serveFile(file)
+    // Readable (not just showable) by the new tab: its glass draws the picture.
+    return serveFile(file, { 'access-control-allow-origin': 'vertex://newtab' })
   }
 
   // Page thumbnails (Jump back in): Vertex pages only, like backgrounds.

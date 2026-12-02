@@ -1,11 +1,16 @@
 // Procedural geometric backgrounds. Deterministic: same seed + settings + size => same picture.
 import { mulberry32, dailySeed } from '@shared/random'
+import { gradientBlobs, gradientColors, solidFill } from '@shared/wallpaper'
+import { FIB } from '@shared/tokens'
+import { hexToRgb } from '@shared/color'
 import type { BackgroundSettings, ShapeStyle } from '@shared/types'
 
 export interface BgColors {
   accents: [string, string, string]
   mix: [number, number, number]
   dark: boolean
+  /** The theme's page background. */
+  bg: string
 }
 
 type Kind = 'circle' | 'triangle' | 'square' | 'hexagon' | 'line' | 'arc' | 'blob' | 'point'
@@ -486,6 +491,44 @@ function step(scene: Scene, dt: number): void {
   }
 }
 
+/** The gradient has no detail, so it's drawn this small (longer side, px) and scaled up by the page. */
+const GRADIENT_SIZE = FIB[10]
+/** Time between two frames of the gradient's slow drift, ms. */
+const GRADIENT_FRAME = FIB[8]
+
+/**
+ * Soft accent colors that drift and loop. `w` × `h` is the context's own (small) size. The math is done
+ * in floats with one rounding at the end: layering canvas gradients rounds at every layer, which shows
+ * as a plaid texture once it's scaled up.
+ */
+function drawGradient(ctx: CanvasRenderingContext2D, w: number, h: number, s: BackgroundSettings, colors: BgColors, time: number): void {
+  const list = gradientColors(colors, s.gradientStops).map(hexToRgb)
+  const bg = hexToRgb(colors.bg)
+  const size = Math.max(w, h)
+  const blobs = gradientBlobs(effectiveSeed(s), time, list.length).map((b) => ({ x: b.x * w, y: b.y * h, r: b.r * size, c: list[b.color] }))
+  const img = ctx.createImageData(w, h)
+  const d = img.data
+  for (let y = 0, i = 0; y < h; y++) {
+    for (let x = 0; x < w; x++, i += 4) {
+      let { r, g, b } = bg
+      for (const o of blobs) {
+        const dx = x + 0.5 - o.x, dy = y + 0.5 - o.y
+        const t = (dx * dx + dy * dy) / (o.r * o.r)
+        if (t >= 1) continue
+        const a = (Math.cos(Math.sqrt(t) * Math.PI) + 1) / 2
+        r += (o.c.r - r) * a
+        g += (o.c.g - g) * a
+        b += (o.c.b - b) * a
+      }
+      d[i] = r
+      d[i + 1] = g
+      d[i + 2] = b
+      d[i + 3] = 255
+    }
+  }
+  ctx.putImageData(img, 0, 0)
+}
+
 /** Owns a canvas: sizes it, draws the scene, and runs the optional drift animation (30fps, paused when hidden). */
 export class BackgroundRenderer {
   private ctx: CanvasRenderingContext2D
@@ -496,8 +539,12 @@ export class BackgroundRenderer {
   private raf = 0
   private last = 0
   private t0 = performance.now()
+  /** How long the gradient has been drifting: it picks up where it was after a pause or a resize. */
+  private drift = 0
   private ro: ResizeObserver
   reduceMotion = false
+  /** Called after every draw. */
+  onDraw: (() => void) | null = null
   /** Generate for this logical size and scale down (used by small previews). */
   virtualSize: { w: number; h: number } | null = null
 
@@ -514,7 +561,7 @@ export class BackgroundRenderer {
     this.base = s
     this.settings = s
     this.colors = colors
-    this.canvas.style.filter = s.blur > 0 ? `blur(${s.blur}px)` : ''
+    this.canvas.style.filter = s.kind !== 'gradient' && s.kind !== 'solid' && s.blur > 0 ? `blur(${s.blur}px)` : ''
     this.rebuild()
   }
 
@@ -522,10 +569,20 @@ export class BackgroundRenderer {
     if (!this.settings) return
     const rect = this.canvas.getBoundingClientRect()
     const dpr = Math.min(2, window.devicePixelRatio || 1)
-    const cw = Math.max(1, Math.round(rect.width * dpr)), ch = Math.max(1, Math.round(rect.height * dpr))
+    const flat = this.settings.kind === 'gradient' || this.settings.kind === 'solid'
+    const k0 = flat ? (this.settings.kind === 'solid' ? 0 : GRADIENT_SIZE / Math.max(1, rect.width, rect.height)) : dpr
+    const cw = Math.max(1, Math.round(rect.width * k0)), ch = Math.max(1, Math.round(rect.height * k0))
     if (this.canvas.width !== cw || this.canvas.height !== ch) {
       this.canvas.width = cw
       this.canvas.height = ch
+    }
+    if (flat) {
+      this.scene = null
+      this.settings = this.base
+      this.ctx.setTransform(1, 0, 0, 1, 0, 0)
+      this.render(0)
+      this.maybeStart()
+      return
     }
     const vw = this.virtualSize?.w ?? rect.width
     const vh = this.virtualSize?.h ?? rect.height
@@ -544,18 +601,25 @@ export class BackgroundRenderer {
   }
 
   private render(time: number): void {
-    if (this.scene) draw(this.ctx, this.scene, this.settings, time)
+    const { width: w, height: h } = this.canvas
+    if (this.settings.kind === 'gradient') drawGradient(this.ctx, w, h, this.settings, this.colors, this.drift)
+    else if (this.settings.kind === 'solid') {
+      this.ctx.fillStyle = solidFill(this.settings.solidColor, this.colors)
+      this.ctx.fillRect(0, 0, w, h)
+    } else if (this.scene) draw(this.ctx, this.scene, this.settings, time)
+    this.onDraw?.()
   }
 
   private maybeStart(): void {
-    const want = this.settings?.animate && !this.reduceMotion && !document.hidden
+    const want = this.settings?.animate && this.settings.kind !== 'solid' && !this.reduceMotion && !document.hidden
     if (want && !this.raf) {
       this.last = performance.now()
       const loop = (now: number) => {
         this.raf = requestAnimationFrame(loop)
         const dt = now - this.last
-        if (dt < 33) return // ~30fps cap
+        if (dt < (this.settings.kind === 'gradient' ? GRADIENT_FRAME : 33)) return // ~30fps cap (18 for the gradient)
         this.last = now
+        this.drift += Math.min(dt, 100)
         if (this.scene) step(this.scene, Math.min(dt, 100) / 16)
         this.render(now - this.t0)
       }
@@ -566,6 +630,12 @@ export class BackgroundRenderer {
   stop(): void {
     if (this.raf) cancelAnimationFrame(this.raf)
     this.raf = 0
+  }
+
+  /** Nothing to show until the next update(). */
+  idle(): void {
+    this.stop()
+    this.settings = undefined as unknown as BackgroundSettings
   }
 
   destroy(): void {

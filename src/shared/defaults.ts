@@ -8,6 +8,7 @@ import type {
   WidgetLayout
 } from './types'
 import { BIBLE_DEFAULTS } from './bible/settings'
+import { GLASS_DEFAULTS } from './glass'
 
 export const SETTINGS_VERSION = 4
 
@@ -159,7 +160,9 @@ export const DEFAULT_BACKGROUND: BackgroundSettings = {
   animate: true,
   daily: false,
   imageFilter: 'tint',
-  imageFilterStrength: 0.5
+  imageFilterStrength: 0.5,
+  gradientStops: 3,
+  solidColor: 'theme'
 }
 
 export const DEFAULT_WIDGETS: WidgetLayout[] = [
@@ -375,7 +378,8 @@ export function defaultSettings(): Settings {
       greetingByTime: true,
       notes: '',
       peekKey: 'Backquote',
-      notify: { timers: true, pomodoro: true, deadlines: true }
+      notify: { timers: true, pomodoro: true, deadlines: true },
+      glass: { ...GLASS_DEFAULTS }
     },
     bible: { ...BIBLE_DEFAULTS },
     search: { engine: 'google', customUrl: '', suggestions: true },
