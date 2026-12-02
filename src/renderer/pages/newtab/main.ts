@@ -16,7 +16,9 @@ import { initOverlay, isOverlay } from './overlay'
 import { Wallpaper } from './wallpaper'
 import { GlassLight } from './runtime/light'
 import { GlassCompositor } from './glass/compositor'
+import { initGlassDebug } from './glass/debug'
 import { tokenVars } from '@shared/tokens'
+import { pauseWallpaper } from '@shared/glass'
 
 const board = document.getElementById('board')!
 const dock = document.getElementById('dock')!
@@ -48,7 +50,11 @@ const reduce = () => st.system.reduceMotion || st.settings.appearance.reduceMoti
 
 function paintBackground(): void {
   if (isOverlay) return // the page under the board is the background
-  wallpaper.update({ bg: backgroundFor(rt?.board), theme, board: rt?.board?.background.mode ?? 'fixed', glass: st.settings.newTab.glass.enabled, reduce: reduce() })
+  const bg = backgroundFor(rt?.board)
+  root.classList.toggle('g-reduce', reduce())
+  // Balanced on battery: the animated wallpaper rests (§8).
+  const pause = pauseWallpaper(st.settings.newTab.glass, st.system)
+  wallpaper.update({ bg: pause ? { ...bg, animate: false } : bg, theme, board: rt?.board?.background.mode ?? 'fixed', glass: st.settings.newTab.glass.enabled, reduce: reduce() })
 }
 
 function reshuffle(): void {
@@ -125,7 +131,11 @@ async function main(): Promise<void> {
   const chrome = new BoardChrome(rt)
   chrome.onScroll.add(() => wallpaper.scroll())
   // Before the wallpaper measures the page.
-  if (!isOverlay) Object.assign(window, { vxGlass: new GlassCompositor(rt, wallpaper, reduce) })
+  if (!isOverlay) {
+    const gc = new GlassCompositor(rt, wallpaper, reduce)
+    Object.assign(window, { vxGlass: gc })
+    initGlassDebug(rt, gc)
+  }
   rt.onLayout.add(() => wallpaper.resize())
   new GlassLight(rt, reduce)
   // The theme callback can't reach the board before it exists: hand it the first theme directly.

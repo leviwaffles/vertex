@@ -1,6 +1,6 @@
 # Liquid Glass: progress
 
-Read this first when resuming. The request is `LIQUID-GLASS.md`. One stage at a time, on branch `liquid-glass`; the user says when to start the next.
+Read this first when resuming. The request is `LIQUID-GLASS.md`. One stage at a time, on branch `liquid-glass`; the user says when to start the next. **All seven stages are done**; the branch is local only (never pushed), with main merged in at Stage 6.
 
 | Stage | State |
 | --- | --- |
@@ -10,7 +10,7 @@ Read this first when resuming. The request is `LIQUID-GLASS.md`. One stage at a 
 | 4 WebGL2 GlassCompositor | done (2026-12-01) |
 | 5 Liquid merging and motion | done (2026-12-01) |
 | 6 Adaptive legibility | done (2026-12-02) |
-| 7 System integration and polish | not started |
+| 7 System integration and polish | done (2026-12-02) |
 
 ## Stage 1: done
 
@@ -116,6 +116,29 @@ Read this first when resuming. The request is `LIQUID-GLASS.md`. One stage at a 
 - A widget half over a dark and half over a bright area gets one scheme and enough dimming for both; it can look grayer than you'd expect.
 - The board's own palette (a board can have its own accents) isn't used for the other scheme's accent ink.
 - Stage 7 still to do: Windows transparency, battery, the debug overlay, tuning on integrated graphics.
+
+## Stage 7: done
+
+- `src/main/glasssys.ts`: Windows' "Transparency effects" (the `EnableTransparency` registry value, read with `reg query`, plus Electron's reduced-transparency flag where it has one) and battery (`powerMonitor`, `on-battery` / `on-ac`). Read again when the theme changes or Vertex comes to the front. Sent with the rest of the system state (`system.info` waits for the first read up to 1.5 s, so glass never flashes on). One line in `src/main/browser.ts` wires it; nothing in `index.ts` or workspace switching.
+- `systemGlass()` in `src/shared/glass.ts`: the glass drawn now. **Transparency off → Solid** for every widget (own variants too), unless the new switch **"Keep glass with transparency off"** is on. **Balanced on battery → the CSS path** and the animated wallpaper rests; restored on AC. Full keeps everything. Your stored settings never change.
+- Settings › New Tab › Glass says why, live: "Windows' transparency effects are off, so glass is drawn as Solid…" or "On battery: simpler glass and a resting wallpaper…". The note in Settings no longer says merging comes later.
+- Reduced motion (Vertex's setting or Windows'): no morphing, parallax or springs (Stages 2 and 5); glass fades (text scheme, dimming, glint) take 89 ms instead of 233.
+- Keyboard focus on anything in glass: a 2 px ring in Accent 1 (Tab-tested), the notes field included; the search bar's on the canvas.
+- Debug overlay, **Ctrl+Shift+G**: FPS, draws per second and in all, glass widgets on the canvas and on CSS, the render path and why (on battery, Battery saver, transparency off, context lost), mode, DPR. It measures only while open.
+- **Targets (§9), off-screen on this PC's GPU:**
+  - 34 widgets, Regular, scrolling: 4.2 ms median a frame at DPR 1 and at DPR 2 (p95 8.4 and 16.7 ms); one draw costs 0.3 ms CPU and 0.13 ms GPU (DPR 1) or 0.27 ms (DPR 2). Integrated graphics weren't available to measure; at these costs even a GPU 20 times slower stays inside a 60 fps frame, but that's an estimate.
+  - 0 draws when nothing changes (also with the overlay closed: no frames at all).
+  - Blur levels for a new wallpaper: 1.2 to 5 ms (target 144).
+- No tuning was needed beyond what the earlier stages did; Balanced and Full differ only on battery.
+- Checks: lint, typecheck, 363 unit tests (4 new), build, e2e 13 of 13. Off-screen `glass-s7.cjs` 26 of 26 (Windows and the battery played from the main process): transparency off → all Solid, Settings says why, your variant kept, "keep glass" brings it back; battery → CSS glass and a resting gradient, Settings and the overlay say why, Full unaffected, AC restores; 89 ms fades; Accent 1 focus ring; overlay; timings at DPR 1 and 2; glass off exactly as before; no console errors. Stages 6 (20), 5 (35), 4 (32), 3 (46) and 2 (40) again.
+
+### Still not as the design intent says (all stages)
+
+- Merging is only for shapes on the move (see Stage 5); at rest on the grid, widgets keep their own edges.
+- Only glass adapts its text; text straight on the wallpaper (Ghost / Outline widgets, pinned site names) doesn't.
+- Merged shapes with different tints show a seam in the neck; the neck has no shadow.
+- Pinned, hover-only and overlapping freeform widgets use CSS glass (no lens).
+- Not measured on integrated graphics or in a visible window.
 
 ## Where the prompt and Vertex differ
 

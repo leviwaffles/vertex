@@ -7,6 +7,7 @@ import { boardsFor, pickBoard } from '@shared/widgets/collection'
 import { breakpointFor, colsFor, deriveLayout, bottomOf, limitsOn, resolveOverlaps, type Item } from '@shared/widgets/layout'
 import { newInstance, type Board, type BoardsDoc, type Breakpoint, type Rect, type WidgetInstance } from '@shared/widgets/model'
 import { activeTheme } from '@shared/theme'
+import { systemGlass, type GlassSettings } from '@shared/glass'
 import { isContainer, removeWidgets, topLevel } from '@shared/widgets/groups'
 import type { NewTabData } from '@shared/ipc'
 import type { Settings } from '@shared/types'
@@ -101,6 +102,14 @@ export class Runtime {
   // ---------- what widgets read ----------
   settings(): Settings {
     return this.st.settings
+  }
+  /** The page's glass as drawn now: your settings, made simpler when Windows asks (transparency off, battery). */
+  glass(): GlassSettings {
+    return systemGlass(this.st.settings.newTab.glass, this.st.system)
+  }
+  /** What Windows says (transparency, battery), for glass. */
+  system(): ThemeState['system'] {
+    return this.st.system
   }
   theme(): ResolvedTheme {
     return this.resolved

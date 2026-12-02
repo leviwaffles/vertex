@@ -62,6 +62,7 @@ export const SETTINGS_INDEX: SettingRef[] = [
   { section: 'newtab', key: 'glass-tint', label: 'Glass tint', keywords: 'accent color wallpaper auto strength liquid' },
   { section: 'newtab', key: 'glass-effects', label: 'Glass effects', keywords: 'chromatic edge aberration cursor highlights specular liquid merging droplets' },
   { section: 'newtab', key: 'glass-performance', label: 'Glass performance', keywords: 'full balanced battery saver fallback liquid' },
+  { section: 'newtab', key: 'glass-transparency', label: 'Keep glass with Windows transparency off', keywords: 'transparency effects windows accessibility solid liquid' },
   { section: 'newtab', key: 'widget-perms', label: 'Widget permissions', keywords: 'allow block reset network local home server tabs history microphone notifications' },
   { section: 'newtab', key: 'peek', label: 'Peek at the background', keywords: 'hold key hide widgets background only' },
   { section: 'newtab', key: 'notify', label: 'Widget notifications', keywords: 'windows notification timer pomodoro deadline reminder due alert' },
