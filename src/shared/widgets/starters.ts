@@ -2,7 +2,7 @@
 // grows as widget stages land (Minimal and Launcher first; Student, Focus, Dashboard and Studio once
 // their widgets are built). Type names here are the ones those stages use.
 import { widgetDef } from './catalog'
-import { newBoard, newInstance, type Board, type Rect, type WidgetStyle } from './model'
+import { fibBoard, newBoard, newInstance, type Board, type Rect, type WidgetStyle } from './model'
 
 interface Piece {
   type: string
@@ -100,5 +100,6 @@ export function starterBoard(id: string, name?: string): Board | null {
     if (p.settings) inst.settings = { ...inst.settings, ...p.settings }
     return inst
   })
-  return newBoard(name ?? s.name, widgets)
+  // The pieces are laid out on 12 columns; the board gets their Fibonacci version.
+  return fibBoard({ ...newBoard(name ?? s.name, widgets), grid: { cols: 12, row: 60, gap: 12 } })
 }

@@ -9,7 +9,7 @@ export const embed: WidgetDef = {
   description: 'Any web page in a sandboxed frame, with refresh, zoom and crop. Some sites refuse to be shown inside other pages.',
   category: 'blocks',
   icon: 'globe',
-  size: { default: { w: 6, h: 5 }, min: { w: 2, h: 2 }, max: { w: 12, h: 16 } },
+  size: { default: { w: 5, h: 5 }, min: { w: 2, h: 2 }, max: { w: 13, h: 13 } },
   settings: [
     { key: 'url', label: 'Address', type: 'url', default: '', placeholder: 'https://example.com' },
     { key: 'refresh', label: 'Reload every', type: 'select', default: '0', options: [{ value: '0', label: 'Never' }, { value: '1', label: 'Minute' }, { value: '5', label: '5 minutes' }, { value: '15', label: '15 minutes' }, { value: '60', label: 'Hour' }] },
@@ -32,7 +32,7 @@ export const customdata: WidgetDef = {
   description: 'Read a value from any JSON address and show it as a number, text, list, sparkline or gauge.',
   category: 'blocks',
   icon: 'chart',
-  size: { default: { w: 3, h: 2 }, min: { w: 1, h: 1 }, max: { w: 12, h: 8 } },
+  size: { default: { w: 3, h: 2 }, min: { w: 1, h: 1 }, max: { w: 13, h: 8 } },
   settings: [
     { key: 'url', label: 'JSON address', type: 'url', default: '', placeholder: 'https://api.example.com/stats.json' },
     { key: 'path', label: 'Value path', type: 'text', default: '', max: 200, placeholder: 'data.items[0].price', help: 'Dots for fields, [0] for list items. Empty = the whole response.' },
@@ -69,7 +69,7 @@ export const customcode: WidgetDef = {
   description: 'Your own HTML, CSS and JavaScript in a locked-down sandbox. Edit it here and watch the widget change. Export or import it as one file.',
   category: 'blocks',
   icon: 'puzzle',
-  size: { default: { w: 4, h: 3 }, min: { w: 1, h: 1 }, max: { w: 12, h: 16 } },
+  size: { default: { w: 5, h: 3 }, min: { w: 1, h: 1 }, max: { w: 13, h: 13 } },
   settings: [
     { key: 'html', label: 'HTML', type: 'code', lang: 'html', default: CUSTOM_SAMPLE.html, max: 60_000 },
     { key: 'css', label: 'CSS', type: 'code', lang: 'css', default: CUSTOM_SAMPLE.css, max: 60_000 },
@@ -95,7 +95,7 @@ export const ask: WidgetDef = {
   description: 'Type a question (or pick a quick prompt) to open the AI panel with it. Nothing is sent until you send it there.',
   category: 'ai',
   icon: 'sparkle',
-  size: { default: { w: 6, h: 2 }, min: { w: 3, h: 1 }, max: { w: 12, h: 4 } },
+  size: { default: { w: 5, h: 2 }, min: { w: 3, h: 1 }, max: { w: 13, h: 5 } },
   settings: [
     { key: 'placeholder', label: 'Placeholder', type: 'text', default: 'Ask anything…', max: 60 },
     {
@@ -119,7 +119,7 @@ export const game2048: WidgetDef = {
   description: 'Slide the tiles with the arrow keys (or swipe) to reach 2048. Keeps your best score.',
   category: 'fun',
   icon: 'grid',
-  size: { default: { w: 4, h: 5 }, min: { w: 3, h: 3 }, max: { w: 8, h: 10 } },
+  size: { default: { w: 5, h: 5 }, min: { w: 3, h: 3 }, max: { w: 8, h: 13 } },
   settings: [],
   permissions: [],
   refresh: 0,
@@ -132,7 +132,7 @@ export const snake: WidgetDef = {
   description: 'The classic, drawn in your accents. Arrow keys or WASD; Space to pause. Keeps your best score.',
   category: 'fun',
   icon: 'shuffle',
-  size: { default: { w: 4, h: 5 }, min: { w: 3, h: 3 }, max: { w: 8, h: 10 } },
+  size: { default: { w: 5, h: 5 }, min: { w: 3, h: 3 }, max: { w: 8, h: 13 } },
   settings: [
     { key: 'speed', label: 'Speed', type: 'select', default: 'normal', options: [{ value: 'slow', label: 'Relaxed' }, { value: 'normal', label: 'Normal' }, { value: 'fast', label: 'Fast' }] },
     { key: 'walls', label: 'Walls', type: 'select', default: 'wrap', options: [{ value: 'wrap', label: 'Wrap around' }, { value: 'solid', label: 'Solid (hitting them ends the game)' }] }
@@ -148,7 +148,7 @@ export const constellation: WidgetDef = {
   description: 'The Vertices background you can play with: points drift, link up near each other, and follow or flee your mouse.',
   category: 'fun',
   icon: 'sparkle',
-  size: { default: { w: 6, h: 4 }, min: { w: 2, h: 2 }, max: { w: 12, h: 12 } },
+  size: { default: { w: 5, h: 5 }, min: { w: 2, h: 2 }, max: { w: 13, h: 13 } },
   settings: [
     { key: 'points', label: 'Points', type: 'slider', default: 60, min: 10, max: 200, step: 5 },
     { key: 'mouse', label: 'The mouse', type: 'select', default: 'attract', options: [{ value: 'attract', label: 'Pulls points in' }, { value: 'repel', label: 'Pushes points away' }, { value: 'connect', label: 'Links to nearby points' }] },

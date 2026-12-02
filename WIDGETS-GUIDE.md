@@ -10,7 +10,7 @@ A widget is three things:
 | A module with `mount(ctx)` | `src/renderer/widgets/<type>.ts` |
 | Its styles, scoped to the widget's own root class | `src/renderer/widgets/styles/<group>.css` |
 
-The file name must be the catalog `type`. There is nothing else to register: the gallery, the settings form, the command palette ("Add widget: …") and validation all come from the catalog entry.
+The file name must be the catalog `type`. Sizes are in cells and must be Fibonacci numbers (1, 2, 3, 5, 8, 13); a unit test checks it. The board is 13 columns of 55 px rows. There is nothing else to register: the gallery, the settings form, the command palette ("Add widget: …") and validation all come from the catalog entry.
 
 ## 1. The catalog entry
 
@@ -23,7 +23,7 @@ const water: WidgetDef = {
   description: 'Count glasses of water today.',
   category: 'focus',
   icon: 'check',                       // a name in src/renderer/common/icons.ts
-  size: { default: { w: 3, h: 2 }, min: { w: 2, h: 1 }, max: { w: 6, h: 4 } }, // grid cells
+  size: { default: { w: 3, h: 2 }, min: { w: 2, h: 1 }, max: { w: 8, h: 5 } }, // cells: Fibonacci numbers only
   settings: [
     { key: 'goal', label: 'Glasses a day', type: 'number', default: 8, min: 1, max: 20 },
     { key: 'name', label: 'Unit', type: 'text', default: 'glasses', max: 20 }

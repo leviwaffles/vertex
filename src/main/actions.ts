@@ -13,6 +13,7 @@ import { closedTabs } from './state'
 import { allPalettes, allThemes } from '@shared/theme'
 import { addToReading } from './widgets/reading'
 import { boardOp } from './widgets/boardops'
+import { installUpdate } from './updater'
 import { runCapture } from './widgets/capture'
 import { parseCapture } from '@shared/widgets/capture'
 
@@ -330,6 +331,8 @@ export function runAction(win: BrowserWin | null, id: string, arg?: string, tabI
     case 'open.settings':
       openInternal(w!, 'settings', arg)
       break
+    case 'app.update':
+      return installUpdate()
     case 'open.about':
       openInternal(w!, 'about')
       break

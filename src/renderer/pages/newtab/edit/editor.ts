@@ -14,6 +14,7 @@ import {
   compact,
   distributeRects,
   firstFree,
+  limitsOn,
   guidesFor,
   moveMany,
   moveWithPush,
@@ -30,6 +31,7 @@ import { closePanel, openPanel, panelOpen } from './panel'
 import { boardPanelOpen, closeBoardPanel, openBoardPanel, refreshBoardPanel } from './boardpanel'
 import { closeGlassPop, openGlassPop, refreshGlassPop, withoutGlass } from './glasspop'
 import { closeMenu, dismissToast, showMenu, toast, type MenuItem } from './ui'
+import { SIZE_PRESETS, snapSpan, snapX, stepSpan, stepX } from '@shared/widgets/fibsize'
 import { containerOf, copyWithMembers, groupInto, isContainer, memberIds, removeWidgets, reorderMember, takeOut, topLevel, MAX_MEMBERS } from '@shared/widgets/groups'
 import { askKeepData } from './keepdata'
 
@@ -241,7 +243,7 @@ export class Editor {
   private limits(id: string): Limits | undefined {
     if (this.rt.freeform) return undefined
     const t = this.rt.instance(id)?.type
-    return t ? widgetDef(t)?.size : undefined
+    return t ? limitsOn(widgetDef(t)?.size, this.rt.fib, this.rt.board.grid.cols, this.rt.cols) : undefined
   }
 
   /**
@@ -616,7 +618,9 @@ export class Editor {
     const ids = this.groupable()
     if (!def || this.rt.board.locked || ids.length < 2) return
     if (ids.length > MAX_MEMBERS) toast(`A ${def.name.toLowerCase()} holds up to ${MAX_MEMBERS} widgets; the first ${MAX_MEMBERS} went in`)
-    const next = groupInto(this.rt.board, ids, newInstance(type, { x: 0, y: 0 }), def.size, this.rt.board.grid.cols)
+    const made = groupInto(this.rt.board, ids, newInstance(type, { x: 0, y: 0 }), def.size, this.rt.board.grid.cols)
+    const fit = { min: def.size.min, max: def.size.max, fib: true }
+    const next = made && this.rt.fib ? { ...made, widgets: made.widgets.map((w) => (isContainer(w) ? { ...w, rect: clampRect(w.rect, made.grid.cols, fit) } : w)) } : made
     if (!next) return
     const c = next.widgets[next.widgets.length - 1]
     this.apply(this.settleMain(next, [c.id]), type)
@@ -701,7 +705,9 @@ export class Editor {
     if (resize) {
       const id = ids[0]
       const r = this.rt.grid.get(id)!
-      const next = this.rt.freeform ? { ...r, w: Math.max(40, r.w + dx * step), h: Math.max(40, r.h + dy * step) } : clampRect({ ...r, w: r.w + dx, h: r.h + dy }, this.rt.cols, this.limits(id))
+      const lim = this.limits(id)
+      const grown = lim?.fib ? { ...r, w: stepSpan(r.w, dx, lim.min.w, Math.min(this.rt.cols, lim.max.w)), h: stepSpan(r.h, dy, lim.min.h, lim.max.h) } : { ...r, w: r.w + dx, h: r.h + dy }
+      const next = this.rt.freeform ? { ...r, w: Math.max(40, r.w + dx * step), h: Math.max(40, r.h + dy * step) } : clampRect(grown, this.rt.cols, lim)
       const out = this.rt.freeform ? moveMany(this.items(), new Map([[id, next]])) : moveWithPush(this.items(), id, next)
       if (out) this.commitRects(new Map(out.map((i) => [i.id, i.rect])), `nudge-size:${id}`)
       return
@@ -713,10 +719,33 @@ export class Editor {
     let ddx = dx * step
     const ddy = Math.max(-minY, dy * step)
     if (!this.rt.freeform) ddx = Math.max(-minX, Math.min(this.rt.cols - maxX, ddx))
+    // One widget also stops exactly in the middle on the way.
+    if (this.rt.fib && ids.length === 1 && dx) ddx = stepX(minX, dx, maxX - minX, this.rt.cols) - minX
     if (!ddx && !ddy) return
     const moved = new Map([...targets].map(([id, r]) => [id, { ...r, x: r.x + ddx, y: r.y + ddy }]))
     const out = ids.length === 1 && !this.rt.freeform ? moveWithPush(this.items(), ids[0], moved.get(ids[0])!) : moveMany(this.items(), moved)
     if (out) this.commitRects(new Map(out.map((i) => [i.id, i.rect])), `nudge:${ids.join(',')}`)
+  }
+
+  /** The named Fibonacci sizes this widget can be, then back to its own default. */
+  private sizeMenu(id: string): MenuItem[] {
+    const lim = this.limits(id)
+    const def = widgetDef(this.rt.instance(id)?.type ?? '')
+    const r = this.rt.grid.get(id)
+    if (!lim || !def || !r) return []
+    const ok = (s: { w: number; h: number }) => s.w >= lim.min.w && s.w <= Math.min(this.rt.cols, lim.max.w) && s.h >= lim.min.h && s.h <= lim.max.h
+    const item = (label: string, s: { w: number; h: number }): MenuItem => ({ label: `${label} (${s.w} × ${s.h})`, icon: r.w === s.w && r.h === s.h ? 'check' : undefined, run: () => this.resizeTo(id, s.w, s.h) })
+    const named = SIZE_PRESETS.filter(ok).map((s) => item(s.name, s))
+    const d = def.size.default
+    return SIZE_PRESETS.some((s) => s.w === d.w && s.h === d.h) ? named : [...named, item('Usual', d)]
+  }
+
+  private resizeTo(id: string, w: number, h: number): void {
+    const r = this.rt.grid.get(id)
+    if (!r) return
+    const out = moveWithPush(this.items(), id, clampRect({ ...r, w, h }, this.rt.cols, this.limits(id)))
+    if (!out) return toast('A locked widget is in the way')
+    this.commitRects(new Map(out.map((i) => [i.id, i.rect])), `size:${id}`)
   }
 
   // ---------- pointer ----------
@@ -875,7 +904,13 @@ export class Editor {
       const minY = Math.min(...boxes.map((r) => r.y))
       const cx = Math.max(-minX, Math.min(this.rt.cols - maxX, Math.round(dx / cw)))
       const cy = Math.max(-minY, Math.round(dy / rh))
-      targets = new Map(d.ids.map((id) => [id, { ...d.startGrid.get(id)!, x: d.startGrid.get(id)!.x + cx, y: d.startGrid.get(id)!.y + cy }]))
+      targets = new Map(
+        d.ids.map((id) => {
+          const g = d.startGrid.get(id)!
+          const x = this.rt.fib && d.ids.length === 1 ? snapX(g.x + dx / cw, g.w, this.rt.cols) : this.rt.fib ? snapX(g.x + cx, g.w, this.rt.cols) : g.x + cx
+          return [id, { ...g, x, y: g.y + cy }]
+        })
+      )
     }
     let out: Item[] | null
     if (this.rt.freeform && this.rt.board.collision === 'overlap') out = others.map((o) => ({ ...o, rect: targets.get(o.id) ?? o.rect }))
@@ -938,8 +973,12 @@ export class Editor {
       const maxW = Math.min(cols, lim?.max.w ?? cols)
       const minH = lim?.min.h ?? 1
       const maxH = lim?.max.h ?? 1000
-      let w = Math.max(minW, Math.min(maxW, right - left))
-      let hh = Math.max(minH, Math.min(maxH, bottom - top))
+      let w = lim?.fib ? snapSpan(right - left, minW, maxW) : Math.max(minW, Math.min(maxW, right - left))
+      let hh = lim?.fib ? snapSpan(bottom - top, minH, maxH) : Math.max(minH, Math.min(maxH, bottom - top))
+      // Only Fibonacci sizes fit: never past the edge it's growing toward.
+      if (lim?.fib && dir.includes('e')) while (left + w > cols && w > minW) w = stepSpan(w, -1, minW, maxW)
+      if (lim?.fib && dir.includes('w')) while (right - w < 0 && w > minW) w = stepSpan(w, -1, minW, maxW)
+      if (lim?.fib && dir.includes('n')) while (bottom - hh < 0 && hh > minH) hh = stepSpan(hh, -1, minH, maxH)
       if (dir.includes('w')) left = Math.max(0, right - w)
       else right = left + w
       if (right > cols) {
@@ -948,6 +987,7 @@ export class Editor {
       }
       if (dir.includes('n')) top = Math.max(0, bottom - hh)
       hh = Math.max(minH, Math.min(maxH, hh))
+      if (lim?.fib && !Number.isInteger(left) && left * 2 + w !== cols) left = Math.max(0, Math.min(cols - w, dir.includes('w') ? Math.floor(left) : Math.round(left)))
       rect = { x: left, y: top, w: Math.max(1, w), h: hh }
     }
     const out = this.rt.freeform && this.rt.board.collision === 'overlap' ? this.items().map((o) => (o.id === id ? { ...o, rect } : o)) : this.rt.freeform ? moveMany(this.items(), new Map([[id, rect]])) : moveWithPush(this.items(), id, rect)
@@ -1093,7 +1133,7 @@ export class Editor {
     else {
       const { cw, rh } = this.cell()
       const w = Math.min(this.rt.cols, def.size.default.w)
-      rect = { x: Math.max(0, Math.min(this.rt.cols - w, Math.floor(p.x / cw - w / 2 + 0.5))), y: Math.max(0, Math.floor(p.y / rh)), w, h: def.size.default.h }
+      rect = { x: this.rt.fib ? snapX(p.x / cw - w / 2, w, this.rt.cols) : Math.max(0, Math.min(this.rt.cols - w, Math.floor(p.x / cw - w / 2 + 0.5))), y: Math.max(0, Math.floor(p.y / rh)), w, h: def.size.default.h }
     }
     const items = [...this.items(), { id: '__new', rect }]
     const out = this.rt.freeform && this.rt.board.collision === 'overlap' ? items : moveWithPush(items, '__new', rect)
@@ -1206,6 +1246,7 @@ export class Editor {
         { label: 'Move to board', icon: 'layers', sub: others.map((b) => ({ label: b.name, run: () => this.moveToBoard(id, b.id) })), disabled: locked },
         { label: inst.pinned ? 'Unpin from screen' : 'Pin to screen', icon: 'pin', run: () => this.update([id], (w) => ({ ...w, pinned: !w.pinned || undefined }), 'pin'), disabled: locked },
         { label: inst.locked ? 'Unlock' : 'Lock', icon: inst.locked ? 'lock' : 'unlock', run: () => this.update([id], (w) => ({ ...w, locked: !w.locked || undefined }), 'lock'), disabled: locked },
+        ...(this.rt.fib && !memberIds(this.rt.board.widgets).has(id) ? [{ label: 'Size', icon: 'grid', sub: this.sizeMenu(id), disabled: locked || !!inst.locked } as MenuItem] : []),
         { separator: true, label: '' },
         { label: 'Remove', icon: 'trash', danger: true, run: () => this.remove([id]), disabled: locked }
       ]

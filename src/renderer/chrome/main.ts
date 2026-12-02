@@ -8,7 +8,10 @@ import { logoSvg } from '@shared/logo'
 import { displayUrl, hostOf, NEWTAB_URL } from '@shared/url'
 import type { ResolvedTheme } from '@shared/theme'
 import type { BookmarkNode, DownloadItemState, Suggestion, TabGroup, TabState, ToolbarButton, WindowState } from '@shared/types'
-import type { MenuItem, Rect } from '@shared/ipc'
+import type { MenuItem, Rect, UpdateStatus } from '@shared/ipc'
+
+/** Version of a downloaded update, waiting for a restart. */
+let updateReady: string | null = null
 
 type WinState = WindowState & { workspaceId: string; overlayOpen: boolean }
 
@@ -241,7 +244,7 @@ function buildToolbar(mode: 'top' | 'bottom' | 'merged'): HTMLElement {
         bar.append(btn('settings', icons.settings, 'Settings', () => vx.invoke('action.run', 'open.settings')))
         break
       case 'menu':
-        bar.append(btn('menu', icons.more, 'Menu', (e) => openMainMenu(e.currentTarget as Element)))
+        bar.append(markUpdate(btn('menu', icons.more, 'Menu', (e) => openMainMenu(e.currentTarget as Element))))
         break
       case 'ai':
         if (st.settings.ai.enabled) bar.append(btn('ai', icons.sparkle, 'AI panel (Ctrl+Shift+A)', () => vx.invoke('action.run', 'ai.panel')))
@@ -753,10 +756,20 @@ function openTabMenu(id: number, anchor: Rect): void {
   openMenu(anchor, 'tab', items, { tabId: id })
 }
 
+/** An update is downloaded: a dot on the menu button, and "Restart to update" at the top of the menu. */
+function markUpdate(b: HTMLElement): HTMLElement {
+  const label = updateReady ? `Menu (update ${updateReady} is ready)` : 'Menu'
+  b.title = label
+  b.setAttribute('aria-label', label)
+  b.classList.toggle('update-ready', !!updateReady)
+  return b
+}
+
 function openMainMenu(anchor: Element): void {
   const s = st.settings
   const t = active()
   openMenu(anchor, 'main', [
+    ...(updateReady ? [{ id: 'app.update', label: `Restart to update (${updateReady})` }, { id: 's0', label: '', separator: true }] : []),
     { id: 'tab.new', label: 'New tab', shortcut: s.shortcuts['tab.new'] },
     { id: 'window.new', label: 'New window', shortcut: s.shortcuts['window.new'] },
     { id: 'window.private', label: 'New private window', shortcut: s.shortcuts['window.private'] },
@@ -1016,6 +1029,12 @@ async function main(): Promise<void> {
       })
     } else refresh()
   })
+  const onUpdate = (u: UpdateStatus) => {
+    updateReady = u.state === 'ready' ? (u.version ?? '') : null
+    document.querySelectorAll<HTMLElement>('.tb-menu').forEach(markUpdate)
+  }
+  void vx.invoke('updates.status').then(onUpdate)
+  vx.on('updates', onUpdate)
   vx.on('bookmarks', (b) => {
     bookmarkTree = b
     renderBookmarksBar()
