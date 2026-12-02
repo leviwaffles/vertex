@@ -19,7 +19,7 @@ export const todo: WidgetDef = {
   description: 'Lists of things to do, with due dates, repeating tasks and a Done section. Drag to reorder.',
   category: 'focus',
   icon: 'checklist',
-  size: { default: { w: 4, h: 4 }, min: { w: 2, h: 2 }, max: { w: 12, h: 12 } },
+  size: { default: { w: 5, h: 5 }, min: { w: 2, h: 2 }, max: { w: 13, h: 13 } },
   settings: [
     { key: 'showDone', label: 'Show finished tasks', type: 'toggle', default: true },
     { key: 'sort', label: 'Order', type: 'select', default: 'manual', options: [{ value: 'manual', label: 'As I arrange them' }, { value: 'due', label: 'By due date' }] },
@@ -56,7 +56,7 @@ export const dailyfocus: WidgetDef = {
   description: 'One line for today’s main thing. It starts fresh each morning and keeps past days.',
   category: 'focus',
   icon: 'target',
-  size: { default: { w: 6, h: 2 }, min: { w: 3, h: 1 }, max: { w: 12, h: 6 } },
+  size: { default: { w: 5, h: 2 }, min: { w: 3, h: 1 }, max: { w: 13, h: 8 } },
   settings: [
     { key: 'question', label: 'Question', type: 'text', default: 'What’s your main focus today?', max: 80 },
     { key: 'history', label: 'Show past days', type: 'toggle', default: true }
@@ -73,7 +73,7 @@ export const oneline: WidgetDef = {
   description: 'A sentence a day, with every past day to scroll back through.',
   category: 'focus',
   icon: 'pen',
-  size: { default: { w: 4, h: 4 }, min: { w: 3, h: 2 }, max: { w: 12, h: 12 } },
+  size: { default: { w: 5, h: 5 }, min: { w: 3, h: 2 }, max: { w: 13, h: 13 } },
   settings: [
     { key: 'prompt', label: 'Prompt', type: 'text', default: 'One line about today…', max: 80 },
     { key: 'yearAgo', label: 'Show what I wrote a year ago', type: 'toggle', default: true }
@@ -90,7 +90,7 @@ export const habits: WidgetDef = {
   description: 'Tick off habits each day. Streaks and a heat-map grid show how it’s going.',
   category: 'focus',
   icon: 'flame',
-  size: { default: { w: 6, h: 3 }, min: { w: 3, h: 2 }, max: { w: 12, h: 10 } },
+  size: { default: { w: 5, h: 3 }, min: { w: 3, h: 2 }, max: { w: 13, h: 13 } },
   settings: [
     { key: 'weeks', label: 'Weeks in the grid', type: 'slider', default: 12, min: 4, max: 52, step: 1 },
     { key: 'look', label: 'Look', type: 'select', default: 'grid', options: [{ value: 'grid', label: 'Heat map' }, { value: 'week', label: 'This week' }] }
@@ -107,7 +107,7 @@ export const deadlines: WidgetDef = {
   description: 'Tasks and assignments by due date, tagged by class. The closer one is, the stronger its color. They show in Calendar too.',
   category: 'focus',
   icon: 'flag',
-  size: { default: { w: 4, h: 4 }, min: { w: 3, h: 2 }, max: { w: 12, h: 12 } },
+  size: { default: { w: 5, h: 5 }, min: { w: 3, h: 2 }, max: { w: 13, h: 13 } },
   settings: [
     { key: 'showDone', label: 'Show finished ones', type: 'toggle', default: false },
     { key: 'calendar', label: 'Show them in Calendar', type: 'toggle', default: true },
@@ -126,7 +126,7 @@ export const timetable: WidgetDef = {
   description: 'Your weekly classes or shifts, with what’s on now and what’s next.',
   category: 'focus',
   icon: 'columns',
-  size: { default: { w: 6, h: 4 }, min: { w: 2, h: 2 }, max: { w: 12, h: 12 } },
+  size: { default: { w: 5, h: 5 }, min: { w: 2, h: 2 }, max: { w: 13, h: 13 } },
   settings: [
     {
       key: 'entries',
@@ -164,7 +164,7 @@ export const kanban: WidgetDef = {
   description: 'A small three-column board. Drag cards between columns.',
   category: 'focus',
   icon: 'columns',
-  size: { default: { w: 8, h: 4 }, min: { w: 4, h: 3 }, max: { w: 12, h: 12 } },
+  size: { default: { w: 8, h: 5 }, min: { w: 5, h: 3 }, max: { w: 13, h: 13 } },
   settings: [
     { key: 'col1', label: 'First column', type: 'text', default: 'To do', max: 24 },
     { key: 'col2', label: 'Second column', type: 'text', default: 'Doing', max: 24 },
@@ -183,7 +183,7 @@ export const doodle: WidgetDef = {
   description: 'Draw freehand with pens in your accents. Saved automatically.',
   category: 'focus',
   icon: 'pen',
-  size: { default: { w: 4, h: 4 }, min: { w: 2, h: 2 }, max: { w: 12, h: 12 } },
+  size: { default: { w: 5, h: 5 }, min: { w: 2, h: 2 }, max: { w: 13, h: 13 } },
   settings: [
     { key: 'paper', label: 'Paper', type: 'select', default: 'plain', options: [{ value: 'plain', label: 'Plain' }, { value: 'dots', label: 'Dots' }, { value: 'grid', label: 'Grid' }, { value: 'none', label: 'See-through' }] },
     { key: 'width', label: 'Pen size', type: 'slider', default: 3, min: 1, max: 16, step: 1, unit: 'px' }
@@ -200,7 +200,7 @@ export const readinglist: WidgetDef = {
   description: 'Pages saved for later. Save one from a page’s right-click menu or the command palette.',
   category: 'focus',
   icon: 'bookmark',
-  size: { default: { w: 4, h: 4 }, min: { w: 2, h: 2 }, max: { w: 12, h: 12 } },
+  size: { default: { w: 5, h: 5 }, min: { w: 2, h: 2 }, max: { w: 13, h: 13 } },
   settings: [
     { key: 'show', label: 'Show', type: 'select', default: 'unread', options: [{ value: 'unread', label: 'Unread' }, { value: 'all', label: 'Everything' }] },
     { key: 'markOnOpen', label: 'Mark as read when opened', type: 'toggle', default: true }
@@ -217,7 +217,7 @@ export const snippets: WidgetDef = {
   description: 'Saved bits of text. Click one to copy it.',
   category: 'focus',
   icon: 'clipboard',
-  size: { default: { w: 4, h: 3 }, min: { w: 2, h: 2 }, max: { w: 12, h: 12 } },
+  size: { default: { w: 5, h: 3 }, min: { w: 2, h: 2 }, max: { w: 13, h: 13 } },
   settings: [{ key: 'look', label: 'Look', type: 'select', default: 'list', options: [{ value: 'list', label: 'List' }, { value: 'chips', label: 'Chips' }] }],
   permissions: [],
   refresh: 0,

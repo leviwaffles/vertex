@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { cleanDoc, loadDoc, migrateLegacy, newInstance, BOARD_SCHEMA_VERSION } from '../../src/shared/widgets/model'
 import { coerceField, defaultsFor, validateSettings, type Field } from '../../src/shared/widgets/schema'
 import { CATALOG, widgetDef } from '../../src/shared/widgets/catalog'
+import { snapSpan } from '../../src/shared/widgets/fibsize'
 import { DEFAULT_WIDGETS } from '../../src/shared/defaults'
 
 const legacy = {
@@ -14,17 +15,19 @@ const legacy = {
 }
 
 describe('migration from the old new tab', () => {
-  it('keeps every enabled widget at the same place and size, with its options', () => {
+  it('keeps every enabled widget in place, at the nearest Fibonacci size, with its options', () => {
     const doc = migrateLegacy(legacy)
     const board = doc.boards[0]
     const enabled = DEFAULT_WIDGETS.filter((w) => w.enabled)
     expect(board.widgets.map((w) => w.type).sort()).toEqual(enabled.map((w) => w.id).sort())
     for (const old of enabled) {
       const w = board.widgets.find((x) => x.type === old.id)!
-      expect(w.rect).toEqual({ x: old.x, y: old.y, w: old.w, h: old.h })
+      expect(w.rect).toMatchObject({ w: snapSpan(old.w), h: snapSpan(old.h) })
+      // Everything on the old page was centered, and still is.
+      expect(w.rect.x * 2 + w.rect.w).toBe(13)
     }
     expect(board.widgets.find((w) => w.type === 'clock')!.settings.style).toBe('analog')
-    expect(board.grid).toEqual({ cols: 12, row: 60, gap: 12 })
+    expect(board.grid).toEqual({ cols: 13, row: 55, gap: 13 })
   })
 
   it('carries greeting text and puts the old notes text where a Notes widget can pick it up', () => {
@@ -119,6 +122,6 @@ describe('settings schema', () => {
     const a = newInstance('clock', { x: 0, y: 0 })
     const b = newInstance('clock', { x: 0, y: 0 })
     expect(a.id).not.toBe(b.id)
-    expect(a.rect).toEqual({ x: 0, y: 0, w: 6, h: 3 })
+    expect(a.rect).toEqual({ x: 0, y: 0, w: 5, h: 3 })
   })
 })

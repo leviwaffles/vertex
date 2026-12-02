@@ -13,7 +13,7 @@ export const text: WidgetDef = {
   description: 'Your own text or heading. Fill-ins: {name}, {greeting}, {date}, {weekday}, {time}.',
   category: 'blocks',
   icon: 'heading',
-  size: { default: { w: 6, h: 1 }, min: { w: 1, h: 1 }, max: { w: 12, h: 8 } },
+  size: { default: { w: 5, h: 1 }, min: { w: 1, h: 1 }, max: { w: 13, h: 8 } },
   settings: [
     { key: 'text', label: 'Text', type: 'textarea', default: '{greeting}, {name}', max: 2000, help: '{name} your name · {greeting} good morning / afternoon / evening · {date} today’s date · {weekday} the day · {time} the time' },
     {
@@ -44,7 +44,7 @@ export const image: WidgetDef = {
   description: 'A picture, or a slideshow of a folder of photos, with an optional tint in your accents.',
   category: 'blocks',
   icon: 'image',
-  size: { default: { w: 4, h: 4 }, min: { w: 1, h: 1 }, max: { w: 12, h: 12 } },
+  size: { default: { w: 5, h: 5 }, min: { w: 1, h: 1 }, max: { w: 13, h: 13 } },
   settings: [
     { key: 'source', label: 'Show', type: 'select', default: 'image', options: [{ value: 'image', label: 'One picture' }, { value: 'folder', label: 'A folder of photos (slideshow)' }] },
     { key: 'file', label: 'Picture', type: 'file', accept: 'image', default: '', showIf: { key: 'source', is: ['image'] } },
@@ -69,7 +69,7 @@ export const links: WidgetDef = {
   description: 'Buttons that open a site, open a set of tabs at once (“morning tabs”), or run any Vertex command.',
   category: 'blocks',
   icon: 'link',
-  size: { default: { w: 4, h: 1 }, min: { w: 1, h: 1 }, max: { w: 12, h: 8 } },
+  size: { default: { w: 5, h: 1 }, min: { w: 1, h: 1 }, max: { w: 13, h: 8 } },
   settings: [
     {
       key: 'buttons',
@@ -103,7 +103,7 @@ export const divider: WidgetDef = {
   description: 'A line or a row of dots to separate parts of the board.',
   category: 'blocks',
   icon: 'minus',
-  size: { default: { w: 12, h: 1 }, min: { w: 1, h: 1 }, max: { w: 12, h: 12 } },
+  size: { default: { w: 13, h: 1 }, min: { w: 1, h: 1 }, max: { w: 13, h: 13 } },
   settings: [
     { key: 'direction', label: 'Direction', type: 'select', default: 'auto', options: [{ value: 'auto', label: 'Follow the shape' }, { value: 'h', label: 'Across' }, { value: 'v', label: 'Down' }] },
     { key: 'line', label: 'Line', type: 'select', default: 'solid', options: [{ value: 'solid', label: 'Solid' }, { value: 'dashed', label: 'Dashed' }, { value: 'dotted', label: 'Dotted' }, { value: 'dots', label: 'Big dots' }, { value: 'fade', label: 'Fading' }] },
@@ -123,7 +123,7 @@ export const spacer: WidgetDef = {
   description: 'Empty space that keeps other widgets apart. Only visible while editing.',
   category: 'blocks',
   icon: 'space',
-  size: { default: { w: 2, h: 1 }, min: { w: 1, h: 1 }, max: { w: 12, h: 12 } },
+  size: { default: { w: 2, h: 1 }, min: { w: 1, h: 1 }, max: { w: 13, h: 13 } },
   settings: [],
   permissions: [],
   refresh: 0,
@@ -137,7 +137,7 @@ export const shape: WidgetDef = {
   description: 'Geometric shapes in your accents, or the Vertex logo.',
   category: 'blocks',
   icon: 'shapes',
-  size: { default: { w: 2, h: 2 }, min: { w: 1, h: 1 }, max: { w: 12, h: 12 } },
+  size: { default: { w: 2, h: 2 }, min: { w: 1, h: 1 }, max: { w: 13, h: 13 } },
   settings: [
     {
       key: 'shape',
@@ -176,7 +176,7 @@ export const group: WidgetDef = {
   description: 'Several widgets on one shared card. Select widgets while editing and choose Group, or add one and put widgets in from its settings.',
   category: 'blocks',
   icon: 'group',
-  size: { default: { w: 6, h: 3 }, min: { w: 2, h: 1 }, max: { w: 12, h: 16 } },
+  size: { default: { w: 5, h: 3 }, min: { w: 2, h: 1 }, max: { w: 13, h: 13 } },
   settings: [
     { key: 'direction', label: 'Arrange', type: 'select', default: 'auto', options: [{ value: 'auto', label: 'Fit the shape' }, { value: 'row', label: 'Side by side' }, { value: 'column', label: 'Top to bottom' }, { value: 'grid', label: 'In a grid' }] },
     { key: 'gap', label: 'Space between', type: 'slider', default: 8, min: 0, max: 32, step: 2, unit: 'px' },
@@ -193,7 +193,7 @@ export const stack: WidgetDef = {
   description: 'Several widgets in one spot: switch with tabs, dots or a swipe.',
   category: 'blocks',
   icon: 'stack',
-  size: { default: { w: 4, h: 4 }, min: { w: 2, h: 2 }, max: { w: 12, h: 16 } },
+  size: { default: { w: 5, h: 5 }, min: { w: 2, h: 2 }, max: { w: 13, h: 13 } },
   settings: [
     { key: 'switcher', label: 'Switch with', type: 'select', default: 'tabs', options: [{ value: 'tabs', label: 'Tabs' }, { value: 'dots', label: 'Dots' }] },
     { key: 'rotate', label: 'Go to the next one by itself', type: 'select', default: '0', options: [{ value: '0', label: 'Never' }, { value: '15', label: 'Every 15 seconds' }, { value: '60', label: 'Every minute' }, { value: '300', label: 'Every 5 minutes' }] },

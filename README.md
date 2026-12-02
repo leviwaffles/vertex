@@ -185,6 +185,7 @@ Chrome Web Store extensions, built on [`electron-chrome-extensions`](https://git
 
 The new tab page is a **board**. Press **Ctrl+E** (or right-click an empty spot, or the Customize button at the bottom right) to edit it:
 
+- Widgets come in Fibonacci sizes (1, 2, 3, 5, 8 or 13 cells each way, on 13 columns); right-click › Size has the named ones (1×1 up to Hero 5×3). Board settings can switch a board to free sizes.
 - Drag to move, drag an edge to resize, click to select (Shift-click or drag a box for several), right-click for a menu. Align, distribute, group, stack, lock, pin. Undo and redo.
 - **Keyboard**: Tab to a widget, arrows move it, Shift+arrows resize, Enter opens its settings, Delete removes it, Esc leaves.
 - **Add** opens the gallery: 70 widgets for time, browser, focus, info, tools, building blocks and fun, with live previews. Each has its own settings and style.

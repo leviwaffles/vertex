@@ -53,7 +53,7 @@ Read this first when resuming. Design: `WIDGETS.md`. Stages are done strictly in
 - The Tuner was checked for the microphone gate and pitch math (synthetic tones); not with a real instrument.
 
 - Edit mode is off in private windows (personal widgets are hidden there, so the layout would be edited half-blind). The right-click menu still works.
-- Narrow windows (<760 px) halve every widget's width unless the board has a hand-placed narrow layout (edit it with the Narrow preview).
+- Narrow windows (<760 px) go one Fibonacci step down in columns (13 → 8; free-size boards halve) unless the board has a hand-placed narrow layout (edit it with the Narrow preview).
 - All six starters are available from Stage 7.
 - Pinned widgets are clamped inside the window, so a pinned widget placed far down a long board shows at the bottom edge.
 - A board scrolled very far (past ~30000 px / device scale) switches parallax and scroll backgrounds to fixed, a Chromium layer-size limit.
@@ -293,3 +293,14 @@ Read this first when resuming. Design: `WIDGETS.md`. Stages are done strictly in
 - Widgets at their minimum size show less (no dates, example sentences or secondary values).
 - No dragging a widget into a Group or Stack; no editing in private windows; no separate preview pane for Custom code.
 - Not tried: a screen reader, a touch screen, a real instrument for the Tuner, real accounts for Custom data.
+
+## Fibonacci widget sizes — done (2026-12-01)
+
+Your choice: every width and height is a Fibonacci number of cells (not only the five named sizes).
+- **Grid:** 13 columns, 55 px rows, 13 px gaps (was 12, 60, 12). Narrow windows use 8 columns and very wide boards 21. Board settings offer only Fibonacci columns, rows and gaps.
+- **Sizes:** widths and heights of 1, 2, 3, 5, 8 or 13 cells (21 wide on very wide windows). Resizing, Shift+arrows and dropping all land on them. Right-click › Size lists the named sizes: Small 1×1, Wide 2×1, Tall 1×2, Large 3×2, Hero 5×3, plus the widget's usual size when that's different. All 70 types got Fibonacci minimum, default and maximum sizes; Timer, Pomodoro, Metronome, Tuner and Unit converter got slightly larger minimums so their controls fit.
+- **Centering:** 13 columns have no middle for an even width, so a widget may sit exactly in the middle as a half step (dragging and arrow keys stop there). Otherwise a search bar could never be centered.
+- **Your boards:** converted once at start: nearest Fibonacci sizes, rows that no longer fit give a widget the next size down (4+4+4 becomes 5+5+3), centered widgets stay centered, edges stay at the edges, vertical gaps are kept. Imports, share codes and starters are converted the same way. The layout from before is kept in `boards.before-fibonacci.json`; Board settings › Layout from before › Use it brings a board's old layout back (with free sizes; undo works). Board settings › Widget sizes switches a board between Fibonacci and Free.
+- **Checks:** 300 unit tests (12 new, including 200 random boards converted without overlaps), 12 end-to-end tests, the app check (`fib.cjs`, 12/12: conversion, centering, resize, keyboard, drag to the middle, Size menu, old layout back), every widget at minimum, default and large sizes in 3 palettes, light and dark (no problems left). Stage suites pass; two needed test waits (a widget partly off screen, and a width animation still running), and Weather in board-s7 fails because open-meteo.com can't be reached from this PC right now.
+- **Not done:** freeform boards are unchanged (sizes in pixels). Ambient's brown noise could exceed full scale; it's clamped now (it made a unit test fail at random).
+
