@@ -141,7 +141,7 @@ Liquid Glass stages 1–3 are merged into this branch (commit 1b6aaf1); conflict
 
 - ~~Open~~: done in Stage 4.
 - **Hero refraction one step stronger** for the 5×3 Verse of the Day: the glass code decides "hero" by widget type only (search, clock, greeting), not by size. Left for Stage 8 or the glass branch.
-- **Sizes**: this branch still has the platform's 12-column grid with 60 px rows. The catalog gives Fibonacci default/min/max only, so main's `SIZE_PRESETS` (`fibsize.ts`) will apply as they are once it's merged; no separate size list here. On this grid 5×3 is 451×204 px, so most verses land at 13 px and only short ones get 21 or 34.
+- **Sizes**: main's Fibonacci sizes are merged (6ef226b, then Vertex 0.2.2): 13 columns, 55 px rows, and the Bible widgets' default/min/max are Fibonacci, as main's widgets-fib test checks. On a 1344 px window 5×3 is 415×191 px, 3×2 is 244×123, 2×1 158×55, 1×1 73×55: most verses land at 13 px and only short ones get 21 or 34.
 - **Clear glass in dark mode**: readable over this wallpaper, but no contrast measuring or dimming layer yet (that's Liquid Glass Stage 6 / Bible Stage 8). The reference chip's small accent text on its 13% wash isn't measured over glass.
 - Mono at 21 px fits about 33 characters per line in a 5-wide widget, under the 55-character measure: the cap only matters for the reader.
 
@@ -182,12 +182,11 @@ Liquid Glass stages 1–3 are merged into this branch (commit 1b6aaf1); conflict
 ## Later stages need from elsewhere
 
 - From `liquid-glass` (stages 1–3 merged): the contrast dimming layer (its Stage 6) and a size-aware "hero" for refraction.
-- From main: the Fibonacci board sizes.
 - Chronological plan order (Stage 5): needs a source or a hand-made order.
 
 ## Open points
 
-- Fibonacci board sizes come from main (`fibsize.ts`, 13 columns, 55 px rows), not committed there yet; merge main into this branch when it is.
+- Main merged up to Vertex 0.2.2 (4903715). All 525 unit and 17 off-screen e2e tests pass on the merged tree; the Bible widgets look right at 1×1 to 8×5 on the 13-column grid.
 - **NLT** (you asked for it): it's copyrighted by Tyndale House, so its text can't be bundled. Tyndale's own API (api.nlt.to) closes on January 1, 2027, so it isn't an option either. The remaining way is Stage 7: API.Bible with your own key, if API.Bible offers the NLT for that key (not checked yet).
 - Footnotes are not kept (the prompt doesn't ask for them). They explain the left-out verses; the reader could say "not in this translation" instead.
 - The marking of words the translators added (KJV italics) is not kept.
