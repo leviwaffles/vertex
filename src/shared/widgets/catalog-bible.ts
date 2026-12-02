@@ -87,4 +87,20 @@ export const reader: WidgetDef = {
   bible: ['highlights', 'notes']
 }
 
-export const BIBLE_WIDGETS: WidgetDef[] = [votd, reader, biblesearch]
+export const readingplan: WidgetDef = {
+  type: 'readingplan',
+  name: 'Reading Plan',
+  description:
+    'Today’s reading of a plan (Gospels in 21 days, the whole Bible in 377, or your own), with check-offs and a progress ring.',
+  category: 'bible',
+  icon: 'checklist',
+  size: { default: { w: 3, h: 2 }, min: { w: 1, h: 1 }, max: { w: 5, h: 5 } },
+  settings: [],
+  permissions: [],
+  refresh: 0,
+  multi: true,
+  personal: true,
+  bible: ['plans']
+}
+
+export const BIBLE_WIDGETS: WidgetDef[] = [votd, reader, readingplan, biblesearch]

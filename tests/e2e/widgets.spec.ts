@@ -554,3 +554,52 @@ test('Passage Reader: select, highlight, note in the margin, picker, parallel wi
   await expect(r.locator('.rd-sellabel')).toHaveText((await v.locator('.bv-foot .bv-ref').textContent())!)
   expect(errors).toEqual([])
 })
+
+test('Reading Plan: start a plan, missed days wait with today’s, check off, shift, a passage opens in the reader, your own plan', async () => {
+  const { nt } = s
+  const errors: string[] = []
+  nt.on('pageerror', (e) => errors.push(e.message))
+  const at = (id: string, type: string, x: number, y: number, w: number, h: number) => ({ id, type, rect: { x, y, w, h }, z: 1, settings: {}, style: {} })
+  await nt.evaluate(async (ws) => {
+    const b = ((await window.vertex!.invoke('board.doc')) as { doc: BoardsDoc }).doc.boards[0]
+    await window.vertex!.invoke('board.put', { ...b, widgets: ws } as never)
+  }, [at('p', 'readingplan', 0, 0, 5, 5), at('p2', 'readingplan', 5, 0, 2, 1), at('r', 'reader', 0, 5, 5, 3)])
+  type Plan = { id: string; plan: string; days: number; start: string; missed: string; done: Record<string, string> }
+  const plans = async () => ((await nt.evaluate(() => window.vertex!.invoke('wsys', 'p', 'bible.data' as never, []))) as { plans: Plan[] }).plans
+  const p = nt.locator('section.w[data-id=p]')
+  // Plans from earlier tests may be there; start a new one either way.
+  await p.locator('.rp-empty, .rp-head').first().waitFor()
+  if (await p.getByRole('button', { name: 'Start a reading plan' }).count()) await p.getByRole('button', { name: 'Start a reading plan' }).click()
+  else await p.locator('select.rp-menu').selectOption('new')
+  const dlg = nt.locator('dialog.rp-dialog')
+  await dlg.getByText('Gospels in 21 days').click()
+  await dlg.getByRole('button', { name: 'Start' }).click()
+  await expect(p.locator('.rp-name')).toHaveText('Gospels in 21 days')
+  const mine = (await plans()).find((x) => x.plan === 'gospels-21')!
+  expect(mine).toMatchObject({ days: 21, missed: 'catchUp', done: {} })
+
+  // Started three days ago: four days' readings, today's first.
+  const d = new Date(Date.now() - 3 * 86_400_000)
+  const start = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  await nt.evaluate(([pl, st]) => window.vertex!.invoke('wsys', 'p', 'bible.edit' as never, [{ op: 'put', kind: 'plans', item: { ...pl, start: st } }]), [mine, start] as const)
+  await expect(p.locator('.rp-day')).toHaveText(['Today', 'Day 3', 'Day 2', 'Day 1'])
+  await p.locator('.rp-item input').first().check()
+  await expect.poll(async () => Object.keys((await plans()).find((x) => x.id === mine.id)!.done)).toEqual(['3:0'])
+  await expect(p.locator('.rp-item.done')).toHaveCount(1)
+  await expect(p.locator('.rp-streak')).toHaveText('1 day in a row')
+
+  await p.locator('select.rp-menu').selectOption('missed')
+  await expect.poll(async () => (await plans()).find((x) => x.id === mine.id)!.missed).toBe('shift')
+  await expect(p.locator('.rp-item')).toHaveCount(1)
+  await p.locator('.rp-open').first().click()
+  await expect(nt.locator('section.w[data-id=r] .rd-place')).toHaveText('Matthew 1')
+
+  await p.locator('select.rp-menu').selectOption('new')
+  await dlg.getByText('Your own').click()
+  await dlg.locator('label.rp-book', { hasText: 'Ruth' }).locator('input').check()
+  await dlg.locator('.rp-days').fill('2')
+  await dlg.getByRole('button', { name: 'Start' }).click()
+  await expect(p.locator('.rp-name')).toHaveText('Ruth in 2 days')
+  await expect(p.locator('.rp-item')).toHaveText(['Ruth 1–2'])
+  expect(errors).toEqual([])
+})
