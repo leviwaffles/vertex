@@ -13,7 +13,7 @@ import { harmoniousAccents, oklchToHex, onColor } from '@shared/color'
 import { HARMONIES, coolorsLink, generatePalette, parseColorList, type Harmony } from '@shared/palettegen'
 import { mulberry32, uid } from '@shared/random'
 import { cleanPalette, cleanTheme } from '@shared/settings'
-import type { ImportSource, SystemInfo, UpdateStatus } from '@shared/ipc'
+import type { AiKeyStatus, ImportSource, SystemInfo, UpdateStatus } from '@shared/ipc'
 import type { BoardsDoc } from '@shared/widgets/model'
 import { PERMISSION_LABELS, widgetDef, type WidgetPermission } from '@shared/widgets/catalog'
 import type { WidgetPermState } from '@shared/ipc'
@@ -1314,36 +1314,58 @@ export function extensions(): HTMLElement {
 
 let offAiKey: (() => void) | undefined
 export function ai(): HTMLElement {
-  // ---- API key (encrypted in main; this page only learns whether one is saved) ----
+  // ---- API keys (encrypted in main; this page only learns their names and last four characters) ----
   const keyState = h('div.help')
-  const keyInput = h('input.input', { type: 'password', placeholder: 'Paste your Gemini API key', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Gemini API key', style: 'width:280px' }) as HTMLInputElement
-  const removeBtn = button('Remove key', async () => {
-    if (!(await confirmDlg('Remove the API key?', 'The AI panel stops working until you add a key again.', 'Remove', true))) return
-    await vx.invoke('ai.key.clear')
-    toast('API key removed')
-  }, 'small danger')
-  const testBtn = button('Test key', async () => {
-    testBtn.setAttribute('disabled', '')
-    const r = await vx.invoke('ai.key.test').finally(() => testBtn.removeAttribute('disabled'))
-    toast(r.message)
-  }, 'small')
-  const drawKey = (k: { set: boolean; encryption: boolean }) => {
+  const keyList = h('div.keylist', { role: 'radiogroup', 'aria-label': 'Saved API keys' })
+  const keyInput = h('input.input', { type: 'password', placeholder: 'Paste a Gemini API key', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Gemini API key', style: 'width:250px' }) as HTMLInputElement
+  const nameInput = h('input.input', { placeholder: 'Name (optional)', maxlength: '40', 'aria-label': 'Name for this key', style: 'width:150px' }) as HTMLInputElement
+  const keyRow = (k: AiKeyStatus['keys'][number], active: boolean, only: boolean) => {
+    const name = h('input.input.kname', { value: k.name, maxlength: '40', 'aria-label': `Name of key ending ${k.hint}` }) as HTMLInputElement
+    name.addEventListener('change', () => (name.value.trim() ? void vx.invoke('ai.key.rename', k.id, name.value) : (name.value = k.name)))
+    name.addEventListener('keydown', (e) => e.key === 'Enter' && name.blur())
+    const test = button('Test', async () => {
+      test.setAttribute('disabled', '')
+      const r = await vx.invoke('ai.key.test', k.id).finally(() => test.removeAttribute('disabled'))
+      toast(`${k.name}: ${r.message}`)
+    }, 'small')
+    const remove = button('Remove', async () => {
+      const msg = only ? 'The AI panel stops working until you add a key again.' : active ? 'Vertex switches to another saved key.' : 'It’s deleted from this computer.'
+      if (!(await confirmDlg(`Remove “${k.name}”?`, msg, 'Remove', true))) return
+      await vx.invoke('ai.key.clear', k.id)
+      toast(`Removed “${k.name}”`)
+    }, 'small danger')
+    return h(
+      `div.keyrow${active ? '.on' : ''}`,
+      h('label.kuse', h('input', { type: 'radio', name: 'aikey', checked: active, 'aria-label': `Use ${k.name}`, onchange: () => void vx.invoke('ai.key.select', k.id).then(() => toast(`Using “${k.name}”`)) })),
+      name,
+      h('span.khint.muted', { title: 'Last four characters' }, `…${k.hint}`),
+      active ? h('span.kbadge', 'In use') : null,
+      h('span.grow'),
+      test,
+      remove
+    )
+  }
+  const drawKey = (k: AiKeyStatus) => {
     keyState.textContent = !k.encryption
       ? 'Windows encryption isn’t available, so Vertex can’t store a key.'
-      : k.set
-        ? 'A key is saved, encrypted with your Windows account. Paste a new one to replace it.'
+      : k.keys.length
+        ? k.keys.length > 1
+          ? 'Pick the key the AI panel uses here or in the panel itself. Each key is encrypted with your Windows account.'
+          : 'Saved and encrypted with your Windows account. Add another to switch between them.'
         : 'No key yet.'
-    removeBtn.style.display = testBtn.style.display = k.set ? '' : 'none'
+    keyList.replaceChildren(...k.keys.map((x) => keyRow(x, x.id === k.active, k.keys.length === 1)))
+    keyList.hidden = !k.keys.length
   }
   void vx.invoke('ai.key.status').then(drawKey)
   offAiKey?.()
   offAiKey = vx.on('aiKey', drawKey)
   const saveKey = async () => {
-    const r = await vx.invoke('ai.key.set', keyInput.value)
+    const r = await vx.invoke('ai.key.set', keyInput.value, nameInput.value)
     toast(r.message)
-    if (r.ok) keyInput.value = ''
+    if (r.ok) keyInput.value = nameInput.value = ''
   }
   keyInput.addEventListener('keydown', (e) => e.key === 'Enter' && void saveKey())
+  nameInput.addEventListener('keydown', (e) => e.key === 'Enter' && void saveKey())
 
   // ---- "Get a key with Google": AI Studio in a tab, then one click to take the copied key ----
   const connectBox = h('div.pad.connect', { style: 'display:none' })
@@ -1444,9 +1466,10 @@ export function ai(): HTMLElement {
         help: 'Opens Google AI Studio in a new tab. Sign in with your Google account, create a key, click Copy, then come back here. Free, and takes about a minute.'
       }),
       connectBox,
-      h('div.pad', keyState, h('div.inline', { style: 'margin-top:8px' }, testBtn, removeBtn)),
-      row('Or paste a key', h('div.inline', keyInput, button('Save', saveKey, 'small')), {
-        help: 'The key is encrypted with your Windows account and stored in its own file. It’s never in settings.json or settings backups, and Vertex’s pages never see it.'
+      h('div.pad', keyState, keyList),
+      row('Add a key', h('div.inline.wrap', keyInput, nameInput, button('Save', saveKey, 'small')), {
+        stack: true,
+        help: 'Paste a key, give it a name if you like (Work, Personal…), and it’s used from then on. Each key is encrypted with your Windows account and stored in its own file. It’s never in settings.json or settings backups, and Vertex’s pages never see it.'
       }),
       h(
         'div.pad.help',

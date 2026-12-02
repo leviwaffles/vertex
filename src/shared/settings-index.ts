@@ -78,7 +78,7 @@ export const SETTINGS_INDEX: SettingRef[] = [
   { section: 'extensions', key: 'enabled', label: 'Extensions on / off', keywords: 'chrome web store add-ons plugins addons' },
   { section: 'extensions', key: 'list', label: 'Installed extensions', keywords: 'add-ons plugins addons remove disable permissions' },
   { section: 'ai', key: 'enabled', label: 'AI features on / off', keywords: 'gemini assistant chat panel ai master switch' },
-  { section: 'ai', key: 'key', label: 'Gemini API key', keywords: 'ai studio google key token gemini' },
+  { section: 'ai', key: 'key', label: 'Gemini API key', keywords: 'ai studio google key keys token gemini several multiple switch saved' },
   { section: 'ai', key: 'model', label: 'AI model', keywords: 'gemini flash model version' },
   { section: 'ai', key: 'mode', label: 'Default AI analysis mode', keywords: 'text visual screenshot page' },
   { section: 'ai', key: 'private', label: 'AI in private windows', keywords: 'incognito private gemini' },
