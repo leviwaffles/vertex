@@ -368,7 +368,7 @@ export interface AiMessage {
   error?: AiError
 }
 
-export type AiErrorCode = 'nokey' | 'badkey' | 'ratelimit' | 'network' | 'blocked' | 'model' | 'toolarge' | 'other'
+export type AiErrorCode = 'nokey' | 'badkey' | 'ratelimit' | 'network' | 'blocked' | 'model' | 'toolarge' | 'slow' | 'other'
 export interface AiError {
   code: AiErrorCode
   message: string
@@ -380,6 +380,9 @@ export interface AiContext {
   /** Why the panel can't be used in this window at all (AI off, private window), if so. */
   unavailable?: string
   hasKey: boolean
+  /** Saved keys (names only), to switch between in the panel. */
+  keys: { id: string; name: string }[]
+  activeKey: string | null
   model: string
   defaultMode: AiMode
   tabId: number | null

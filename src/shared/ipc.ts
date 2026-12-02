@@ -289,9 +289,13 @@ export interface Api {
   'embed.check': [[url: string], { ok: boolean; reason?: string }]
   'ai.ask': [[text: string], { ok: boolean; reason?: string }]
   'ai.key.status': [[], AiKeyStatus]
-  'ai.key.set': [[key: string], { ok: boolean; message: string }]
-  'ai.key.clear': [[], void]
-  'ai.key.test': [[], { ok: boolean; message: string }]
+  'ai.key.set': [[key: string, name?: string], { ok: boolean; message: string }]
+  /** Use another saved key. */
+  'ai.key.select': [[id: string], void]
+  'ai.key.rename': [[id: string, name: string], void]
+  /** Remove a saved key (the one in use when no id is given). */
+  'ai.key.clear': [[id?: string], void]
+  'ai.key.test': [[id?: string], { ok: boolean; message: string }]
   'ai.key.connect': [[], void]
   'ai.key.clipboard': [[], { active: boolean; found: boolean }]
   'ai.key.useClipboard': [[], { ok: boolean; message: string }]
@@ -369,6 +373,10 @@ export interface AiKeyStatus {
   set: boolean
   /** Windows encryption (DPAPI) is available, so a key can be stored. */
   encryption: boolean
+  /** The saved key in use. */
+  active: string | null
+  /** Saved keys: names and last four characters only. */
+  keys: { id: string; name: string; hint: string; addedAt: number }[]
 }
 
 export interface ThreatStatus {
@@ -530,6 +538,8 @@ export const PERMISSIONS: Record<ApiMethod, SenderKind[]> = {
   'ai.ask': ['newtab'],
   'ai.key.status': ['settings'],
   'ai.key.set': ['settings'],
+  'ai.key.select': ['settings', 'aipanel'],
+  'ai.key.rename': ['settings'],
   'ai.key.clear': ['settings'],
   'ai.key.test': ['settings'],
   'ai.key.connect': ['settings'],
