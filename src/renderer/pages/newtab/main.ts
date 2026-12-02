@@ -16,6 +16,7 @@ import { initOverlay, isOverlay } from './overlay'
 import { Wallpaper } from './wallpaper'
 import { GlassLight } from './runtime/light'
 import { tokenVars } from '@shared/tokens'
+import { initBibleQuery } from './biblequery'
 
 const board = document.getElementById('board')!
 const dock = document.getElementById('dock')!
@@ -133,6 +134,7 @@ async function main(): Promise<void> {
   else renderDock()
   paintBackground()
   initPeek(() => st.settings.newTab.peekKey)
+  if (!isOverlay) initBibleQuery(rt)
   // The board on top of a page is for using widgets; customizing happens on a new tab.
   if (!isOverlay) earlyEditor()
   // Commands from the palette (add a widget, customize, switch board).

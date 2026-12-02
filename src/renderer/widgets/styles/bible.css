@@ -1,0 +1,295 @@
+/* Bible widgets (BIBLE-WIDGETS.md). Sizes, leading and the wash come from the tokens file as --s-*
+   (lib-bible.ts scriptureVars); radii, spacing and durations as --g-* (tokens.ts tokenVars). */
+
+.bvotd .scripture,
+.bsearch .scripture {
+  line-height: var(--s-leading);
+  max-width: var(--s-measure);
+}
+
+/* The reference chip: the widget's accent, readable as small text. */
+.bv-ref {
+  display: inline-block;
+  padding: 1px var(--g-space-s, 8px);
+  border-radius: var(--g-radius-chip, 8px);
+  background: color-mix(in srgb, var(--w-accent) 13%, transparent);
+  color: var(--w-ink-s);
+  font-size: var(--s-body);
+  line-height: 1.6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.bv-trans {
+  color: var(--text-2);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.bv-cite {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--g-space-s, 8px);
+  min-width: 0;
+}
+
+/* ---------- Verse of the Day ---------- */
+.bvotd {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--g-space-s, 8px);
+  height: 100%;
+  min-height: 0;
+}
+/* Centered while it fits; a verse too long even at 13px starts at the top and scrolls. */
+.bv-box {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+}
+.bvotd .scripture {
+  font-size: var(--s-body);
+  color: var(--w-text, var(--text));
+}
+.bvotd .scripture .vnum {
+  --vnum: var(--w-ink-s);
+}
+.bv-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--g-space-s, 8px);
+  min-width: 0;
+  flex: none;
+}
+.bv-foot .bv-cite {
+  flex: 0 1 auto;
+}
+.bv-note {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-2);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bv-acts {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+  opacity: 0;
+  transition: opacity var(--g-dur-short, 144ms) ease;
+}
+.bvotd:hover .bv-acts,
+.bvotd:focus-within .bv-acts,
+.bv-pop .bv-acts {
+  opacity: 1;
+}
+.bv-acts [hidden] {
+  display: none;
+}
+
+/* 1×1: the reference and the first line; the rest opens over the widget. */
+.bvotd[data-size='tiny'] {
+  gap: 2px;
+  justify-content: center;
+}
+.bvotd[data-size='tiny'] .bv-box {
+  flex: none;
+  display: block;
+  border-radius: var(--g-radius-chip, 8px);
+}
+.bvotd[data-size='tiny'] .bv-box:focus-visible {
+  outline: 2px solid var(--w-accent);
+  outline-offset: 2px;
+}
+.bvotd[data-size='tiny'] .bv-box .scripture {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.4;
+}
+.bvotd[data-size='tiny'] > .bv-foot .bv-trans,
+.bvotd[data-size='tiny'] > .bv-foot .bv-note {
+  display: none;
+}
+.bvotd[data-size='tiny'] > .bv-foot {
+  order: -1;
+}
+
+.bv-pop {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(377px, calc(100vw - 16px));
+  max-height: min(377px, calc(100vh - 16px));
+  overflow: auto;
+  padding: var(--g-space-m, 13px);
+  border: 1px solid var(--border);
+  border-radius: var(--g-radius-widget, 21px);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  display: none;
+  flex-direction: column;
+  gap: var(--g-space-s, 8px);
+}
+.bv-pop:popover-open {
+  display: flex;
+}
+.bv-pop .scripture {
+  font-size: var(--s-body);
+  line-height: var(--s-leading);
+}
+.bv-pop .scripture .vnum {
+  --vnum: var(--w-ink-s);
+}
+
+/* ---------- Scripture Search ---------- */
+.bsearch {
+  display: flex;
+  flex-direction: column;
+  gap: var(--g-space-s, 8px);
+  height: 100%;
+  min-height: 0;
+}
+.bsearch .bs-input {
+  width: 100%;
+  flex: none;
+  font-size: var(--s-body);
+}
+.bsearch[data-pop='1'] .bs-panel:not(.bs-floating) {
+  display: none;
+}
+.bs-panel {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.bs-panel.bs-floating {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(377px, calc(100vw - 16px));
+  max-height: min(377px, calc(100vh - 16px));
+  padding: var(--g-space-s, 8px);
+  border: 1px solid var(--border);
+  border-radius: var(--g-radius-widget, 21px);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+.bs-panel.bs-floating:not(:popover-open) {
+  display: none;
+}
+.bs-status {
+  color: var(--text-2);
+  font-size: 12px;
+  padding: 4px 6px;
+}
+.bs-hit {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border-radius: var(--g-radius-chip, 8px);
+  cursor: pointer;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  width: 100%;
+}
+.bs-hit:hover,
+.bs-hit[aria-selected='true'] {
+  background: var(--hover);
+}
+.bs-hit[aria-selected='true'] {
+  outline: 2px solid var(--w-accent);
+  outline-offset: -2px;
+}
+.bs-hit .bs-ref {
+  color: var(--w-ink-s);
+  font-size: 12px;
+}
+.bs-hit .bs-snip {
+  font-size: var(--s-body);
+  line-height: var(--s-leading);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.bs-hit mark,
+.bs-passage mark {
+  background: color-mix(in srgb, var(--w-accent) var(--s-wash), transparent);
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 1px;
+}
+.bs-more {
+  align-self: flex-start;
+  margin: 4px 8px;
+}
+.bs-passage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--g-space-s, 8px);
+  padding: 2px 6px;
+}
+.bs-passage .bs-head {
+  display: flex;
+  align-items: center;
+  gap: var(--g-space-s, 8px);
+}
+.bs-passage .bs-head .grow {
+  flex: 1;
+}
+.bs-passage .scripture {
+  font-size: var(--s-body);
+}
+.bs-passage .scripture .vnum {
+  --vnum: var(--w-ink-s);
+}
+.bs-passage .bs-target {
+  background: color-mix(in srgb, var(--w-accent) var(--s-wash), transparent);
+  border-radius: 3px;
+}
+.bs-hints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: none;
+}
+.bs-hints[hidden] {
+  display: none;
+}
+.bs-hint {
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 12px;
+  padding: 2px var(--g-space-s, 8px);
+  border-radius: var(--g-radius-chip, 8px);
+  cursor: pointer;
+}
+.bs-hint:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+.bs-hint:focus-visible {
+  outline: 2px solid var(--w-accent);
+  outline-offset: 1px;
+}

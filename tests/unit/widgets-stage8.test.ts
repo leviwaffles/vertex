@@ -21,7 +21,7 @@ describe('catalog: stage 8', () => {
     }
     expect(new Set(CATALOG.map((d) => d.type)).size).toBe(CATALOG.length)
     // Every category in the plan now has widgets.
-    expect(new Set(CATALOG.map((d) => d.category))).toEqual(new Set(['time', 'focus', 'browser', 'info', 'tools', 'ai', 'blocks', 'fun']))
+    expect(new Set(CATALOG.map((d) => d.category))).toEqual(new Set(['time', 'focus', 'browser', 'info', 'tools', 'ai', 'blocks', 'fun', 'bible']))
   })
   it('keeps code fields to their limit', () => {
     const f = widgetDef('customcode')!.settings.find((x) => x.key === 'js')!

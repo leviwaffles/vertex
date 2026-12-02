@@ -18,7 +18,7 @@ import { suggest } from '../palette'
 import { sysStats } from './sysinfo'
 import { mediaAct, mediaList } from './media'
 import { TRANSLATION_IDS } from '@shared/bible/types'
-import { bibleChapter, bibleInfo, bibleSearch } from '../bible/service'
+import { bibleChapter, bibleInfo, bibleSearch, warmSearch } from '../bible/service'
 import { bibleEdit, bibleUserData } from '../bible/userstore'
 import { emptyUserData } from '@shared/bible/userdata'
 
@@ -129,6 +129,8 @@ const OPS: Record<WsysOp, Op> = {
       return bibleSearch(translation(t), str(text, 200), from ? 21 : 13, from)
     }
   },
+  // Scripture Search is on a board: build its search index now, in the background.
+  'bible.warm': { perm: null, run: (_c, [t]) => warmSearch(translation(t)) },
   // Your highlights, notes, prayers…: private windows see none of it and change nothing.
   'bible.data': { perm: null, personal: true, empty: emptyUserData(), run: () => bibleUserData() },
   'bible.edit': { perm: null, personal: true, empty: null, run: (_c, [edit]) => bibleEdit(edit) }

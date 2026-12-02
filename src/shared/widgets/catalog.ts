@@ -10,10 +10,11 @@ import { BLOCK_WIDGETS } from './catalog-blocks'
 import { INFO_WIDGETS } from './catalog-info'
 import { TOOL_WIDGETS } from './catalog-tools'
 import { CUSTOM_WIDGETS } from './catalog-custom'
+import { BIBLE_WIDGETS } from './catalog-bible'
 import type { WidgetStyle } from './model'
 import type { BibleKind } from '../bible/userdata'
 
-export type WidgetCategory = 'time' | 'focus' | 'browser' | 'info' | 'tools' | 'ai' | 'blocks' | 'fun'
+export type WidgetCategory = 'time' | 'focus' | 'browser' | 'info' | 'tools' | 'ai' | 'blocks' | 'fun' | 'bible'
 
 export const CATEGORY_LABELS: Record<WidgetCategory, string> = {
   time: 'Time',
@@ -23,7 +24,8 @@ export const CATEGORY_LABELS: Record<WidgetCategory, string> = {
   tools: 'Tools',
   ai: 'AI',
   blocks: 'Building blocks',
-  fun: 'Fun'
+  fun: 'Fun',
+  bible: 'Bible'
 }
 
 /** What a widget type may use. Sensitive ones ask the first time (stage 4). */
@@ -237,7 +239,7 @@ const logo: WidgetDef = {
   multi: true
 }
 
-export const CATALOG: WidgetDef[] = [clock, search, pinned, notes, recent, greeting, logo, ...TIME_WIDGETS, ...BROWSER_WIDGETS, ...FOCUS_WIDGETS, ...INFO_WIDGETS, ...TOOL_WIDGETS, ...BLOCK_WIDGETS, ...CUSTOM_WIDGETS]
+export const CATALOG: WidgetDef[] = [clock, search, pinned, notes, recent, greeting, logo, ...TIME_WIDGETS, ...BROWSER_WIDGETS, ...FOCUS_WIDGETS, ...INFO_WIDGETS, ...TOOL_WIDGETS, ...BLOCK_WIDGETS, ...CUSTOM_WIDGETS, ...BIBLE_WIDGETS]
 
 const byType = new Map(CATALOG.map((d) => [d.type, d]))
 export const widgetDef = (type: string): WidgetDef | undefined => byType.get(type)

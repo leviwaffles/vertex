@@ -221,7 +221,8 @@ describe('Bible settings', () => {
   it('load from any settings file', () => {
     expect(normalizeSettings({}).bible).toEqual(BIBLE_DEFAULTS)
     expect(normalizeSettings({ bible: { translation: 'niv', font: 'comic', verseNumbers: 3, redLetter: 'yes' } }).bible).toEqual(BIBLE_DEFAULTS)
-    expect(normalizeSettings({ bible: { translation: 'asv', font: 'serif', verseNumbers: 'hidden', redLetter: true, extra: 1 } }).bible).toEqual({ translation: 'asv', font: 'serif', verseNumbers: 'hidden', redLetter: true })
+    expect(normalizeSettings({ bible: { translation: 'asv', font: 'serif', verseNumbers: 'hidden', redLetter: true, keyword: false, extra: 1 } }).bible).toEqual({ translation: 'asv', font: 'serif', verseNumbers: 'hidden', redLetter: true, keyword: false })
+    expect(normalizeSettings({ bible: { keyword: 'no' } }).bible.keyword).toBe(true)
     expect(cleanBibleSettings({ ...BIBLE_DEFAULTS })).toEqual(BIBLE_DEFAULTS)
   })
 })

@@ -449,3 +449,62 @@ test('your Bible data survives a restart and a damaged file, and stays out of pr
   expect(await call(s.nt, 'bible.data')).toMatchObject({ prayers: [{ text: 'For rain' }] })
   expect(fs.readdirSync(profile).some((f) => f.startsWith('bible-user.json.corrupt-'))).toBe(true)
 })
+
+test('Verse of the Day and Scripture Search: the day’s verse, Next, Save, a reference, a search with keys, and “b ” from the address bar', async () => {
+  const { nt } = s
+  const errors: string[] = []
+  nt.on('pageerror', (e) => errors.push(e.message))
+  const at = (id: string, type: string, x: number, y: number, w: number, h: number) => ({
+    id,
+    type,
+    rect: { x, y, w, h },
+    z: 1,
+    settings: {},
+    style: {}
+  })
+  await nt.evaluate(
+    async (ws) => {
+      const b = ((await window.vertex!.invoke('board.doc')) as { doc: BoardsDoc }).doc.boards[0]
+      await window.vertex!.invoke('board.put', { ...b, widgets: ws } as never)
+    },
+    [at('v', 'votd', 0, 0, 5, 3), at('q', 'biblesearch', 5, 0, 5, 3)]
+  )
+  const votd = nt.locator('section.w[data-id=v]')
+  const chip = votd.locator('.bv-foot .bv-ref')
+  await expect(chip).not.toBeEmpty()
+  await expect(votd.locator('blockquote.scripture')).not.toBeEmpty()
+  const first = await chip.textContent()
+  await votd.hover()
+  await votd.getByRole('button', { name: 'Next verse' }).click()
+  await expect(chip).not.toHaveText(first!)
+  await votd.getByRole('button', { name: 'Save to My Verses' }).click()
+  await expect(votd.locator('[aria-pressed=true]')).toHaveCount(1)
+  const saved = (await nt.evaluate(() => window.vertex!.invoke('wsys', 'v', 'bible.data' as never, []))) as {
+    saved: { ref: string }[]
+  }
+  expect(saved.saved).toHaveLength(1)
+
+  const search = nt.locator('section.w[data-id=q]')
+  const input = search.locator('input')
+  await input.fill('jn 3 16')
+  await expect(nt.locator('.bs-passage .bv-ref')).toHaveText('John 3:16')
+  await input.fill('love one another')
+  await expect(nt.locator('.bs-hit').first()).toBeVisible({ timeout: 60_000 })
+  await expect(nt.locator('.bs-hit')).toHaveCount(13)
+  await input.press('ArrowDown')
+  await expect(input).toHaveAttribute('aria-activedescendant', /-h0$/)
+  await input.press('Enter')
+  await expect(nt.locator('.bs-target')).toHaveCount(1)
+  await input.press('Escape')
+  await expect(nt.locator('.bs-hit')).toHaveCount(13)
+  await nt.locator('.bs-more').click()
+  await expect(nt.locator('.bs-hit')).toHaveCount(
+    Math.min(34, Number((await nt.locator('.bs-status').first().textContent())!.split(' ')[0]))
+  )
+
+  // "b 1 cor 13:4-7" in the address bar opens the new tab at #bible=…
+  await nt.evaluate(() => (location.hash = '#bible=' + encodeURIComponent('1 cor 13:4-7')))
+  await expect(nt.locator('.bs-passage .bv-ref')).toHaveText('1 Corinthians 13:4–7')
+  await expect.poll(() => nt.evaluate(() => location.hash)).toBe('')
+  expect(errors).toEqual([])
+})

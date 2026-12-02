@@ -8,7 +8,7 @@ Read this first when resuming. The request is `BIBLE-WIDGETS.md`; the platform i
 | --- | --- |
 | 1 Data layer | done |
 | 2 User-data store, export/import, Settings › Bible | done |
-| 3 Verse of the Day, Scripture Search | not started |
+| 3 Verse of the Day, Scripture Search | done |
 | 4 Passage Reader | not started |
 | 5 Reading Plan | not started |
 | 6 Memory Verse, Prayer List, My Verses | not started |
@@ -101,18 +101,59 @@ A Bible widget's catalog entry lists the kinds it shows: `bible: ['saved', 'high
 
 461 unit tests and 12 off-screen e2e tests; lint, typecheck, build. The panel in light and dark (text 14:1, red 8:1, verse numbers 6.5:1 in dark), and the removal question by temporarily marking the Clock as a Bible widget: Keep, Delete, Escape, Undo. Found and fixed on the way: in edit mode, Escape, Delete and arrow keys acted on the board behind an open dialog.
 
+## Stage 3: what exists
+
+Liquid Glass stages 1–3 are merged into this branch (commit 1b6aaf1); conflicts were only import lines and the edit-mode key check.
+
+| What | Where |
+| --- | --- |
+| The 377 daily references (references only; text comes from the bundled translations), picking by `dayOfYear % 377`, alternates, "random from my saved verses" | `src/shared/bible/votd.ts` |
+| Catalog entries, new gallery category "Bible" | `src/shared/widgets/catalog-bible.ts` |
+| Verse of the Day | `src/renderer/widgets/votd.ts` |
+| Scripture Search | `src/renderer/widgets/biblesearch.ts` |
+| Shared: settings per widget, chapter reading, references for screen readers, crossfade, fitting the type scale | `src/renderer/widgets/lib-bible.ts`, `styles/bible.css` |
+| Scripture type scale 13/21/34, line height φ, 55-character measure, 21% wash | `SCRIPTURE`, `WASH` in `src/shared/tokens.ts` |
+| "b " in the address bar → `vertex://newtab/#bible=…` → Scripture Search (a toast if no board has one; switches to a board that does) | `bibleKeyword()` in `src/shared/url.ts`, `src/main/palette.ts` (suggestion row), `src/renderer/pages/newtab/biblequery.ts` |
+| Setting: Settings › Bible › “b” in the address bar (on by default) | `settings.bible.keyword` |
+| `ctx.sys('bible.warm', translation)`: Scripture Search builds the search index when it's on a board | `system.ts` |
+| Tests | `tests/unit/bible-votd.test.ts`, `core.test.ts` (keyword), the last e2e test in `widgets.spec.ts` |
+
+### Verse of the Day
+
+- Sizes 1×1, 2×1, 3×2 (default), hero 5×3. Text takes the largest step of 34 / 21 / 13 px that fits; a verse too long even at 13 px starts at the top and scrolls.
+- 1×1 and 2×1 (both under 64 px tall on this grid): the reference and the first line; hover or focus opens the whole verse with the actions over the board.
+- Actions on hover or focus: Copy (text, reference, translation), Save to My Verses (again removes it), Next (the day's alternates: the next list entries; shared by every tab; back to the first at midnight). New day at local midnight with a 377 ms crossfade (89 ms with reduced motion).
+- Settings: Verses from (Vertex's list / my saved verses at random; falls back to the list with a note when there are none), Translation, Scripture font. The accent is the widget style's accent (1, 2 or 3, as for every widget); glass is the platform's per-widget override.
+- Private windows: the list only; no Save.
+- The list: 377 entries, hand-picked, one span of one chapter each (at most 3 verses), none repeated; the test checks every one is in all four translations. 28 of them are 2–3 verse passages.
+
+### Scripture Search
+
+- Sizes 2×1, 3×2 (default), up to 5×3. A reference ("jn 3 16", "Ps 23", "Gen 1:1–2:3") shows the passage; anything else searches the chosen translation: 13 results, then 21 more at a time, matches in the accent wash. ↑/↓ and Enter open a result (the chapter, with the verse marked), Escape goes back, then clears.
+- Under 144 px tall (3×2 and 2×1 on this grid) results open in a panel over the board, below or above the widget, whichever has room; 3×2 shows three example searches in its own space.
+- While the index is first built, it says "Preparing the search… n%" and retries every second.
+
+### Checked
+
+504 unit tests, 13 off-screen e2e tests, lint, typecheck, build; also off-screen: every size over a busy wallpaper (Mixed shapes at full density) in Regular and Clear glass, light and dark; Next, Save, Copy (clipboard text checked), the 1×1 hover card, a reference, a search with the keys, Show more, the 2×1 floating panel, and "b 1 cor 13:4-7". No console errors. A warm search takes about 12 ms plus the 144 ms typing pause. Found and fixed on the way: long verses were cut off at the top; the floating panel could run past the bottom of the window; the 1×1 card showed one line only.
+
+### Doesn't match section 1 yet
+
+- **Open** is missing from Verse of the Day: it needs the Passage Reader (Stage 4). For now Scripture Search shows passages.
+- **Hero refraction one step stronger** for the 5×3 Verse of the Day: the glass code decides "hero" by widget type only (search, clock, greeting), not by size. Left for Stage 8 or the glass branch.
+- **Sizes**: this branch still has the platform's 12-column grid with 60 px rows. The catalog gives Fibonacci default/min/max only, so main's `SIZE_PRESETS` (`fibsize.ts`) will apply as they are once it's merged; no separate size list here. On this grid 5×3 is 451×204 px, so most verses land at 13 px and only short ones get 21 or 34.
+- **Clear glass in dark mode**: readable over this wallpaper, but no contrast measuring or dimming layer yet (that's Liquid Glass Stage 6 / Bible Stage 8). The reference chip's small accent text on its 13% wash isn't measured over glass.
+- Mono at 21 px fits about 33 characters per line in a 5-wide widget, under the 55-character measure: the cap only matters for the reader.
+
 ## Later stages need from elsewhere
 
-- From `liquid-glass` (not on this branch): the Fibonacci tokens file (type scale 13/21/34, line height 1.618, radii 21/13/8, padding 8/13, durations 89/144/233/377 ms), the glass settings with per-widget overrides, the contrast dimming layer, the "hero one step stronger" rule, and the Fibonacci grid sizes. Stage 3 should start after that branch is merged; don't make a second tokens file.
-- The 377-verse daily list (Stage 3): references only, chosen by hand, checked against all four translations.
+- From `liquid-glass` (stages 1–3 merged): the contrast dimming layer (its Stage 6) and a size-aware "hero" for refraction.
+- From main: the Fibonacci board sizes.
 - Chronological plan order (Stage 5): needs a source or a hand-made order.
 
 ## Open points
 
-- Scripture sizes and line height in `scripture.css` wait for the tokens file (Stage 3).
-- Glass checks over a busy wallpaper (the prompt asks for them after each stage) start with Stage 3: there are no Bible widgets to look at yet.
-- **Cell for the Fibonacci sizes** (Stage 3): `liquid-glass` leaves the platform's 12 columns and 60 px rows as they are and has the sizes only as tokens (`WIDGET_SIZES`, cell 1:1.618, 13 px gutter). Stage 3 must map one Fibonacci cell to grid units. Whether a cell is wide or tall is also open there (the token reads it as tall).
-- The tokens file has no type scale or scripture line height (13/21/34, 1.618) yet; Stage 3 adds them to that file after the merge.
+- Fibonacci board sizes come from main (`fibsize.ts`, 13 columns, 55 px rows), not committed there yet; merge main into this branch when it is.
 - **NLT** (you asked for it): it's copyrighted by Tyndale House, so its text can't be bundled. Tyndale's own API (api.nlt.to) closes on January 1, 2027, so it isn't an option either. The remaining way is Stage 7: API.Bible with your own key, if API.Bible offers the NLT for that key (not checked yet).
 - Footnotes are not kept (the prompt doesn't ask for them). They explain the left-out verses; the reader could say "not in this translation" instead.
 - The marking of words the translators added (KJV italics) is not kept.
