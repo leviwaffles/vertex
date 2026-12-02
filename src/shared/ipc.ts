@@ -158,7 +158,8 @@ export interface Api {
   'window.control': [[op: 'minimize' | 'maximize' | 'close'], void]
   'window.state': [[], WindowState]
   'layout.content': [[rect: Rect, chromeVisible: boolean, titleBarHeight: number, aiRect?: Rect | null], void]
-  'page.context': [[], { workspaceId: string; private: boolean }]
+  /** pageWidth: how wide pages would be without the AI panel (new tabs lay out for it). */
+  'page.context': [[], { workspaceId: string; private: boolean; pageWidth?: number }]
   'tab.activate': [[id: number], void]
   'tab.close': [[id: number], void]
   'tab.move': [[id: number, toIndex: number], void]
@@ -561,6 +562,8 @@ export interface Events {
   passwords: LoginSummary[]
   ai: AiEvent
   aiKey: AiKeyStatus
+  /** How wide pages would be without the AI panel. */
+  pageWidth: number
   extensions: ExtensionInfo[]
   boards: { doc: BoardsDoc; rev: number; from: number }
   widgetPerms: WidgetPermState

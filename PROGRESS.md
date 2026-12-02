@@ -318,3 +318,8 @@ Your choice: every width and height is a Fibonacci number of cells (not only the
 - **Stuck answers:** the panel showed three dots plus a blinking cursor block, and waited up to 2 minutes if Gemini sent nothing. The cursor block is gone; after 4 s it says "Thinking… N s"; if nothing arrives in 90 s (or 45 s between parts) it stops with "No answer" and a Regenerate button.
 - **Checked:** the whole path against a local stand-in for Gemini (`aiflow.cjs` 11/11, `aistall2.cjs`), and the real Google endpoint from Vertex with a made-up key (answers in 0.35 s, so the connection works). Not checked with a real key: the cause of the user's stuck answer isn't known; most likely the model took long before writing.
 - 307 unit tests (7 new), 13 end-to-end tests.
+
+## Widgets stay put when the AI panel opens — done (2026-12-02)
+
+- Opening the AI panel made the new tab narrower, so boards switched layouts (the narrow one below 760 px, or out of the wide one): widgets moved and changed size. Main now tells new tabs how wide pages are without the panel (`pageWidth`), and boards pick their layout from that. With the panel open, widgets keep their places and just get narrower; closing it puts them back exactly.
+- Checked with `panelw.cjs` at 1700, 1200 and 900 px windows (before the change: at 900 px the board switched to its narrow layout; at 1700 px it left the wide one). board-s3's lazy-mount check now looks at the rows on screen (shorter Fibonacci rows put more widgets on the first screen).
