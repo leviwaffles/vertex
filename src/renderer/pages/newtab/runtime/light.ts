@@ -43,7 +43,7 @@ export class GlassLight {
 
   private request(all = true): void {
     this.all ||= all
-    if (this.frame || !this.rt.settings().newTab.glass.enabled) return
+    if (this.frame || !this.rt.glass().enabled) return
     this.frame = requestAnimationFrame(() => {
       this.frame = 0
       const full = this.all
@@ -54,18 +54,19 @@ export class GlassLight {
 
   private draw(full: boolean): void {
     const keep = new Set<HTMLElement[]>()
-    const next = new Map<HTMLElement[], { x: number; y: number; d: number }>()
+    const next = new Map<HTMLElement[], { x: number; y: number; d: number; k: number }>()
     if (!this.still()) {
       // Read every place first, then write.
       for (const host of this.rt.hosts.values()) {
-        const r = host.lightBox()?.getBoundingClientRect()
-        if (!r) continue
+        const box = host.lightBox()
+        const r = box?.getBoundingClientRect()
+        if (!box || !r) continue
         const dx = Math.max(r.left - this.x, 0, this.x - r.right)
         const dy = Math.max(r.top - this.y, 0, this.y - r.bottom)
         const d = Math.hypot(dx, dy)
         if (!full && d >= LIGHT.near) {
           if (this.touched.has(host.light)) keep.add(host.light)
-        } else if (d < LIGHT.far) next.set(host.light, { x: this.x - r.left, y: this.y - r.top, d })
+        } else if (d < LIGHT.far) next.set(host.light, { x: this.x - r.left, y: this.y - r.top, d, k: r.width / Math.max(1, box.offsetWidth) })
       }
     }
     for (const light of this.touched) {
@@ -82,8 +83,8 @@ export class GlassLight {
     }
     for (const [light, p] of next) {
       for (const el of light) {
-        el.style.setProperty('--gl-x', `${Math.round(p.x / this.rt.zoom)}px`)
-        el.style.setProperty('--gl-y', `${Math.round(p.y / this.rt.zoom)}px`)
+        el.style.setProperty('--gl-x', `${Math.round(p.x / p.k)}px`)
+        el.style.setProperty('--gl-y', `${Math.round(p.y / p.k)}px`)
         el.classList.toggle('lit', p.d < LIGHT.near)
       }
     }

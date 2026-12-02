@@ -12,6 +12,7 @@ import { handle, v, broadcast, send } from './ipc'
 import { settings } from './settings'
 import { BrowserWin, type SavedWindow } from './window'
 import { hooks } from './hooks'
+import { glassSys, glassSysReady, initGlassSys } from './glasssys'
 import { closedTabs } from './state'
 import { setNewTabMicGate, setPermissionAsker, setThreatGate } from './security'
 import { hasPermission as widgetHas } from './widgets/permissions'
@@ -99,7 +100,7 @@ function saveSession(): void {
 }
 
 function systemState() {
-  return { systemDark: nativeTheme.shouldUseDarkColors, reduceMotion: !systemPreferences.getAnimationSettings().shouldRenderRichAnimation }
+  return { systemDark: nativeTheme.shouldUseDarkColors, reduceMotion: !systemPreferences.getAnimationSettings().shouldRenderRichAnimation, ...glassSys }
 }
 
 /** Web pages see prefers-color-scheme matching Vertex's own mode. */
@@ -258,6 +259,8 @@ export function initBrowser(): void {
     broadcast('system', systemState())
     themeAll()
   })
+  // Windows transparency and battery, for glass.
+  initGlassSys(() => broadcast('system', systemState()))
   syncNativeTheme()
   let lastDark = isDark(settings.value, nativeTheme.shouldUseDarkColors)
   setInterval(() => {
@@ -331,7 +334,7 @@ function registerHandlers(): void {
     return true
   })
   handle('system.info', async () => ({
-    ...systemState(),
+    ...(await Promise.race([glassSysReady, new Promise((r) => setTimeout(r, 1500))]).then(() => systemState())),
     appVersion: app.getVersion(),
     versions: { electron: process.versions.electron, chrome: process.versions.chrome, node: process.versions.node, v8: process.versions.v8 },
     platform: `${process.platform} ${process.arch}`,
@@ -385,7 +388,7 @@ function registerHandlers(): void {
   handle('page.context', (c) => {
     const w = winFor(c.sender)
     const tab = w.tabs.find((t) => t.wc === c.sender)
-    return { workspaceId: tab?.workspaceId ?? w.workspaceId, private: w.isPrivate }
+    return { workspaceId: tab?.workspaceId ?? w.workspaceId, private: w.isPrivate, pageWidth: w.pageWidth() }
   })
   handle('layout.content', (c, rect, visible, tbh, aiRect) => winFor(c.sender).setContentRect(v.rect(rect), !!visible, v.num(tbh), aiRect ? v.rect(aiRect) : null))
   handle('tab.activate', (c, id) => {

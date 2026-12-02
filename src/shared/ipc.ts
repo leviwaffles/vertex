@@ -95,6 +95,9 @@ export interface PaletteItem {
 export interface SystemInfo {
   systemDark: boolean
   reduceMotion: boolean
+  /** Windows "Transparency effects" are off. */
+  reduceTransparency?: boolean
+  onBattery?: boolean
   appVersion: string
   versions: { electron: string; chrome: string; node: string; v8: string }
   platform: string
@@ -157,7 +160,8 @@ export interface Api {
   'window.control': [[op: 'minimize' | 'maximize' | 'close'], void]
   'window.state': [[], WindowState]
   'layout.content': [[rect: Rect, chromeVisible: boolean, titleBarHeight: number, aiRect?: Rect | null], void]
-  'page.context': [[], { workspaceId: string; private: boolean }]
+  /** pageWidth: how wide pages would be without the AI panel (new tabs lay out for it). */
+  'page.context': [[], { workspaceId: string; private: boolean; pageWidth?: number }]
   'tab.activate': [[id: number], void]
   'tab.close': [[id: number], void]
   'tab.move': [[id: number, toIndex: number], void]
@@ -302,9 +306,13 @@ export interface Api {
   'embed.check': [[url: string], { ok: boolean; reason?: string }]
   'ai.ask': [[text: string], { ok: boolean; reason?: string }]
   'ai.key.status': [[], AiKeyStatus]
-  'ai.key.set': [[key: string], { ok: boolean; message: string }]
-  'ai.key.clear': [[], void]
-  'ai.key.test': [[], { ok: boolean; message: string }]
+  'ai.key.set': [[key: string, name?: string], { ok: boolean; message: string }]
+  /** Use another saved key. */
+  'ai.key.select': [[id: string], void]
+  'ai.key.rename': [[id: string, name: string], void]
+  /** Remove a saved key (the one in use when no id is given). */
+  'ai.key.clear': [[id?: string], void]
+  'ai.key.test': [[id?: string], { ok: boolean; message: string }]
   'ai.key.connect': [[], void]
   'ai.key.clipboard': [[], { active: boolean; found: boolean }]
   'ai.key.useClipboard': [[], { ok: boolean; message: string }]
@@ -388,6 +396,10 @@ export interface AiKeyStatus {
   set: boolean
   /** Windows encryption (DPAPI) is available, so a key can be stored. */
   encryption: boolean
+  /** The saved key in use. */
+  active: string | null
+  /** Saved keys: names and last four characters only. */
+  keys: { id: string; name: string; hint: string; addedAt: number }[]
 }
 
 export interface ThreatStatus {
@@ -562,6 +574,8 @@ export const PERMISSIONS: Record<ApiMethod, SenderKind[]> = {
   'ai.ask': ['newtab'],
   'ai.key.status': ['settings'],
   'ai.key.set': ['settings'],
+  'ai.key.select': ['settings', 'aipanel'],
+  'ai.key.rename': ['settings'],
   'ai.key.clear': ['settings'],
   'ai.key.test': ['settings'],
   'ai.key.connect': ['settings'],
@@ -572,7 +586,7 @@ export const PERMISSIONS: Record<ApiMethod, SenderKind[]> = {
 /** Events pushed from main. */
 export interface Events {
   settings: Settings
-  system: { systemDark: boolean; reduceMotion: boolean }
+  system: { systemDark: boolean; reduceMotion: boolean; reduceTransparency?: boolean; onBattery?: boolean }
   window: WindowState
   overlay: OverlayRequest
   downloads: DownloadItemState[]
@@ -583,6 +597,8 @@ export interface Events {
   passwords: LoginSummary[]
   ai: AiEvent
   aiKey: AiKeyStatus
+  /** How wide pages would be without the AI panel. */
+  pageWidth: number
   extensions: ExtensionInfo[]
   boards: { doc: BoardsDoc; rev: number; from: number }
   widgetPerms: WidgetPermState

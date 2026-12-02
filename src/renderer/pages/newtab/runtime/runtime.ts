@@ -7,6 +7,7 @@ import { boardsFor, pickBoard } from '@shared/widgets/collection'
 import { breakpointFor, colsFor, deriveLayout, bottomOf, limitsOn, resolveOverlaps, type Item } from '@shared/widgets/layout'
 import { newInstance, type Board, type BoardsDoc, type Breakpoint, type Rect, type WidgetInstance } from '@shared/widgets/model'
 import { activeTheme } from '@shared/theme'
+import { systemGlass, type GlassSettings } from '@shared/glass'
 import { isContainer, removeWidgets, topLevel } from '@shared/widgets/groups'
 import type { NewTabData } from '@shared/ipc'
 import type { Settings } from '@shared/types'
@@ -61,6 +62,10 @@ export class Runtime {
   readonly onLayout = new Set<() => void>()
   /** Called when another board is shown. */
   readonly onBoard = new Set<(b: Board) => void>()
+  /** Called when a widget's glass may look different or be elsewhere. */
+  onGlass: (() => void) | null = null
+  /** The per-widget glass popover opened next to a widget: it comes out of it. */
+  emerge: ((id: string, el: HTMLElement) => void) | null = null
   /** Edit mode takes over removals so they can be undone. */
   onRemove: ((id: string) => void) | null = null
   private io: IntersectionObserver
@@ -84,6 +89,8 @@ export class Runtime {
     this.snapLayer = document.createElement('div')
     this.snapLayer.className = 'snap-layer'
     this.snapLayer.setAttribute('aria-hidden', 'true')
+    void vx.invoke('page.context').then((c) => c.pageWidth && this.setPageWidth(c.pageWidth)).catch(() => undefined)
+    vx.on('pageWidth', (w) => this.setPageWidth(w))
     let t: ReturnType<typeof setTimeout> | undefined
     window.addEventListener('resize', () => {
       clearTimeout(t)
@@ -94,9 +101,26 @@ export class Runtime {
     })
   }
 
+  /** Width pages have without side panels (from main). */
+  pageWidth = 0
+  private setPageWidth(w: number): void {
+    if (w === this.pageWidth) return
+    const before = this.breakpoint()
+    this.pageWidth = w
+    if (this.breakpoint() !== before) this.layout()
+  }
+
   // ---------- what widgets read ----------
   settings(): Settings {
     return this.st.settings
+  }
+  /** The page's glass as drawn now: your settings, made simpler when Windows asks (transparency off, battery). */
+  glass(): GlassSettings {
+    return systemGlass(this.st.settings.newTab.glass, this.st.system)
+  }
+  /** What Windows says (transparency, battery), for glass. */
+  system(): ThemeState['system'] {
+    return this.st.system
   }
   theme(): ResolvedTheme {
     return this.resolved
@@ -264,7 +288,8 @@ export class Runtime {
   }
 
   breakpoint(): Breakpoint {
-    return this.forceBp ?? breakpointFor(window.innerWidth)
+    // The window's page width, not what's left beside the AI panel: opening it must not rearrange widgets.
+    return this.forceBp ?? breakpointFor(Math.max(window.innerWidth, this.pageWidth))
   }
 
   /** Rectangles for the current width (hand-placed rects win; others are derived). Grid units, or px in freeform. */

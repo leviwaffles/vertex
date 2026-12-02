@@ -96,6 +96,7 @@ const MESSAGES: Record<AiErrorCode, string> = {
   blocked: 'Gemini’s safety filters blocked this request or its answer.',
   model: 'That model isn’t available for your key. Pick another one in Settings → AI.',
   toolarge: 'This page is too large to send. Try Visual mode, or ask about a smaller part of the page.',
+  slow: 'Gemini didn’t send anything for a while, so Vertex stopped waiting. Try again; if it keeps happening, pick a faster model in Settings → AI.',
   other: 'Gemini returned an error.'
 }
 

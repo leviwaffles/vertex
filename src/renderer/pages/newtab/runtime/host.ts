@@ -10,7 +10,7 @@ import { settingsUrls, validateSettings } from '@shared/widgets/schema'
 import type { BoardsDoc, WidgetInstance, WidgetStyle } from '@shared/widgets/model'
 import type { MemberInfo, SizeClass, WidgetContext, WidgetHandle } from '../../../widgets/api'
 import { isContainer } from '@shared/widgets/groups'
-import { glassStyle } from '@shared/glass'
+import { glassStyle, type GlassLookStyle } from '@shared/glass'
 import { isOverlay } from '../overlay'
 import { loadWidget } from './registry'
 import { refreshLoop, widgetFetch } from './net'
@@ -64,12 +64,15 @@ const ago = (t: number): string => {
 
 export class WidgetHost {
   readonly el: HTMLElement
-  private frame: HTMLElement
+  readonly frame: HTMLElement
   private dot = h('i.g-dot', { hidden: true, 'aria-hidden': 'true' })
   private varKeys: string[] = []
   /** The light on the glass: the rim and the glint. */
   readonly light = [h('i.g-rim', { 'aria-hidden': 'true' }), h('i.g-glint', { 'aria-hidden': 'true' })]
-  private glass = false
+  /** How its glass looks; null when it isn't glass. */
+  glassLook: GlassLookStyle | null = null
+  /** The compositor draws its glass. */
+  private lens = false
   private lights = false
   private titleEl: HTMLElement
   private body: HTMLElement
@@ -124,15 +127,16 @@ export class WidgetHost {
   applyStyle(): void {
     const defaults = this.rt.styleDefaults()
     // Members sit on their container's glass; previews and the board over a page have no wallpaper behind them.
-    const glass = this.parent || this.preview || isOverlay ? null : glassStyle(this.inst, this.rt.settings().newTab.glass, defaults.surface)
+    const glass = this.parent || this.preview || isOverlay ? null : glassStyle(this.inst, this.rt.glass(), defaults.surface)
     const { cls, vars } = styleOf(glass ? { ...this.inst.style, surface: 'glass' } : this.inst.style, defaults)
     const all = { ...vars, ...glass?.vars }
     const classes = glass ? [...cls.filter((c) => !c.startsWith('surface-')), ...glass.cls] : cls
-    this.el.className = ['w', ...classes, ...(this.parent ? ['w-member'] : [])].join(' ')
+    this.glassLook = glass
+    this.lens &&= !!glass
+    this.el.className = ['w', ...classes, ...(this.lens ? ['g-lens'] : []), ...(this.parent ? ['w-member'] : [])].join(' ')
     for (const k of this.varKeys) if (!(k in all)) this.el.style.removeProperty(k)
     this.varKeys = Object.keys(all)
     for (const [k, val] of Object.entries(all)) this.el.style.setProperty(k, val)
-    this.glass = !!glass
     this.placeLight()
     this.lights = !!glass && glass.settings.highlights && glass.settings.variant !== 'solid'
     this.dot.hidden = !glass || !this.inst.glass
@@ -142,6 +146,12 @@ export class WidgetHost {
     this.titleEl.hidden = !s.showTitle
     this.el.setAttribute('aria-label', title || this.inst.type)
     for (const m of this.members.values()) m.applyStyle()
+    this.rt.onGlass?.()
+  }
+
+  /** Its glass while it's glass and in view (or near). */
+  glassBox(): HTMLElement | null {
+    return this.glassLook && this.inView ? this.glassEl() : null
   }
 
   /** The glass itself: a Search widget's bar, any other widget's frame. */
@@ -150,7 +160,7 @@ export class WidgetHost {
   }
 
   private placeLight(): void {
-    const el = this.glass ? this.glassEl() : null
+    const el = this.glassLook && !this.lens ? this.glassEl() : null
     for (const l of this.light) {
       if (!el) l.remove()
       else if (l.parentElement !== el) el.append(l)
@@ -159,7 +169,24 @@ export class WidgetHost {
 
   /** The element the cursor's light plays on, while this widget is glass with highlights and in view. */
   lightBox(): HTMLElement | null {
-    return this.lights && this.inView ? this.light[0] : null
+    return this.lights && !this.lens && this.inView ? this.light[0] : null
+  }
+
+  /**
+   * What the compositor draws for this widget, if it can: not for Solid, nor for widgets that blur what's
+   * under them (pinned) or fade by themselves (shown on hover).
+   */
+  lensBox(): { el: HTMLElement; frame: HTMLElement } | null {
+    if (!this.glassLook || !this.inView || this.glassLook.settings.variant === 'solid' || this.inst.style.hoverOnly || this.el.classList.contains('w-pinned')) return null
+    const el = this.glassEl()
+    return el ? { el, frame: this.frame } : null
+  }
+
+  setLens(on: boolean): void {
+    if (this.lens === on || this.destroyed) return
+    this.lens = on
+    this.el.classList.toggle('g-lens', on)
+    this.placeLight()
   }
 
   private measure(): void {
@@ -177,6 +204,7 @@ export class WidgetHost {
     if (this.destroyed) return
     const was = this.inView
     this.inView = on
+    if (was !== on) this.rt.onGlass?.()
     if (on && !this.mounted && !this.mounting && !this.crashed) void this.mount()
     else if (on && !was && this.mounted) {
       this.safe(() => this.handle?.show?.())
@@ -237,6 +265,7 @@ export class WidgetHost {
       this.handle = mod.mount(this.ctx) ?? null
       this.mounted = true
       this.placeLight()
+      this.rt.onGlass?.()
       this.measure()
     } catch (err) {
       this.crash(err)

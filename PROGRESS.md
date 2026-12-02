@@ -311,3 +311,21 @@ Your choice: every width and height is a Fibonacci number of cells (not only the
 - It's a small transparent view per window (`src/main/wsfx.ts`): plain HTML, no Vertex APIs, sandboxed, can't navigate. Back-to-back switches run in order and land on the last one.
 - Switches at once (as before) with reduced motion, in full screen or split view, when the page is asleep, or when the page can't be captured within 160 ms. Switching because you picked a tab from another workspace (tab search, Open tabs widget, media controls) isn't animated.
 - Checks: `wsfx.cjs` (switch, frames, rapid switching, reduced motion), a new end-to-end test, 300 unit tests, 13 end-to-end tests.
+
+## Several AI keys, and answers that never arrive — done (2026-12-02)
+
+- **Saved keys:** Settings › AI lists every saved Gemini key with a name you can edit, its last four characters, Test and Remove; a radio button picks the one in use. The AI panel has a key menu next to the model when there are two or more. Saving a key you already have just switches to it; removing the key in use switches to another. Each key is encrypted on its own (`ai-keys.json`, `src/main/aikeys.ts`); the old `ai-key.bin` is brought over once as "My key".
+- **Stuck answers:** the panel showed three dots plus a blinking cursor block, and waited up to 2 minutes if Gemini sent nothing. The cursor block is gone; after 4 s it says "Thinking… N s"; if nothing arrives in 90 s (or 45 s between parts) it stops with "No answer" and a Regenerate button.
+- **Checked:** the whole path against a local stand-in for Gemini (`aiflow.cjs` 11/11, `aistall2.cjs`), and the real Google endpoint from Vertex with a made-up key (answers in 0.35 s, so the connection works). Not checked with a real key: the cause of the user's stuck answer isn't known; most likely the model took long before writing.
+- 307 unit tests (7 new), 13 end-to-end tests.
+
+## Widgets stay put when the AI panel opens — done (2026-12-02)
+
+- Opening the AI panel made the new tab narrower, so boards switched layouts (the narrow one below 760 px, or out of the wide one): widgets moved and changed size. Main now tells new tabs how wide pages are without the panel (`pageWidth`), and boards pick their layout from that. With the panel open, widgets keep their places and just get narrower; closing it puts them back exactly.
+- Checked with `panelw.cjs` at 1700, 1200 and 900 px windows (before the change: at 900 px the board switched to its narrow layout; at 1700 px it left the wide one). board-s3's lazy-mount check now looks at the rows on screen (shorter Fibonacci rows put more widgets on the first screen).
+
+## Hacker News widget — done (2026-12-02)
+
+- New widget (Info): Y Combinator's Hacker News: front page, best today, newest, Ask HN, Show HN or jobs; 5–34 stories, an optional minimum of points, numbered or not, checked every 5–60 minutes. Title opens the story (or the post itself) in a background tab, the comment count opens the discussion; opened stories are dimmed (remembered per widget, not in private windows).
+- Data: one request per refresh to hn.algolia.com (Hacker News' public search API, no key), its only allowed host. Titles are shown as text; only http(s) links are kept (`lib-hn.ts`, unit-tested).
+- Checked with live data (`hn.cjs` 9/9) and at every size, light and dark, three palettes.
