@@ -1,17 +1,35 @@
 /* Liquid Glass, the CSS path: frost, tint, a lit rim and a glint that follow the cursor. No refraction or
-   merging here. Values come from src/shared/tokens.ts (--g-…) and each widget's own settings (host.ts).
+   merging here: the compositor (glass/) draws those, for the widgets with .g-lens. Values come from src/shared/tokens.ts (--g-…) and each widget's own settings (host.ts).
    The glass of a Search widget is its bar; of any other widget, its frame. */
 
 /* Where the light is: the top left, until the cursor comes near. */
 @property --gl-x { syntax: '<length-percentage>'; inherits: false; initial-value: 21%; }
 @property --gl-y { syntax: '<length-percentage>'; inherits: false; initial-value: -34%; }
+/* Text colors fade when a widget's content switches between light and dark text (glass/legibility.ts). */
+@property --text { syntax: '<color>'; inherits: true; initial-value: #000; }
+@property --text-2 { syntax: '<color>'; inherits: true; initial-value: #5F5E58; }
+@property --gl-dim { syntax: '<color>'; inherits: true; initial-value: transparent; }
+
+/* Glass fades: 233 ms, or 89 ms with reduced motion (§8). */
+:root { --g-fade: var(--g-dur-medium); }
+html.g-reduce { --g-fade: var(--g-dur-fast); }
+
+section.w.glass {
+  /* The veil is the theme's surface, whichever text scheme the content has. */
+  --gl-surface: var(--surface);
+  transition: left var(--dur) var(--ease), top var(--dur) var(--ease), width var(--dur) var(--ease), height var(--dur) var(--ease), --gl-dim var(--g-fade) var(--ease);
+}
+section.w.glass > .w-frame {
+  transition: opacity var(--dur) var(--ease), background-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease), --text var(--g-fade) var(--ease), --text-2 var(--g-fade) var(--ease);
+}
 
 :is(section.w.glass:not([data-type='search']) > .w-frame, section.w.glass[data-type='search'] .search) {
   border-color: transparent;
   border-radius: var(--w-radius);
   background:
+    linear-gradient(var(--gl-dim), var(--gl-dim)),
     linear-gradient(var(--gl-tint), var(--gl-tint)),
-    color-mix(in srgb, var(--surface) var(--gl-veil), transparent);
+    color-mix(in srgb, var(--gl-surface) var(--gl-veil), transparent);
   backdrop-filter: blur(var(--gl-blur)) saturate(var(--g-saturate));
   /* A hairline that separates it from a bright wallpaper, shade on the rim away from the light, the shadow under it. */
   box-shadow:
@@ -28,6 +46,8 @@ section.w.glass[data-type='search'] > .w-frame { animation: none; background: no
 section.w.glass[data-type='search'] .search { position: relative; border: 0; --w-border: 0px; }
 section.w.glass[data-type='search'] .search:hover { transform: none; }
 section.w.glass[data-type='search'] .search:focus-within { outline: var(--g-focus-ring) solid var(--accent-1); outline-offset: 1px; }
+/* On the canvas the ring is drawn with the bar's stretched glass. */
+section.w.g-lens[data-type='search'] .search:focus-within { outline: none; }
 section.w.glass[data-type='search'] .search .engine { background: color-mix(in srgb, var(--text) 8%, transparent); }
 
 section.w.glass.readable > .w-frame { text-shadow: 0 0 8px color-mix(in srgb, var(--bg) 61.8%, transparent), 0 0 2px color-mix(in srgb, var(--bg) 61.8%, transparent); }
@@ -37,7 +57,7 @@ section.w.glass.readable > .w-frame { text-shadow: 0 0 8px color-mix(in srgb, va
 .glass-solid :is(.g-rim, .g-glint) { display: none; }
 /* Glint: a soft, broad light on the surface under the cursor. */
 .g-glint {
-  z-index: -1; opacity: 0; transition: opacity var(--g-dur-medium) var(--ease);
+  z-index: -1; opacity: 0; transition: opacity var(--g-fade) var(--ease);
   background: radial-gradient(var(--g-light) circle at var(--gl-x) var(--gl-y), color-mix(in srgb, #fff 21%, transparent), transparent);
 }
 .g-glint.lit { opacity: 1; }
@@ -50,8 +70,15 @@ section.w.glass.readable > .w-frame { text-shadow: 0 0 8px color-mix(in srgb, va
 
 /* Solid: the glass is off; opaque cards in the theme's surface color. */
 :is(section.w.glass-solid:not([data-type='search']) > .w-frame, section.w.glass-solid[data-type='search'] .search) {
-  background: var(--surface); backdrop-filter: none; box-shadow: inset 0 0 0 1px var(--border), var(--w-shadow);
+  background: var(--gl-surface); backdrop-filter: none; box-shadow: inset 0 0 0 1px var(--border), var(--w-shadow);
 }
+
+/* Drawn by the compositor, on the canvas behind the board. */
+#glass { position: absolute; left: 0; top: 0; pointer-events: none; transition: opacity var(--dur) var(--ease); }
+#glass[hidden] { display: none; }
+html.peek #glass { opacity: 0; }
+body:has(> #board.switching) #glass { opacity: 0; transition: none; }
+:is(section.w.g-lens:not([data-type='search']) > .w-frame, section.w.g-lens[data-type='search'] .search) { background: none; backdrop-filter: none; box-shadow: var(--w-shadow); }
 
 /* Has its own glass settings. Just inside the curve of the corner. */
 .g-dot {
@@ -79,3 +106,19 @@ section.w.glass.readable > .w-frame { text-shadow: 0 0 8px color-mix(in srgb, va
 .gpop .frow .fl .own[hidden] { display: none; }
 .gpop footer { display: flex; justify-content: flex-end; margin-top: var(--g-space-m); }
 @media (prefers-reduced-motion: reduce) { .gpop { animation: none; } }
+
+/* Pinned widgets never slide (newtab.css); only their dimming fades. */
+section.w.glass.w-pinned { transition: --gl-dim var(--g-fade) var(--ease); }
+
+/* Keyboard focus on glass: a visible 2px ring in Accent 1 (§8), also on controls that draw their own. */
+section.w.glass :focus-visible { outline-color: var(--accent-1); outline-width: var(--g-focus-ring); }
+section.w.glass textarea.notes:focus-visible { outline: var(--g-focus-ring) solid var(--accent-1); outline-offset: -2px; }
+
+/* The debug overlay (Ctrl+Shift+G). */
+.g-debug {
+  position: fixed; z-index: 200; top: var(--g-space-s); left: var(--g-space-s); display: grid; gap: 2px; min-width: 233px;
+  padding: var(--g-space-s) var(--g-space-m); border-radius: var(--g-radius-control); pointer-events: none;
+  font-size: 11px; color: #fff; background: rgba(0, 0, 0, .72); font-variant-numeric: tabular-nums;
+}
+.g-debug div { display: flex; gap: var(--g-space-s); }
+.g-debug b { width: 55px; flex: none; font-weight: var(--font-weight-strong); opacity: .7; }

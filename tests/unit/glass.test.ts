@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BLUR_STOPS, CELL_ASPECT, DURATION, FIB, GRID_GUTTER, LENS, PARALLAX, RADIUS, SPACE, TINT_STRENGTHS, nearest, tokenVars } from '../../src/shared/tokens'
-import { GLASS_DEFAULTS, VARIANT_PRESETS, cleanGlass, cleanGlassOverrides, effectiveGlass, glassStyle, isGlass, refractionFor, variantPatch, type GlassSettings } from '../../src/shared/glass'
+import { GLASS_DEFAULTS, VARIANT_PRESETS, cleanGlass, cleanGlassOverrides, effectiveGlass, glassStyle, isGlass, pauseWallpaper, refractionFor, systemGlass, variantPatch, type GlassSettings } from '../../src/shared/glass'
 import { normalizeSettings, setPath } from '../../src/shared/settings'
 import { defaultSettings } from '../../src/shared/defaults'
 import { SETTINGS_INDEX } from '../../src/shared/settings-index'
@@ -179,5 +179,36 @@ describe('which widgets are glass, and how they look', () => {
     expect(v({ tint: 'none' }).vars['--gl-tint']).toContain('transparent 8%')
     expect(v({ variant: 'solid' }).vars).toMatchObject({ '--gl-lens': '0', '--gl-veil': '100%' })
     expect(v({ blur: 0 }, { blur: 13 }).vars['--gl-blur']).toBe('13px')
+  })
+})
+
+describe('what Windows asks for (§8)', () => {
+  const on: GlassSettings = { ...GLASS_DEFAULTS, enabled: true }
+
+  it('transparency off: Solid everywhere, even widgets with their own variant; settings stay', () => {
+    const g = systemGlass(on, { reduceTransparency: true })
+    expect(g).toMatchObject({ variant: 'solid', forced: 'transparency' })
+    expect(on.variant).toBe('regular')
+    expect(effectiveGlass(g, { variant: 'clear' }).variant).toBe('solid')
+    expect(glassStyle({ type: 'notes', style: {}, glass: { variant: 'tinted' } }, g, 'soft')!.cls).toContain('glass-solid')
+  })
+
+  it('unless you keep glass anyway; and glass off stays off', () => {
+    expect(systemGlass({ ...on, ignoreTransparency: true }, { reduceTransparency: true }).variant).toBe('regular')
+    expect(systemGlass(GLASS_DEFAULTS, { reduceTransparency: true, onBattery: true })).toBe(GLASS_DEFAULTS)
+  })
+
+  it('Balanced on battery takes the CSS path and rests the wallpaper; Full keeps everything', () => {
+    expect(systemGlass(on, { onBattery: true }).performance).toBe('saver')
+    expect(systemGlass({ ...on, performance: 'full' }, { onBattery: true }).performance).toBe('full')
+    expect(systemGlass(on, { onBattery: false })).toEqual(on)
+    expect(pauseWallpaper(on, { onBattery: true })).toBe(true)
+    expect(pauseWallpaper({ ...on, performance: 'full' }, { onBattery: true })).toBe(false)
+    expect(pauseWallpaper(on, {})).toBe(false)
+  })
+
+  it('“keep glass” is stored and validated; “forced” never is', () => {
+    expect(cleanGlass({ ignoreTransparency: true }).ignoreTransparency).toBe(true)
+    expect(cleanGlass({ ignoreTransparency: 'yes', forced: 'transparency' })).toEqual(GLASS_DEFAULTS)
   })
 })

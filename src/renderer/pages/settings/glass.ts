@@ -1,5 +1,6 @@
 // Settings › New Tab › Glass: the page-wide Liquid Glass settings.
 import { h, syncRange } from '../../common/dom'
+import { vx } from '../../common/vx'
 import { GLASS_TINT_LABELS, GLASS_VARIANT_LABELS, variantPatch, type GlassSettings } from '@shared/glass'
 import { BLUR_STOPS, SPACE, TINT_STRENGTHS } from '@shared/tokens'
 import { ctx, group, row, segmented, set, setLive, slider, toggle } from './controls'
@@ -47,6 +48,28 @@ function named(label: string, control: HTMLElement, opts: { key?: string; help?:
   return row(label, control, opts)
 }
 
+/** Why glass looks simpler right now: Windows' transparency effects, or the battery. Follows them live. */
+function systemNote(): HTMLElement {
+  const el = h('p.note.g-sys', { hidden: true, role: 'status' })
+  const show = (sys: { reduceTransparency?: boolean; onBattery?: boolean }) => {
+    const g = ctx.settings.newTab.glass
+    const why: string[] = []
+    if (g.enabled && sys.reduceTransparency && !g.ignoreTransparency) why.push('Windows’ transparency effects are off, so glass is drawn as Solid. Turn them on in Windows Settings › Personalization › Colors, or keep glass below.')
+    if (g.enabled && sys.onBattery && g.performance === 'balanced') why.push('On battery: simpler glass and a resting wallpaper until you plug in. Choose Full to keep it all.')
+    el.textContent = why.join(' ')
+    el.hidden = !why.length
+  }
+  void vx.invoke('system.info').then(show)
+  // Settings sections are rebuilt on every change: stop listening once this one is gone.
+  let placed = false
+  requestAnimationFrame(() => (placed = true))
+  const off = vx.on('system', (sys) => {
+    if (placed && !el.isConnected) off()
+    else show(sys)
+  })
+  return el
+}
+
 export function glassGroup(): HTMLElement {
   const g = ctx.settings.newTab.glass
   const details = [
@@ -57,6 +80,7 @@ export function glassGroup(): HTMLElement {
     named('Chromatic edge', toggle(`${P}.chromatic`), { key: 'glass-effects', help: 'A faint split of colors along the rim.' }),
     named('Cursor highlights', toggle(`${P}.highlights`), { help: 'The rim light follows the mouse.' }),
     named('Liquid merging', toggle(`${P}.merging`), { help: 'Widgets close to each other flow together.' }),
+    named('Keep glass with transparency off', toggle(`${P}.ignoreTransparency`), { key: 'glass-transparency', help: 'When Windows’ transparency effects are off, glass is Solid unless this is on.' }),
     named('Performance', segmented(`${P}.performance`, [{ value: 'full', label: 'Full' }, { value: 'balanced', label: 'Balanced' }, { value: 'saver', label: 'Battery saver' }]), {
       key: 'glass-performance',
       help: 'Balanced uses simpler glass on battery. Battery saver always does.'
@@ -70,8 +94,9 @@ export function glassGroup(): HTMLElement {
   return group(
     'Glass',
     'glass',
-    h('p.note', 'Glass is drawn the simple way for now: frost, tint and light. Refraction, the chromatic edge and merging come later. Right-click a widget for its own glass.'),
+    h('p.note', 'Glass bends the wallpaper at its edges (WebGL). Battery saver, and computers without WebGL2, get simpler frosted glass, and so does Balanced on battery. Right-click a widget for its own glass.'),
     named('Liquid Glass', toggle(`${P}.enabled`), { help: 'Off: widgets keep their own surface styles. Ghost and Outline widgets stay as they are, except search, clock and greeting.' }),
+    systemNote(),
     named('Variant', variantPicker(g), { key: 'glass-variant', help: solid ? 'Solid turns the glass off: opaque cards in the theme’s surface color.' : 'Sets blur, refraction and tint strength. Change them below.' }),
     ...details
   )

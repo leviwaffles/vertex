@@ -126,7 +126,9 @@ The quick way, **Get a key with Google** (this only gets an API key for the AI p
 
 Vertex only checks the clipboard for 15 minutes after you click **Get a key with Google**, only while the Settings page is on screen, and only to see whether a Google AI Studio key (`AQ.…`, or an older `AIza…` one) is there; the key itself goes straight from the clipboard to encrypted storage in the main process, never to the page.
 
-Or paste a key yourself: get one at [Google AI Studio → API keys](https://aistudio.google.com/apikey), paste it under **Or paste a key** and press **Save**. **Test key** checks it against the selected model.
+Or paste a key yourself: get one at [Google AI Studio → API keys](https://aistudio.google.com/apikey), paste it under **Add a key** (with a name if you like) and press **Save**. **Test** checks a key against the selected model.
+
+**Several keys:** save as many as you like (Work, Personal…). The one in use is marked in Settings → AI; switch there or with the key menu at the top of the AI panel. Removing the key in use switches to another.
 
 Then pick a model (default **Gemini 3.8 Flash**; Flash-Lite is faster and cheaper, and any Gemini model id can be typed in) and a default analysis mode.
 
@@ -144,7 +146,7 @@ Before you send, chips above the input show exactly what will go with your messa
 
 - **Nothing is sent automatically.** Page content leaves Vertex only when you press send, and only the parts shown in the chips.
 - **All Gemini calls happen in the main process** (`src/main/ai.ts`, official `@google/genai` SDK). The panel is its own sandboxed `vertex://aipanel` view whose IPC allow-list covers only the AI calls and reading settings; it can't change settings, open other Vertex APIs or see the key.
-- **The API key** is encrypted with Windows DPAPI (Electron `safeStorage`) in `%APPDATA%\Vertex\ai-key.bin`. It is never written to `settings.json`, never included in settings exports, and never sent to any renderer (Settings only learns whether a key is saved).
+- **API keys** are each encrypted with Windows DPAPI (Electron `safeStorage`) in `%APPDATA%\Vertex\ai-keys.json` (an older `ai-key.bin` is brought over once). They are never written to `settings.json`, never included in settings exports, and never sent to any renderer: pages only learn each key’s name and last four characters.
 - **Main re-checks every message**: the tab must be the active one, the page must be the same page that was captured, internal pages (`vertex://`), blank tabs, PDFs and error pages are refused, sizes are capped and screenshots must be real JPEGs.
 - **Never-send list** (Settings → AI): pages matching a pattern are never attached, enforced in main. It comes pre-filled with common email, account, banking and payment sites plus sign-in paths (`*/login*`, `*/signin*`…), and you can edit it. A plain domain covers its subdomains, `*` is a wildcard, and patterns containing `/` also match the path. The eye button in the panel adds or removes the current site.
 - **Private windows**: the panel is off unless you allow it in Settings → AI.
@@ -231,7 +233,7 @@ src/
     passwords.ts   encrypted saved sign-ins, fill/save/generate
     reader.ts      Readability extraction for reader mode
     extensions.ts  Chrome Web Store extensions + the security policy in front of them
-    ai.ts          AI panel: Gemini requests, per-tab chats, encrypted API key
+    ai.ts          AI panel: Gemini requests, per-tab chats, encrypted API keys (aikeys.ts)
     pagecapture.ts page text + screenshot capture for the AI panel
     bible/         bundled Bible texts and their search worker
     history.ts bookmarks.ts downloads.ts adblock.ts importer.ts updater.ts defaultBrowser.ts palette.ts
@@ -248,7 +250,7 @@ build/           icon.ico, installer.nsh
 tests/           unit (Vitest), e2e (Playwright, off-screen)
 ```
 
-Data lives in `%APPDATA%\Vertex`: `settings.json`, `bookmarks.json`, `session.json`, `downloads.json`, `history.sqlite`, `logins.json` (encrypted), `ai-key.bin` (encrypted), `threat-lists.json`, `Extensions/` and `extensions.json` (approved access), `backgrounds/`, `boards.json`, `widget-data/`, `bible-user.json` (your Bible data), `bible-index.sqlite`, `bible-keys.bin` (online translation keys, encrypted) and `bible-online/` (online text kept within each provider's terms), `widget-secrets.json` (encrypted), `widget-permissions.json`.
+Data lives in `%APPDATA%\Vertex`: `settings.json`, `bookmarks.json`, `session.json`, `downloads.json`, `history.sqlite`, `logins.json` (encrypted), `ai-keys.json` (encrypted), `threat-lists.json`, `Extensions/` and `extensions.json` (approved access), `backgrounds/`, `boards.json`, `widget-data/`, `bible-user.json` (your Bible data), `bible-index.sqlite`, `bible-keys.bin` (online translation keys, encrypted), `bible-online/` (online text kept within each provider's terms), `widget-secrets.json` (encrypted), `widget-permissions.json`.
 
 ### Adding things
 
