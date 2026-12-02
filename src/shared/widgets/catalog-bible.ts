@@ -71,4 +71,20 @@ export const biblesearch: WidgetDef = {
   multi: true
 }
 
-export const BIBLE_WIDGETS: WidgetDef[] = [votd, biblesearch]
+export const reader: WidgetDef = {
+  type: 'reader',
+  name: 'Passage Reader',
+  description:
+    'Read a chapter, side by side with a second translation if you like. Highlight, add notes, copy, save.',
+  category: 'bible',
+  icon: 'book',
+  size: { default: { w: 5, h: 3 }, min: { w: 3, h: 2 }, max: { w: 13, h: 13 } },
+  settings: READING,
+  permissions: [],
+  refresh: 0,
+  multi: true,
+  personal: true,
+  bible: ['highlights', 'notes']
+}
+
+export const BIBLE_WIDGETS: WidgetDef[] = [votd, reader, biblesearch]

@@ -118,3 +118,40 @@ export function fitScale(
   }
   return steps[steps.length - 1]
 }
+
+// ---------------- opening a passage in a Passage Reader ----------------
+// Readers on this page register here, so Verse of the Day and Scripture Search can offer "Open" only
+// when there is one to open in.
+export interface ReaderTarget {
+  /** Shown on the screen right now (scrolled into view, page visible). */
+  visible(): boolean
+  /** Go to the verses (KJV-numbered, as in the verse list and your saved verses). */
+  open(span: Span): void
+}
+const readers = new Set<ReaderTarget>()
+const readerFns = new Set<() => void>()
+
+export function registerReader(r: ReaderTarget): () => void {
+  readers.add(r)
+  for (const f of readerFns) f()
+  return () => {
+    readers.delete(r)
+    for (const f of readerFns) f()
+  }
+}
+
+export const readerAvailable = (): boolean => readers.size > 0
+
+/** Called when a reader comes or goes. */
+export function onReaders(fn: () => void): () => void {
+  readerFns.add(fn)
+  return () => readerFns.delete(fn)
+}
+
+/** Open in the reader that's on screen (else the first one). False when there's none. */
+export function openInReader(span: Span): boolean {
+  const list = [...readers]
+  const r = list.find((x) => x.visible()) ?? list[0]
+  r?.open(span)
+  return !!r
+}

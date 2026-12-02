@@ -6,10 +6,25 @@ import { h } from '../common/dom'
 import { icons } from '../common/icons'
 import { fillVerses, scriptureClass } from '../common/scripture'
 import { formatReference, parseReference, type BibleRef } from '@shared/bible/reference'
-import { TRANSLATIONS, type BibleHit, type BibleSearchResult, type BibleVerse } from '@shared/bible/types'
+import {
+  TRANSLATIONS,
+  type BibleHit,
+  type BibleSearchResult,
+  type BibleVerse,
+  type TranslationId
+} from '@shared/bible/types'
 import type { WidgetContext, WidgetHandle } from './api'
 import { CH_BIBLE_QUERY, type BibleQueryPayload } from './channels'
-import { chapterOf, readingOf, scriptureVars, spokenRef } from './lib-bible'
+import {
+  chapterOf,
+  openInReader,
+  readerAvailable,
+  readingOf,
+  scriptureVars,
+  spokenRef,
+  type Span
+} from './lib-bible'
+import { toKjv } from '@shared/bible/versemap'
 import '../common/scripture.css'
 import './styles/bible.css'
 
@@ -144,6 +159,30 @@ export function mount(ctx: WidgetContext): WidgetHandle {
   }
 
   // ---- a passage ----
+  /** "Open in Passage Reader", when there's one on the board (verse null: the whole chapter). */
+  const openButton = (
+    t: TranslationId,
+    book: string,
+    chapter: number,
+    verse: number | null,
+    end: number | null
+  ) => {
+    if (ctx.preview || !readerAvailable()) return null
+    // The reader takes KJV numbering (the same as this translation's except the WEB's Romans doxology).
+    const a = verse ? toKjv(t, book, chapter, verse) : null
+    const z = end ? toKjv(t, book, chapter, end) : a
+    const span: Span = a
+      ? { book, chapter: a.chapter, verse: a.verse, end: z && z.chapter === a.chapter ? z.verse : a.verse }
+      : { book, chapter, verse: 0, end: 0 }
+    return h('button.wk-icon', {
+      type: 'button',
+      title: 'Open in Passage Reader',
+      'aria-label': 'Open in Passage Reader',
+      html: icons.book,
+      onclick: () => openInReader(span)
+    })
+  }
+
   const passage = async (ref: BibleRef, target?: number) => {
     const my = ++seq
     stopWait()
@@ -216,7 +255,14 @@ export function mount(ctx: WidgetContext): WidgetHandle {
           'div.bs-head',
           back,
           h('span.bv-ref.grow', label),
-          h('span.bv-trans', TRANSLATIONS[b.translation].short)
+          h('span.bv-trans', TRANSLATIONS[b.translation].short),
+          openButton(
+            b.translation,
+            ref.book,
+            span.chapter,
+            target ?? span.verse,
+            target ?? (span.endChapter === span.chapter ? span.endVerse : null)
+          )
         ),
         ...body
       )

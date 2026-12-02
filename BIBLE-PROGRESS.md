@@ -9,7 +9,7 @@ Read this first when resuming. The request is `BIBLE-WIDGETS.md`; the platform i
 | 1 Data layer | done |
 | 2 User-data store, export/import, Settings › Bible | done |
 | 3 Verse of the Day, Scripture Search | done |
-| 4 Passage Reader | not started |
+| 4 Passage Reader | done |
 | 5 Reading Plan | not started |
 | 6 Memory Verse, Prayer List, My Verses | not started |
 | 7 Online translations | not started |
@@ -139,11 +139,45 @@ Liquid Glass stages 1–3 are merged into this branch (commit 1b6aaf1); conflict
 
 ### Doesn't match section 1 yet
 
-- **Open** is missing from Verse of the Day: it needs the Passage Reader (Stage 4). For now Scripture Search shows passages.
+- ~~Open~~: done in Stage 4.
 - **Hero refraction one step stronger** for the 5×3 Verse of the Day: the glass code decides "hero" by widget type only (search, clock, greeting), not by size. Left for Stage 8 or the glass branch.
 - **Sizes**: this branch still has the platform's 12-column grid with 60 px rows. The catalog gives Fibonacci default/min/max only, so main's `SIZE_PRESETS` (`fibsize.ts`) will apply as they are once it's merged; no separate size list here. On this grid 5×3 is 451×204 px, so most verses land at 13 px and only short ones get 21 or 34.
 - **Clear glass in dark mode**: readable over this wallpaper, but no contrast measuring or dimming layer yet (that's Liquid Glass Stage 6 / Bible Stage 8). The reference chip's small accent text on its 13% wash isn't measured over glass.
 - Mono at 21 px fits about 33 characters per line in a 5-wide widget, under the 55-character measure: the cap only matters for the reader.
+
+## Stage 4: what exists
+
+| What | Where |
+| --- | --- |
+| Passage Reader widget | `src/renderer/widgets/reader.ts` |
+| Drawing a chapter: headings, paragraphs and poetry lines from the stored line marks, red letter, one span per piece of a verse; parallel rows | `src/renderer/widgets/lib-reader.ts` |
+| Verse numbering: translation ↔ KJV-numbered keys (only the WEB's Romans 14:24–26 = 16:25–27 differs) | `src/shared/bible/versemap.ts` |
+| The reader's saved place, previous / next chapter across books | `src/shared/bible/position.ts` |
+| "Open in Passage Reader": readers on the page register; Verse of the Day and Scripture Search show Open only while one is there | `registerReader`, `openInReader` in `lib-bible.ts` |
+| Tests | `tests/unit/bible-reader.test.ts`, the last e2e test in `widgets.spec.ts` |
+
+### How it works
+
+- Sizes 3×2 up to 13×13; default 5×3 (the hero size).
+- Toolbar: previous chapter, the place ("Psalm 23", opens the picker), next chapter, translation, Parallel, second translation. The picker takes a typed reference ("rom 8", "Ps 23:4" selects the verse) or a book then a chapter; Escape closes it.
+- Text and margin at 1 : 0.618 when the widget is at least 377 px wide (not in parallel). The margin lists your notes on the verses on screen; click one to edit it. A verse with a note has a small accent dot after its number.
+- Select: click a verse, Shift+click to extend, click it again to clear; or focus the text, ↑/↓ (Shift to extend), Space or Enter, Escape. The bar under the text then offers highlight in accent 1, 2 or 3 (the same again removes it), remove highlight, note, copy, save to My Verses (again removes it), clear. Highlights are a 21% wash.
+- Notes: a sheet over the reader; Ctrl+Enter saves, Escape cancels, saving it empty or Delete removes it.
+- Parallel: rows of two translations, verse by verse; the WEB's Romans 14:24–26 sits beside the KJV's 16:25–27, and the WEB's empty 16:25 row is left out. The margin is hidden in parallel.
+- Ctrl + / Ctrl − step the text through 13, 21 and 34 px; Ctrl 0 goes back to 13 (Vertex's page zoom doesn't take those keys while the reader has focus).
+- Remembers per widget: book, chapter, first verse on screen, translation picked in the toolbar, parallel and its second translation, text size. Changing the translation in the widget's settings wins over the toolbar's.
+- Private windows: reading, copying; no highlights, notes or saving shown or made.
+
+### Checked
+
+508 unit tests (every verse of every translation maps to its own key and back), 14 off-screen e2e tests, lint, typecheck, build. Off-screen at 3×2, 5×3 and 7×6 over the busy wallpaper in Regular and Clear, light and dark: select 3–5 by click and Shift+click, highlight, note in the margin, the keys, the picker both ways, Psalm 23's poetry and title, WEB + KJV in parallel at Romans 14, Ctrl+=, the place after a reload, Open from Verse of the Day and from Search. No console errors. Found and fixed on the way: Shift+click made a text selection instead of extending; the place read "Psalms 23".
+
+### Doesn't match section 1 yet
+
+- Default text size is 13 px; 21 is one Ctrl+= away. In a 5×3 with the margin, 21 px Plex Mono fits about 22 characters a line.
+- Notes that cover verses in two chapters can't be made (a selection is one chapter), as the data model expects.
+- Verse numbers use the widget's accent at small-text contrast, the same as the rest; the brief's "verse numbers in the accent color" is met that way.
+- Performance targets (first paint under 89 / 233 ms, jumps under 34 ms) aren't measured yet: Stage 8.
 
 ## Later stages need from elsewhere
 
