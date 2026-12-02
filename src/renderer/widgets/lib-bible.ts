@@ -1,21 +1,27 @@
 // Shared by the Bible widgets: which translation and look to use, reading chapters, references for the
 // eye and for screen readers, and the slow crossfade. Styles: styles/bible.css and common/scripture.css.
+import { h } from '../common/dom'
 import { vx } from '../common/vx'
 import { bookByOsis } from '@shared/bible/books'
 import { formatReference } from '@shared/bible/reference'
-import { TRANSLATION_IDS, type BibleChapter, type TranslationId } from '@shared/bible/types'
-import { BIBLE_DEFAULTS, type BibleSettings } from '@shared/bible/settings'
+import { isReading, type BibleChapter, type ReadingId } from '@shared/bible/types'
+import { BIBLE_DEFAULTS, readingName, type BibleSettings } from '@shared/bible/settings'
 import { DURATION, SCRIPTURE, WASH } from '@shared/tokens'
 import type { WidgetContext } from './api'
+import { CH_SETTINGS } from './channels'
+import type { Settings } from '@shared/types'
 
 /** Settings › Bible, with this widget's own translation and font on top. */
 export function readingOf(ctx: WidgetContext): BibleSettings {
   const app = { ...BIBLE_DEFAULTS, ...ctx.appSettings().bible }
   const s = ctx.settings as { translation?: string; font?: string }
-  const translation = TRANSLATION_IDS.find((t) => t === s.translation) ?? app.translation
+  const translation = isReading(s.translation) ? s.translation : app.translation
   const font = s.font === 'mono' || s.font === 'serif' ? s.font : app.font
   return { ...app, translation, font }
 }
+
+/** A translation's name and abbreviation (online ones by the names in Settings › Bible). */
+export const nameOf = (ctx: WidgetContext, t: ReadingId): { name: string; short: string } => readingName(t, { ...BIBLE_DEFAULTS, ...ctx.appSettings().bible })
 
 /** The scripture sizes and spacing from the tokens file, as CSS variables on a widget's root. */
 export function scriptureVars(el: HTMLElement): void {
@@ -65,7 +71,7 @@ const cache = new Map<string, Promise<BibleChapter>>()
 /** One chapter of a bundled translation. Gallery previews read it directly (sys isn't there in previews). */
 export function chapterOf(
   ctx: WidgetContext,
-  t: TranslationId,
+  t: ReadingId,
   book: string,
   chapter: number
 ): Promise<BibleChapter> {
@@ -75,7 +81,8 @@ export function chapterOf(
     p = ctx.preview
       ? vx.invoke('bible.chapter', t, book, chapter)
       : ctx.sys<BibleChapter>('bible.chapter', t, book, chapter)
-    p.catch(() => cache.delete(key))
+    // A stand-in for an online translation isn't kept: next time may work.
+    p.then((c) => c.fallback && cache.delete(key), () => cache.delete(key))
     cache.set(key, p)
     while (cache.size > 5) cache.delete(cache.keys().next().value!)
   }
@@ -154,4 +161,52 @@ export function openInReader(span: Span): boolean {
   const r = list.find((x) => x.visible()) ?? list[0]
   r?.open(span)
   return !!r
+}
+
+// ---------------- online translations: attribution and fallback ----------------
+const why = (r: 'key' | 'offline' | 'error') => (r === 'offline' ? 'not connected' : r === 'key' ? 'no key in Settings › Bible' : 'it couldn’t be read')
+
+/**
+ * The translation's abbreviation for a passage. Online: a link to the provider (its terms ask for one with the
+ * text), with the copyright notice as its tooltip. Fallen back: the bundled translation shown, and why.
+ */
+export function transLabel(ctx: WidgetContext, c: BibleChapter): HTMLElement {
+  if (c.fallback) {
+    const wanted = nameOf(ctx, c.fallback.wanted).short
+    const shown = nameOf(ctx, c.translation).short
+    return h('span.bv-trans.bv-fallback', { title: `${wanted} isn’t available (${why(c.fallback.reason)}), so this is the ${shown}.` }, `${shown}*`)
+  }
+  const a = c.attribution
+  if (!a) return h('span.bv-trans', nameOf(ctx, c.translation).short)
+  const link = a.links[0]
+  return h('button.bv-trans.bv-link', { type: 'button', title: `${a.notice}\n\nOpens ${link.label}`, 'aria-label': `${a.short}. Opens ${link.label} in a new tab`, onclick: (e: Event) => (e.stopPropagation(), ctx.open(link.url, true)) }, a.short)
+}
+
+/** A line under online text: the abbreviation, the notice on request, the provider's link; or the fallback note. */
+export function attributionLine(ctx: WidgetContext, c: BibleChapter): HTMLElement | null {
+  if (c.fallback) {
+    const wanted = nameOf(ctx, c.fallback.wanted).short
+    return h('p.bv-attr', `${wanted} isn’t available (${why(c.fallback.reason)}). Showing the ${nameOf(ctx, c.translation).short}.`)
+  }
+  const a = c.attribution
+  if (!a) return null
+  const notice = h('span.bv-notice', { hidden: true }, a.notice)
+  const toggle = h('button.bv-copy', { type: 'button', 'aria-expanded': 'false', title: 'Copyright notice', 'aria-label': `${a.short} copyright notice` }, '©')
+  toggle.addEventListener('click', () => {
+    notice.hidden = !notice.hidden
+    toggle.setAttribute('aria-expanded', String(!notice.hidden))
+  })
+  return h('p.bv-attr', h('span', a.short), ' ', toggle, ...a.links.map((l) => [' · ', h('button.bv-link', { type: 'button', title: `Opens ${l.label}`, onclick: () => ctx.open(l.url, true) }, l.label)]), ' ', notice)
+}
+
+/** Run `fn` when the online translations set up in Settings › Bible change (a key saved or removed). */
+export function onOnlineChange(ctx: WidgetContext, fn: () => void): () => void {
+  let last = JSON.stringify(ctx.appSettings().bible?.online ?? null)
+  return ctx.bus.on<Settings>(CH_SETTINGS, (s) => {
+    const now = JSON.stringify(s?.bible?.online ?? null)
+    if (now === last) return
+    last = now
+    for (const k of [...cache.keys()]) if (/^(esv|api)\./.test(k)) cache.delete(k)
+    fn()
+  })
 }

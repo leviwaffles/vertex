@@ -1,6 +1,6 @@
 // The Passage Reader's place, kept per widget, and moving a chapter back or forward. Pure.
 import { BOOKS, bookByOsis } from './books'
-import { TRANSLATION_IDS, type TranslationId } from './types'
+import { isReading, type ReadingId } from './types'
 
 /** Saved per widget: where you were and how you read. */
 export interface ReaderPos {
@@ -8,14 +8,14 @@ export interface ReaderPos {
   chapter: number
   /** The first verse on screen. */
   top: number
-  t?: TranslationId
-  t2?: TranslationId
+  t?: ReadingId
+  t2?: ReadingId
   par?: boolean
   zoom?: number
 }
 
 export const START: ReaderPos = { book: 'John', chapter: 1, top: 1 }
-const isT = (x: unknown): x is TranslationId => TRANSLATION_IDS.includes(x as TranslationId)
+const isT = isReading
 
 /** A saved position, or the start when it's damaged. */
 export function cleanPos(x: unknown): ReaderPos {

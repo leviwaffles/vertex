@@ -5,15 +5,18 @@ import { h } from '../common/dom'
 import { icons } from '../common/icons'
 import { vx } from '../common/vx'
 import { fillVerses, scriptureClass } from '../common/scripture'
-import { TRANSLATIONS, type BibleVerse } from '@shared/bible/types'
+import { type BibleChapter, type BibleVerse } from '@shared/bible/types'
 import type { BibleUserData, SavedVerse } from '@shared/bible/userdata'
 import { parseVerseKey } from '@shared/bible/userdata'
 import { VOTD_REFS, localDayNumber, savedIndex, votdIndex, votdRef } from '@shared/bible/votd'
 import type { SizeClass, WidgetContext, WidgetHandle } from './api'
 import {
+  nameOf,
+  onOnlineChange,
   chapterOf,
   crossfade,
   fitScale,
+  transLabel,
   onReaders,
   openInReader,
   readerAvailable,
@@ -40,7 +43,8 @@ export function mount(ctx: WidgetContext): WidgetHandle {
   const quote = h('blockquote')
   const box = h('div.bv-box', quote)
   const chip = h('span.bv-ref')
-  const trans = h('span.bv-trans')
+  let trans: HTMLElement = h('span.bv-trans')
+  let shownChapter: BibleChapter | null = null
   const note = h('span.bv-note')
   const live = h('span.sr-only', { 'aria-live': 'polite' })
   const btn = (label: string, icon: string, run: () => void) =>
@@ -105,10 +109,13 @@ export function mount(ctx: WidgetContext): WidgetHandle {
     const full = refText(span)
     chip.textContent = size === 'tiny' || size === 'small' ? refText(span, 'short') : full
     chip.title = full
-    trans.textContent = TRANSLATIONS[b.translation].short
+    // Online: a link to the provider with its notice; fallen back: the bundled one and why.
+    const label = shownChapter ? transLabel(ctx, shownChapter) : h('span.bv-trans', nameOf(ctx, b.translation).short)
+    trans.replaceWith(label)
+    trans = label
     quote.setAttribute(
       'aria-label',
-      `${spokenRef(span.book, span.chapter, span.verse, span.end)}, ${TRANSLATIONS[b.translation].name}`
+      `${spokenRef(span.book, span.chapter, span.verse, span.end)}, ${nameOf(ctx, b.translation).name}`
     )
     note.textContent = s().source === 'saved' && !fromSaved && !ctx.private ? 'No saved verses yet' : ''
     const isSaved = !!savedEntry()
@@ -125,7 +132,7 @@ export function mount(ctx: WidgetContext): WidgetHandle {
         quote.cloneNode(true),
         h(
           'div.bv-foot',
-          h('span.bv-cite', h('span.bv-ref', full), h('span.bv-trans', trans.textContent)),
+          h('span.bv-cite', h('span.bv-ref', full), shownChapter ? transLabel(ctx, shownChapter) : h('span.bv-trans', trans.textContent)),
           acts
         )
       )
@@ -145,6 +152,7 @@ export function mount(ctx: WidgetContext): WidgetHandle {
     const c = await chapterOf(ctx, b.translation, want.book, want.chapter)
     span = want
     verses = c.verses.filter((v) => v.n >= want.verse && v.n <= want.end)
+    shownChapter = c
     shownDay = today()
     ctx.state.ready()
     paint()
@@ -167,7 +175,7 @@ export function mount(ctx: WidgetContext): WidgetHandle {
       .join(' ')
       .replace(/\s+/g, ' ')
       .trim()
-    const ok = await copyText(`${text}\n— ${refText(span)} (${TRANSLATIONS[b.translation].short})`)
+    const ok = await copyText(`${text}\n— ${refText(span)} (${nameOf(ctx, shownChapter?.translation ?? b.translation).short})`)
     live.textContent = ok ? 'Copied' : 'Couldn’t copy'
     copyBtn.innerHTML = ok ? icons.check : icons.copy
     setTimeout(() => (copyBtn.innerHTML = icons.copy), 1500)
@@ -237,6 +245,8 @@ export function mount(ctx: WidgetContext): WidgetHandle {
   // ---- start ----
   ctx.state.loading()
   const off: (() => void)[] = []
+  // A key saved or removed in Settings › Bible: read the text again.
+  off.push(onOnlineChange(ctx, () => void show(false)))
   void (async () => {
     if (!ctx.preview) {
       data = (await ctx.data.get<D>().catch(() => null)) ?? data

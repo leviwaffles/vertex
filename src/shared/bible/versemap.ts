@@ -1,7 +1,7 @@
 // Verse numbering: your highlights and notes are kept by KJV-numbered key ("Rom.16.25"), and every bundled
 // translation numbers verses the same way except one place: the WEB has Romans 16:25–27 as 14:24–26
 // (its 16:25 is empty). These map between a translation's own numbers and the keys. Pure.
-import type { TranslationId } from './types'
+import type { ReadingId } from './types'
 import type { VerseKey } from './userdata'
 
 export interface Loc {
@@ -17,12 +17,12 @@ interface Move {
   to: [number, number]
 }
 
-const MOVES: Partial<Record<TranslationId, Move[]>> = {
+const MOVES: Partial<Record<ReadingId, Move[]>> = {
   web: [{ book: 'Rom', from: [14, 24, 26], to: [16, 25] }]
 }
 
 /** The KJV-numbered place of a translation's verse; null for a slot that only exists because text moved away. */
-export function toKjv(t: TranslationId, book: string, chapter: number, verse: number): Loc | null {
+export function toKjv(t: ReadingId, book: string, chapter: number, verse: number): Loc | null {
   for (const m of MOVES[t] ?? []) {
     if (m.book !== book) continue
     const [c, a, b] = m.from
@@ -34,7 +34,7 @@ export function toKjv(t: TranslationId, book: string, chapter: number, verse: nu
 }
 
 /** Where a KJV-numbered verse is in a translation. */
-export function fromKjv(t: TranslationId, book: string, chapter: number, verse: number): Loc {
+export function fromKjv(t: ReadingId, book: string, chapter: number, verse: number): Loc {
   for (const m of MOVES[t] ?? []) {
     if (m.book !== book) continue
     const [c, a, b] = m.from
@@ -45,7 +45,7 @@ export function fromKjv(t: TranslationId, book: string, chapter: number, verse: 
 }
 
 /** The key highlights and notes are stored under, for a verse as the translation numbers it. */
-export function verseKey(t: TranslationId, book: string, chapter: number, verse: number): VerseKey | null {
+export function verseKey(t: ReadingId, book: string, chapter: number, verse: number): VerseKey | null {
   const k = toKjv(t, book, chapter, verse)
   return k ? `${book}.${k.chapter}.${k.verse}` : null
 }

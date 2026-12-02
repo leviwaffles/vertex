@@ -7,16 +7,18 @@ import { icons } from '../common/icons'
 import { fillVerses, scriptureClass } from '../common/scripture'
 import { formatReference, parseReference, type BibleRef } from '@shared/bible/reference'
 import {
-  TRANSLATIONS,
   type BibleHit,
   type BibleSearchResult,
   type BibleVerse,
-  type TranslationId
-} from '@shared/bible/types'
+  type ReadingId, type BibleChapter } from '@shared/bible/types'
+import { bundledFor } from '@shared/bible/types'
 import type { WidgetContext, WidgetHandle } from './api'
 import { CH_BIBLE_QUERY, type BibleQueryPayload } from './channels'
 import {
+  nameOf,
+  onOnlineChange,
   chapterOf,
+  transLabel,
   openInReader,
   readerAvailable,
   readingOf,
@@ -161,7 +163,7 @@ export function mount(ctx: WidgetContext): WidgetHandle {
   // ---- a passage ----
   /** "Open in Passage Reader", when there's one on the board (verse null: the whole chapter). */
   const openButton = (
-    t: TranslationId,
+    t: ReadingId,
     book: string,
     chapter: number,
     verse: number | null,
@@ -190,9 +192,11 @@ export function mount(ctx: WidgetContext): WidgetHandle {
     const span = ref.spans[0]
     const last = Math.min(span.endChapter, span.chapter + MAX_CHAPTERS - 1)
     const parts: { chapter: number; verses: BibleVerse[] }[] = []
+    let first: BibleChapter | null = null
     try {
       for (let c = span.chapter; c <= last; c++) {
         const ch = await chapterOf(ctx, b.translation, ref.book, c)
+        first ??= ch
         const lo = c === span.chapter ? (span.verse ?? 1) : 1
         const hi = c === span.endChapter && span.endVerse !== null ? span.endVerse : Infinity
         parts.push({
@@ -246,7 +250,7 @@ export function mount(ctx: WidgetContext): WidgetHandle {
     panel.setAttribute('role', 'region')
     panel.setAttribute(
       'aria-label',
-      `${spokenRef(ref.book, span.chapter, target ?? span.verse, target ?? span.endVerse)}, ${TRANSLATIONS[b.translation].name}`
+      `${spokenRef(ref.book, span.chapter, target ?? span.verse, target ?? span.endVerse)}, ${nameOf(ctx, b.translation).name}`
     )
     panel.replaceChildren(
       h(
@@ -255,7 +259,7 @@ export function mount(ctx: WidgetContext): WidgetHandle {
           'div.bs-head',
           back,
           h('span.bv-ref.grow', label),
-          h('span.bv-trans', TRANSLATIONS[b.translation].short),
+          first ? transLabel(ctx, first) : h('span.bv-trans', nameOf(ctx, b.translation).short),
           openButton(
             b.translation,
             ref.book,
@@ -330,7 +334,7 @@ export function mount(ctx: WidgetContext): WidgetHandle {
     const t = readingOf(ctx).translation
     let r: BibleSearchResult
     try {
-      r = await ctx.sys<BibleSearchResult>('bible.search', t, text, offset)
+      r = await ctx.sys<BibleSearchResult>('bible.search', bundledFor(t), text, offset)
     } catch {
       if (my === seq) panel.replaceChildren(status('The search didn’t work. Try again.'))
       return showPanel()
@@ -418,11 +422,13 @@ export function mount(ctx: WidgetContext): WidgetHandle {
 
   // ---- start ----
   const off: (() => void)[] = []
+  // A key saved or removed in Settings › Bible: read the text again.
+  off.push(onOnlineChange(ctx, () => run(true)))
   if (ctx.preview) {
     input.value = 'John 3:16'
     run(true)
   } else {
-    void ctx.sys('bible.warm', readingOf(ctx).translation).catch(() => {})
+    void ctx.sys('bible.warm', bundledFor(readingOf(ctx).translation)).catch(() => {})
     off.push(
       ctx.bus.on<BibleQueryPayload>(CH_BIBLE_QUERY, (p) => {
         if (!p || p.at <= takenQuery || Date.now() - p.at > QUERY_FRESH) return
@@ -438,7 +444,7 @@ export function mount(ctx: WidgetContext): WidgetHandle {
 
   return {
     update: () => {
-      void ctx.sys('bible.warm', readingOf(ctx).translation).catch(() => {})
+      void ctx.sys('bible.warm', bundledFor(readingOf(ctx).translation)).catch(() => {})
       run(true)
     },
     resize,

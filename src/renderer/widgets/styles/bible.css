@@ -512,3 +512,13 @@ button.myv-open:focus-visible { outline: 2px solid var(--w-accent); outline-offs
 .myv .pl-tiny { flex-direction: row; align-items: center; gap: var(--g-space-s, 8px); }
 .mv-acts { gap: 4px; }
 .mv-acts .wk-btn { height: 26px; padding: 0 8px; font-size: 12px; }
+
+/* ---------- online translations ---------- */
+button.bv-trans, .bv-attr button { border: 0; background: transparent; font: inherit; color: inherit; padding: 0; cursor: pointer; }
+.bv-link { text-decoration: underline dotted; text-underline-offset: 3px; }
+.bv-link:focus-visible, .bv-copy:focus-visible { outline: 2px solid var(--w-accent); outline-offset: 1px; border-radius: 3px; }
+.bv-fallback { cursor: help; }
+.bv-attr { margin: 0; font-size: 11px; color: var(--text-2); flex: none; }
+.bv-notice { display: block; margin-top: 2px; }
+.bv-notice[hidden] { display: none; }
+.rd-attr { flex: none; display: flex; flex-direction: column; gap: 2px; } .rd-attr:empty { display: none; }

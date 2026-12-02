@@ -1,6 +1,6 @@
 // The typed IPC contract between main and every trusted surface.
 // Each method lists which senders may call it; main rejects everything else.
-import type { BibleChapter, BibleInfo, TranslationId } from './bible/types'
+import type { BibleChapter, BibleInfo, OnlineId, ReadingId } from './bible/types'
 import type { BibleCounts, BibleKind } from './bible/userdata'
 import type {
   AiCapture,
@@ -276,13 +276,18 @@ export interface Api {
   'geo.search': [[query: string], GeoPlace[]]
   // Bible: texts and settings page; your own data (null / refused in private windows)
   'bible.info': [[], BibleInfo]
-  'bible.chapter': [[translation: TranslationId, book: string, chapter: number], BibleChapter]
+  'bible.chapter': [[translation: ReadingId, book: string, chapter: number], BibleChapter]
   'bible.counts': [[], BibleCounts | null]
   'bible.export': [[], boolean]
   'bible.importPick': [[], { token: string; counts: BibleCounts; skipped: number } | null]
   'bible.importApply': [[token: string, how: 'merge' | 'replace'], string]
   'bible.leaving': [[instanceIds: string[]], string]
   'bible.dropWith': [[instanceIds: string[]], void]
+  'bible.onlineStatus': [[], { esv: boolean; api: boolean; encryption: boolean; apiCopyright: string }]
+  'bible.keySave': [[provider: OnlineId, key: string], { ok: boolean; message: string }]
+  'bible.keyRemove': [[provider: OnlineId], void]
+  'bible.apiBibles': [[], { id: string; short: string; name: string }[]]
+  'bible.apiPick': [[id: string | null], void]
   'reading.list': [[], ReadingItem[]]
   'reading.add': [[url: string, title: string], ReadingItem | null]
   'reading.remove': [[id: string], void]
@@ -537,6 +542,11 @@ export const PERMISSIONS: Record<ApiMethod, SenderKind[]> = {
   'bible.importApply': ['settings'],
   'bible.leaving': ['newtab'],
   'bible.dropWith': ['newtab'],
+  'bible.onlineStatus': ['settings'],
+  'bible.keySave': ['settings'],
+  'bible.keyRemove': ['settings'],
+  'bible.apiBibles': ['settings'],
+  'bible.apiPick': ['settings'],
   'reading.list': ['newtab'],
   'reading.add': ['newtab'],
   'reading.remove': ['newtab'],

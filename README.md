@@ -248,7 +248,7 @@ build/           icon.ico, installer.nsh
 tests/           unit (Vitest), e2e (Playwright, off-screen)
 ```
 
-Data lives in `%APPDATA%\Vertex`: `settings.json`, `bookmarks.json`, `session.json`, `downloads.json`, `history.sqlite`, `logins.json` (encrypted), `ai-key.bin` (encrypted), `threat-lists.json`, `Extensions/` and `extensions.json` (approved access), `backgrounds/`, `boards.json`, `widget-data/`, `bible-user.json` (your Bible data) and `bible-index.sqlite`, `widget-secrets.json` (encrypted), `widget-permissions.json`.
+Data lives in `%APPDATA%\Vertex`: `settings.json`, `bookmarks.json`, `session.json`, `downloads.json`, `history.sqlite`, `logins.json` (encrypted), `ai-key.bin` (encrypted), `threat-lists.json`, `Extensions/` and `extensions.json` (approved access), `backgrounds/`, `boards.json`, `widget-data/`, `bible-user.json` (your Bible data), `bible-index.sqlite`, `bible-keys.bin` (online translation keys, encrypted) and `bible-online/` (online text kept within each provider's terms), `widget-secrets.json` (encrypted), `widget-permissions.json`.
 
 ### Adding things
 

@@ -355,7 +355,8 @@ test('your Bible data: edits, Settings › Bible, export, import, backups, remov
   await nt.evaluate(() => window.vertex!.invoke('action.run', 'tab.new'))
   let second: Page | undefined
   await expect.poll(() => !!(second = app.windows().find((w) => w.url().startsWith('vertex://newtab') && w !== nt))).toBe(true)
-  await second!.evaluate(() => window.vertex!.invoke('tab.open', 'vertex://settings/#bible'))
+  // The tab navigates away while the call returns.
+  await second!.evaluate(() => window.vertex!.invoke('tab.open', 'vertex://settings/#bible')).catch(() => {})
   let st: Page | undefined
   await expect.poll(() => !!(st = app.windows().find((w) => w.url().startsWith('vertex://settings')))).toBe(true)
   const errors: string[] = []
