@@ -10,6 +10,9 @@ import type { ResolvedTheme } from '@shared/theme'
 import type { BookmarkNode, DownloadItemState, Suggestion, TabGroup, TabState, ToolbarButton, WindowState } from '@shared/types'
 import type { MenuItem, Rect, UpdateStatus } from '@shared/ipc'
 
+/** Clears the workspace slide-in class. */
+let wsInTimer: ReturnType<typeof setTimeout> | undefined
+
 /** Version of a downloaded update, waiting for a restart. */
 let updateReady: string | null = null
 
@@ -1020,6 +1023,16 @@ async function main(): Promise<void> {
     const wsChanged = ws !== st.workspaceId
     win = w as WinState
     if (wsChanged) {
+      // The tabs of the new workspace slide in from the side you're heading to.
+      const order = st.settings.workspaces.map((x) => x.id)
+      const dir = order.indexOf(ws) >= order.indexOf(st.workspaceId ?? '') ? 1 : -1
+      const root = document.documentElement
+      root.style.setProperty('--ws-dir', String(dir))
+      root.classList.remove('ws-in')
+      void root.offsetWidth
+      root.classList.add('ws-in')
+      clearTimeout(wsInTimer)
+      wsInTimer = setTimeout(() => root.classList.remove('ws-in'), 600)
       st.workspaceId = ws
       // re-resolve theme for the workspace palette
       void import('../common/theme').then(({ applyTheme }) => {

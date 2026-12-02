@@ -304,3 +304,10 @@ Your choice: every width and height is a Fibonacci number of cells (not only the
 - **Checks:** 300 unit tests (12 new, including 200 random boards converted without overlaps), 12 end-to-end tests, the app check (`fib.cjs`, 12/12: conversion, centering, resize, keyboard, drag to the middle, Size menu, old layout back), every widget at minimum, default and large sizes in 3 palettes, light and dark (no problems left). Stage suites pass; two needed test waits (a widget partly off screen, and a width animation still running), and Weather in board-s7 fails because open-meteo.com can't be reached from this PC right now.
 - **Not done:** freeform boards are unchanged (sizes in pixels). Ambient's brown noise could exceed full scale; it's clamped now (it made a unit test fail at random).
 
+
+## Smooth workspace switching — done (2026-12-01)
+
+- Switching workspace (Ctrl+Alt+number, the menu, the sidebar, the command palette, the Workspaces widget) no longer jumps: the page you were on is captured, shown on top, and glides out toward the workspace you're going to while it fades (300 ms), with the new workspace already underneath. The tab strip slides in from the same side and the colors crossfade as before.
+- It's a small transparent view per window (`src/main/wsfx.ts`): plain HTML, no Vertex APIs, sandboxed, can't navigate. Back-to-back switches run in order and land on the last one.
+- Switches at once (as before) with reduced motion, in full screen or split view, when the page is asleep, or when the page can't be captured within 160 ms. Switching because you picked a tab from another workspace (tab search, Open tabs widget, media controls) isn't animated.
+- Checks: `wsfx.cjs` (switch, frames, rapid switching, reduced motion), a new end-to-end test, 300 unit tests, 13 end-to-end tests.

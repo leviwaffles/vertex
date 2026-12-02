@@ -102,7 +102,7 @@ export function runAction(win: BrowserWin | null, id: string, arg?: string, tabI
   }
   if (id.startsWith('workspace.goto')) {
     const ws = s.workspaces[Number(id.slice(14)) - 1]
-    if (ws) w!.switchWorkspace(ws.id)
+    if (ws) w!.switchWorkspaceAnimated(ws.id)
     return
   }
   switch (id) {
@@ -192,7 +192,7 @@ export function runAction(win: BrowserWin | null, id: string, arg?: string, tabI
       w?.win.close()
       break
     case 'workspace.switch':
-      if (arg) w!.switchWorkspace(arg)
+      if (arg) w!.switchWorkspaceAnimated(arg)
       break
     case 'nav.back':
       if (tab?.wc?.navigationHistory.canGoBack()) tab.wc.navigationHistory.goBack()
