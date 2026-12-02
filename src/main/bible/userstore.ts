@@ -20,9 +20,10 @@ import {
   type BibleKind,
   type BibleUserData
 } from '@shared/bible/userdata'
-import { TRANSLATION_IDS } from '@shared/bible/types'
+import { isReading } from '@shared/bible/types'
 import { widgetDef } from '@shared/widgets/catalog'
 import { broadcast, handle, v } from '../ipc'
+import { initOnlineIpc } from './online'
 import { dataPath, readJson, writeFileAtomic } from '../store'
 import { boardsDoc, findInstance, onBoardsChanged } from '../widgets/boards'
 import { BrowserWin } from '../window'
@@ -202,7 +203,8 @@ export function initBibleIpc(isPrivate: (wc: WebContents) => boolean): void {
     if (isPrivate(wc)) throw new Error('Not in a private window')
   }
   handle('bible.info', () => bibleInfo())
-  handle('bible.chapter', (_c, t, book, chapter) => bibleChapter(v.oneOf(t, TRANSLATION_IDS), v.str(book, 8), v.int(chapter)))
+  initOnlineIpc()
+  handle('bible.chapter', (_c, t, book, chapter) => bibleChapter(isReading(t) ? t : 'bsb', v.str(book, 8), v.int(chapter)))
   handle('bible.counts', (c) => (isPrivate(c.sender) ? null : countUserData(load())))
   handle('bible.export', (c) => (open(c.sender), exportFile(c.sender)))
   handle('bible.importPick', (c) => (open(c.sender), importPick(c.sender)))

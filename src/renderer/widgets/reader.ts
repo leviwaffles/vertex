@@ -11,17 +11,20 @@ import { BOOKS, bookByOsis } from '@shared/bible/books'
 import { START, cleanPos, stepChapter, type ReaderPos } from '@shared/bible/position'
 import { formatReference, parseReference } from '@shared/bible/reference'
 import {
-  TRANSLATIONS,
   TRANSLATION_IDS,
   type BibleChapter,
   type BibleVerse,
-  type TranslationId
+  type ReadingId
 } from '@shared/bible/types'
 import { parseVerseKey, type BibleNote, type BibleUserData, type SavedVerse } from '@shared/bible/userdata'
 import { fromKjv, toKjv, verseKey } from '@shared/bible/versemap'
 import { SCRIPTURE } from '@shared/tokens'
+import { BIBLE_DEFAULTS, onlineReady } from '@shared/bible/settings'
 import type { WidgetContext, WidgetHandle } from './api'
 import {
+  nameOf,
+  onOnlineChange,
+  attributionLine,
   chapterOf,
   readingOf,
   refText,
@@ -61,12 +64,10 @@ export function mount(ctx: WidgetContext): WidgetHandle {
   const tSel = h(
     'select.rd-sel',
     { 'aria-label': 'Translation', title: 'Translation' },
-    ...TRANSLATION_IDS.map((t) => h('option', { value: t }, TRANSLATIONS[t].short))
   ) as HTMLSelectElement
   const t2Sel = h(
     'select.rd-sel',
     { 'aria-label': 'Second translation', title: 'Second translation' },
-    ...TRANSLATION_IDS.map((t) => h('option', { value: t }, TRANSLATIONS[t].short))
   ) as HTMLSelectElement
   const parBtn = btn('Parallel: two translations side by side', icons.columns, () => void toggleParallel())
   const bar = h('div.rd-bar', prevBtn, place, nextBtn, h('span.grow'), tSel, parBtn, t2Sel)
@@ -107,7 +108,9 @@ export function mount(ctx: WidgetContext): WidgetHandle {
 
   const sheet = h('div.rd-sheet', { role: 'dialog', hidden: true })
   const live = h('span.sr-only', { 'aria-live': 'polite' })
-  const root = h('div.reader', bar, body, acts, sheet, live)
+  // Online translations: their notice and link; or why the bundled one is shown.
+  const attr = h('div.rd-attr')
+  const root = h('div.reader', bar, body, attr, acts, sheet, live)
   scriptureVars(root)
   ctx.el.append(root)
 
@@ -116,6 +119,8 @@ export function mount(ctx: WidgetContext): WidgetHandle {
   let chap: BibleChapter | null = null
   /** Parallel: the second translation's verse for each row. */
   let other = new Map<number, BibleVerse>()
+  /** Parallel: the second translation's chapter, for its attribution. */
+  let otherChap: BibleChapter | null = null
   let drawn: Drawn | null = null
   let user: BibleUserData | null = null
   let sel: { a: number; b: number } | null = null
@@ -125,9 +130,16 @@ export function mount(ctx: WidgetContext): WidgetHandle {
   let io: IntersectionObserver | null = null
   let seq = 0
 
-  const tA = (): TranslationId => pos.t ?? readingOf(ctx).translation
-  const tB = (): TranslationId =>
-    pos.t2 && pos.t2 !== tA() ? pos.t2 : TRANSLATION_IDS.find((t) => t !== tA())!
+  /** The translations to choose from: the bundled ones and the online ones set up in Settings › Bible. */
+  const choices = (): ReadingId[] => [...TRANSLATION_IDS, ...onlineReady({ ...BIBLE_DEFAULTS, ...ctx.appSettings().bible })]
+  const tA = (): ReadingId => pos.t ?? readingOf(ctx).translation
+  const tB = (): ReadingId => (pos.t2 && pos.t2 !== tA() ? pos.t2 : choices().find((t) => t !== tA())!)
+  const fillChoices = (sel: HTMLSelectElement, value: ReadingId) => {
+    const list = choices()
+    if (!list.includes(value)) list.push(value)
+    sel.replaceChildren(...list.map((t) => h('option', { value: t }, nameOf(ctx, t).short)))
+    sel.value = value
+  }
   const look = () => ({ ...readingOf(ctx), translation: tA() })
   const keyOf = (n: number) => verseKey(tA(), pos.book, pos.chapter, n)
   const numbers = () => (drawn ? [...drawn.spans.keys()] : [])
@@ -141,6 +153,7 @@ export function mount(ctx: WidgetContext): WidgetHandle {
     try {
       const c = await chapterOf(ctx, t, pos.book, pos.chapter)
       const o = new Map<number, BibleVerse>()
+      let oc: BibleChapter | null = null
       if (pos.par) {
         // Usually the same chapter; the WEB's Romans doxology sits in another one.
         const want = new Map<number, { chapter: number; verse: number }>()
@@ -151,6 +164,7 @@ export function mount(ctx: WidgetContext): WidgetHandle {
         const chapters = new Map<number, BibleChapter>()
         for (const ch of new Set([...want.values()].map((x) => x.chapter)))
           chapters.set(ch, await chapterOf(ctx, tB(), pos.book, ch))
+        oc = chapters.values().next().value ?? null
         for (const [n, at] of want) {
           const v = chapters.get(at.chapter)?.verses[at.verse - 1]
           if (v) o.set(n, v)
@@ -159,6 +173,7 @@ export function mount(ctx: WidgetContext): WidgetHandle {
       if (my !== seq) return
       chap = c
       other = o
+      otherChap = oc
       ctx.state.ready()
       draw(keepTop ? pos.top : 1)
     } catch {
@@ -173,6 +188,7 @@ export function mount(ctx: WidgetContext): WidgetHandle {
     text.className = `rd-text ${scriptureClass(b)}`
     text.style.fontSize = `${ZOOM[pos.zoom ?? 0]}px`
     text.replaceChildren(drawn.el)
+    attr.replaceChildren(...[attributionLine(ctx, chap), pos.par && otherChap ? attributionLine(ctx, otherChap) : null].filter((x): x is HTMLElement => !!x))
     root.classList.toggle('par', !!pos.par)
     place.textContent = formatReference({
       book: pos.book,
@@ -181,10 +197,10 @@ export function mount(ctx: WidgetContext): WidgetHandle {
     place.setAttribute('aria-label', `${spokenRef(pos.book, pos.chapter, null)}. Choose another passage`)
     text.setAttribute(
       'aria-label',
-      `${spokenRef(pos.book, pos.chapter, null)}, ${TRANSLATIONS[tA()].name}${pos.par ? ` and ${TRANSLATIONS[tB()].name}` : ''}`
+      `${spokenRef(pos.book, pos.chapter, null)}, ${nameOf(ctx, tA()).name}${pos.par ? ` and ${nameOf(ctx, tB()).name}` : ''}`
     )
-    tSel.value = tA()
-    t2Sel.value = tB()
+    fillChoices(tSel, tA())
+    fillChoices(t2Sel, tB())
     t2Sel.hidden = !pos.par
     parBtn.setAttribute('aria-pressed', String(!!pos.par))
     prevBtn.disabled = !stepChapter(pos.book, pos.chapter, -1)
@@ -384,7 +400,7 @@ export function mount(ctx: WidgetContext): WidgetHandle {
     if (!sel || !chap) return
     const words = chap.verses.filter((v) => v.n >= sel!.a && v.n <= sel!.b && v.text).map((v) => v.text)
     const label = refText({ book: pos.book, chapter: pos.chapter, verse: sel.a, end: sel.b })
-    const ok = await copyText(`${words.join(' ')}\n— ${label} (${TRANSLATIONS[tA()].short})`)
+    const ok = await copyText(`${words.join(' ')}\n— ${label} (${nameOf(ctx, tA()).short})`)
     live.textContent = ok ? 'Copied' : 'Couldn’t copy'
   }
 
@@ -590,12 +606,12 @@ export function mount(ctx: WidgetContext): WidgetHandle {
   }
 
   tSel.addEventListener('change', () => {
-    pos = { ...pos, t: tSel.value as TranslationId }
+    pos = { ...pos, t: tSel.value as ReadingId }
     save()
     void load(true)
   })
   t2Sel.addEventListener('change', () => {
-    pos = { ...pos, t2: t2Sel.value as TranslationId }
+    pos = { ...pos, t2: t2Sel.value as ReadingId }
     save()
     void load(true)
   })
@@ -675,6 +691,8 @@ export function mount(ctx: WidgetContext): WidgetHandle {
   // ---- start ----
   let lastSetting = (ctx.settings as { translation?: string }).translation
   const off: (() => void)[] = []
+  // A key saved or removed in Settings › Bible: read the text again.
+  off.push(onOnlineChange(ctx, () => void load(true)))
   const loadUser = async () => {
     if (!editable()) return
     user = await ctx.sys<BibleUserData>('bible.data')

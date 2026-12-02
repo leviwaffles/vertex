@@ -7,14 +7,18 @@ import { icons } from '../common/icons'
 import { vx } from '../common/vx'
 import { scriptureClass } from '../common/scripture'
 import { parseReference } from '@shared/bible/reference'
-import { TRANSLATIONS, type TranslationId } from '@shared/bible/types'
+import { TRANSLATION_IDS, type ReadingId, type BibleChapter } from '@shared/bible/types'
+import { BIBLE_DEFAULTS, onlineReady } from '@shared/bible/settings'
 import { localDay, parseVerseKey, type BibleUserData, type MemoryVerse } from '@shared/bible/userdata'
 import { blank, byDue, daysUntil, fillIn, review } from '@shared/bible/memorize'
 import { fromKjv, toKjv } from '@shared/bible/versemap'
 import { DURATION, SPRING } from '@shared/tokens'
 import type { SizeClass, WidgetContext, WidgetHandle } from './api'
 import {
+  nameOf,
+  onOnlineChange,
   chapterOf,
+  transLabel,
   readingOf,
   reducedMotion,
   refText,
@@ -46,6 +50,7 @@ export function mount(ctx: WidgetContext): WidgetHandle {
   let flipped = false
   let shown: MemoryVerse | null = null
   let text = ''
+  let shownChapter: BibleChapter | null = null
   let revealAll = false
   const editable = () => !ctx.private && !ctx.preview
   const today = () => localDay(Date.now())
@@ -57,6 +62,7 @@ export function mount(ctx: WidgetContext): WidgetHandle {
     const a = fromKjv(m.translation, s.book, s.chapter, s.verse)
     const z = fromKjv(m.translation, s.book, s.chapter, s.end)
     const c = await chapterOf(ctx, m.translation, s.book, a.chapter)
+    shownChapter = c
     return c.verses
       .filter((v) => v.n >= a.verse && v.n <= (z.chapter === a.chapter ? z.verse : a.verse) && v.text)
       .map((v) => v.text)
@@ -84,7 +90,7 @@ export function mount(ctx: WidgetContext): WidgetHandle {
           label: 'Translation',
           type: 'select',
           value: t,
-          options: Object.entries(TRANSLATIONS).map(([id, x]) => ({ value: id, label: x.name }))
+          options: [...TRANSLATION_IDS, ...onlineReady({ ...BIBLE_DEFAULTS, ...ctx.appSettings().bible })].map((id) => ({ value: id, label: nameOf(ctx, id).name }))
         }
       ],
       { ok: 'Add' }
@@ -103,7 +109,7 @@ export function mount(ctx: WidgetContext): WidgetHandle {
       live.textContent = 'That isn’t one verse, or up to 5 verses of one chapter.'
       return
     }
-    const tr = r.t as TranslationId
+    const tr = r.t as ReadingId
     const a = toKjv(tr, ref.book, s.chapter, s.verse)
     const z = toKjv(tr, ref.book, s.chapter, s.endVerse ?? s.verse)
     if (!a) return
@@ -200,7 +206,7 @@ export function mount(ctx: WidgetContext): WidgetHandle {
       h(
         'div.mv-backhead',
         h('span.bv-ref', refText(s, 'short')),
-        h('span.bv-trans', TRANSLATIONS[m.translation].short)
+        shownChapter ? transLabel(ctx, shownChapter) : h('span.bv-trans', nameOf(ctx, m.translation).short)
       ),
       backText(m),
       h(
@@ -401,6 +407,8 @@ export function mount(ctx: WidgetContext): WidgetHandle {
   }
 
   const off: (() => void)[] = []
+  // A key saved or removed in Settings › Bible: read the text again.
+  off.push(onOnlineChange(ctx, () => void draw(true)))
   ctx.state.loading()
   void reload().then(
     () => draw(),

@@ -12,7 +12,7 @@ Read this first when resuming. The request is `BIBLE-WIDGETS.md`; the platform i
 | 4 Passage Reader | done |
 | 5 Reading Plan | done |
 | 6 Memory Verse, Prayer List, My Verses | done |
-| 7 Online translations | not started |
+| 7 Online translations | done |
 | 8 Glass, accessibility, polish | not started |
 
 ## Stage 1: what exists
@@ -262,6 +262,56 @@ Main merged first (Vertex 0.2.3).
 - The card turn is a CSS transition with an overshooting curve, not a real spring simulation.
 - At 3×2 a long memory verse needs scrolling inside the card.
 - My Verses has no text search (the brief asks for tag, book and color only).
+
+## Stage 7: what exists
+
+| What | Where |
+| --- | --- |
+| Turning the ESV's text and API.Bible's JSON into chapters (verses, paragraphs, poetry lines, headings, psalm titles, words of Jesus), USFM book codes, the notices, the ESV storage limit | `src/shared/bible/online.ts` |
+| Keys (encrypted with Windows), requests, the cache, FUMS, Settings' IPC | `src/main/bible/online.ts` |
+| Chapters: bundled, or online with a fallback to the bundled translation | `bibleChapter()` in `src/main/bible/service.ts` |
+| Online ids `esv` and `api`, `ReadingId`, `Attribution`, `fallback` on a chapter | `src/shared/bible/types.ts` |
+| `settings.bible.online` (which are set up; never the keys), names | `src/shared/bible/settings.ts` |
+| Settings › Bible › Online translations | `src/renderer/pages/settings/bible.ts` |
+| The attribution line and label in widgets; reloading when a key is saved or removed | `attributionLine`, `transLabel`, `onOnlineChange` in `lib-bible.ts` |
+| Tests | `tests/unit/bible-online.test.ts`, `tests/e2e/bible-online.spec.ts` (a local stand-in for the three services, placeholder text only) |
+
+### What the providers' terms require, and how Vertex does it
+
+I read the ESV API's documentation and conditions (api.esv.org) and API.Bible's documentation and terms (docs.api.bible, api.bible/terms-and-conditions) on 2026-12-02.
+
+- **ESV** (`GET https://api.esv.org/v3/passage/text/`, `Authorization: Token …`):
+  - No more than 500 verses or half of any book stored: Vertex keeps chapters least-recently-shown first within 500 verses and under half of each book, and never stores a chapter that is half its book or more (one- and two-chapter books are fetched each time).
+  - "ESV" with each quotation, the copyright notice, a link to www.esv.org on each page: every ESV passage shows "ESV · © · esv.org" (the © opens the notice); the full notice is in Settings › Bible › Copyright notices.
+  - At most 60 requests a minute: Vertex allows itself 34.
+  - Non-commercial use, no changes to the words: the words are shown as sent (headings and footnotes left out, which the terms allow).
+- **API.Bible** (`GET https://rest.api.bible/v1/bibles/{id}/chapters/{BOOK.n}?content-type=json`, `api-key: …`):
+  - Content no more than 30 days old: older copies are fetched again, deleted at start, and not shown offline.
+  - Removed when access ends: removing the key (or choosing another translation) deletes everything read with it.
+  - The Bible's copyright, and a visible link to api.bible on the free plan: every passage shows "NLT · © · api.bible" with the notice from the Bible's own metadata.
+  - **FUMS**: their terms ask apps to report each passage read. Vertex calls `https://fums.api.bible/f3?t=<token>&dId=<random id for this computer>&sId=<random id for this run>` after each chapter it fetches, with no user id. Settings says so. This is the only request Vertex makes that isn't for text you asked for.
+- **NLT**: API.Bible lists it, under a licence from Tyndale; whether your key can read it depends on your API.Bible plan (up to 3 copyrighted Bibles on the free plan, non-commercial). Not checked with a real key.
+
+### How it works
+
+- Nothing is requested before a key is saved (the e2e test checks the stand-in saw no request).
+- Saving a key checks it with one small request (ESV: John 1:1; API.Bible: the list of Bibles), then keeps it in `bible-keys.bin`, encrypted with your Windows account. `settings.json` only says that an ESV key exists and which API.Bible translation you chose.
+- API.Bible: after the key, choose one of the English translations your key can read; it appears as its own abbreviation (such as NLT) in every translation list, as "api".
+- Widgets and Settings › Bible list the online translations once they're set up; widget settings offer "ESV (online, with your key)" and "Your API.Bible translation (online)".
+- Without a key or a connection: the default bundled translation, with a note ("ESV isn't available (not connected). Showing the BSB."), or an asterisk with that note as a tooltip in small widgets. What's stored still shows offline.
+- Search always uses a bundled translation (online translations aren't indexed).
+- Requests go through the widget network transport (checked addresses, no cookies, no proxy, a timeout and a size cap), only to the three hosts.
+
+### Checked
+
+548 unit tests (the parsers with placeholder replies shaped like the documented ones, the storage limit, settings), 21 off-screen e2e tests. The online test: a wrong key refused, keys saved, the key not in settings.json or readable in its file, both translations in readers with their notices, FUMS called with the token, the ESV cache file written, offline (stored chapter still shown, a new one falls back with the note), removing the ESV key deletes its cache. **Not checked against the real services** (no keys here).
+
+### Doesn't match section 1 yet
+
+- Not tried with real keys or real replies: the ESV's text layout (paragraphs and poetry) and API.Bible's JSON for a whole chapter follow their documentation's examples; small differences may need fixing on first real use.
+- API.Bible's documentation names the FUMS token `fumsToken` on one page and lists `fums` / `fumsId` on another; Vertex sends whichever is there.
+- One API.Bible translation at a time.
+- Several ESV widgets on one page could together show more than 500 verses in theory (each shows a chapter at most).
 
 ## Later stages need from elsewhere
 

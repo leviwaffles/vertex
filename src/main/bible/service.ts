@@ -4,7 +4,10 @@
 import { app } from 'electron'
 import path from 'node:path'
 import type { Worker } from 'node:worker_threads'
-import { DEFAULT_TRANSLATION, TRANSLATIONS, TRANSLATION_IDS, type BibleChapter, type BibleInfo, type BibleSearchResult, type TranslationId } from '@shared/bible/types'
+import { DEFAULT_TRANSLATION, TRANSLATIONS, TRANSLATION_IDS, bundledFor, isOnline, type BibleChapter, type BibleInfo, type BibleSearchResult, type ReadingId, type TranslationId } from '@shared/bible/types'
+import { onlineReady, readingName } from '@shared/bible/settings'
+import { settings } from '../settings'
+import { OnlineError, onlineChapter } from './online'
 import { dataPath } from '../store'
 import { readChapter, readIndex } from './text'
 import type { SearchRequest, WorkerReply } from './worker'
@@ -14,11 +17,25 @@ import createWorker from './worker?nodeWorker'
 const bibleDir = () => path.join(app.getAppPath(), 'resources', 'bible')
 const IDLE = 5 * 60_000
 
-export const bibleChapter = (t: TranslationId, book: string, chapter: number): Promise<BibleChapter> => readChapter(bibleDir(), t, book, chapter)
+/** A chapter: bundled, or online with your key. When an online one can't be read, the default bundled translation, saying why. */
+export async function bibleChapter(t: ReadingId, book: string, chapter: number): Promise<BibleChapter> {
+  if (!isOnline(t)) return readChapter(bibleDir(), t, book, chapter)
+  try {
+    return await onlineChapter(t, book, chapter)
+  } catch (e) {
+    if (!(e instanceof OnlineError)) throw e
+    const c = await readChapter(bibleDir(), bundledFor(settings.value.bible.translation), book, chapter)
+    return { ...c, fallback: { wanted: t, reason: e.reason } }
+  }
+}
 
 export async function bibleInfo(): Promise<BibleInfo> {
   const index = await readIndex(bibleDir())
-  return { translations: TRANSLATION_IDS.map((id) => ({ id, ...TRANSLATIONS[id], verses: index.translations[id].verses, redLetter: index.translations[id].redLetter })) }
+  const b = settings.value.bible
+  return {
+    translations: TRANSLATION_IDS.map((id) => ({ id, ...TRANSLATIONS[id], verses: index.translations[id].verses, redLetter: index.translations[id].redLetter })),
+    online: onlineReady(b).map((id) => ({ id, ...readingName(id, b) }))
+  }
 }
 
 let worker: Worker | null = null

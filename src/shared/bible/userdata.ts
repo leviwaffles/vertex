@@ -3,7 +3,7 @@
 // removing a widget. Everything read from disk, a widget or an imported file goes through the cleaners
 // here. Pure; the store is src/main/bible/userstore.ts.
 import { bookByOsis } from './books'
-import { TRANSLATION_IDS, type TranslationId } from './types'
+import { isReading, type ReadingId } from './types'
 
 export type Accent = 1 | 2 | 3
 
@@ -33,7 +33,7 @@ export interface BibleNote extends Item, AtVerse {
 }
 
 export interface SavedVerse extends Item, AtVerse {
-  translation: TranslationId
+  translation: ReadingId
   tags: string[]
   accent?: Accent
 }
@@ -62,7 +62,7 @@ export interface PlanProgress extends Item {
 }
 
 export interface MemoryVerse extends Item, AtVerse {
-  translation: TranslationId
+  translation: ReadingId
   /** Position on the review intervals, 0 to 9. */
   step: number
   /** Next review, "2026-12-01". */
@@ -153,7 +153,7 @@ export function localDay(ms: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-const translationOf = (x: unknown): TranslationId => TRANSLATION_IDS.find((t) => t === x) ?? 'bsb'
+const translationOf = (x: unknown): ReadingId => (isReading(x) ? x : 'bsb')
 
 function atVerse(x: Rec): AtVerse | null {
   const ref = cleanVerseKey(x.ref)

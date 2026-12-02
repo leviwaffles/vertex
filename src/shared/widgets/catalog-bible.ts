@@ -14,7 +14,9 @@ const READING: Field[] = [
     default: 'default',
     options: [
       { value: 'default', label: 'As in Settings › Bible' },
-      ...TRANSLATION_IDS.map((t) => ({ value: t, label: TRANSLATIONS[t].name }))
+      ...TRANSLATION_IDS.map((t) => ({ value: t, label: TRANSLATIONS[t].name })),
+      { value: 'esv', label: 'ESV (online, with your key)' },
+      { value: 'api', label: 'Your API.Bible translation (online)' }
     ]
   },
   {

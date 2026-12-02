@@ -221,7 +221,12 @@ describe('Bible settings', () => {
   it('load from any settings file', () => {
     expect(normalizeSettings({}).bible).toEqual(BIBLE_DEFAULTS)
     expect(normalizeSettings({ bible: { translation: 'niv', font: 'comic', verseNumbers: 3, redLetter: 'yes' } }).bible).toEqual(BIBLE_DEFAULTS)
-    expect(normalizeSettings({ bible: { translation: 'asv', font: 'serif', verseNumbers: 'hidden', redLetter: true, keyword: false, extra: 1 } }).bible).toEqual({ translation: 'asv', font: 'serif', verseNumbers: 'hidden', redLetter: true, keyword: false })
+    expect(normalizeSettings({ bible: { translation: 'asv', font: 'serif', verseNumbers: 'hidden', redLetter: true, keyword: false, extra: 1 } }).bible).toEqual({ translation: 'asv', font: 'serif', verseNumbers: 'hidden', redLetter: true, keyword: false, online: { esv: false, api: null } })
+    // Online translations: names and ids from a settings file are cleaned; keys are never in settings.
+    const on = normalizeSettings({ bible: { translation: 'api', online: { esv: true, api: { id: 'de4e12af7f28f599-02', short: 'NLT', name: 'New Living Translation', key: 'x' } } } }).bible
+    expect(on.translation).toBe('api')
+    expect(on.online).toEqual({ esv: true, api: { id: 'de4e12af7f28f599-02', short: 'NLT', name: 'New Living Translation' } })
+    expect(normalizeSettings({ bible: { translation: 'niv', online: { api: { id: '../x' } } } }).bible).toMatchObject({ translation: 'bsb', online: { esv: false, api: null } })
     expect(normalizeSettings({ bible: { keyword: 'no' } }).bible.keyword).toBe(true)
     expect(cleanBibleSettings({ ...BIBLE_DEFAULTS })).toEqual(BIBLE_DEFAULTS)
   })

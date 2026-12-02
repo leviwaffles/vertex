@@ -5,13 +5,16 @@ import { h } from '../common/dom'
 import { icons } from '../common/icons'
 import { vx } from '../common/vx'
 import { bookByOsis } from '@shared/bible/books'
-import { TRANSLATIONS, type TranslationId } from '@shared/bible/types'
+import type { ReadingId } from '@shared/bible/types'
 import { parseVerseKey, type Accent, type BibleUserData, type SavedVerse } from '@shared/bible/userdata'
 import { highlightRuns, type HighlightRun } from '@shared/bible/memorize'
 import { fromKjv } from '@shared/bible/versemap'
 import type { SizeClass, WidgetContext, WidgetHandle } from './api'
 import {
+  nameOf,
+  onOnlineChange,
   chapterOf,
+  transLabel,
   onReaders,
   openInReader,
   readerAvailable,
@@ -26,7 +29,7 @@ import './styles/bible.css'
 interface Row {
   kind: 'saved' | 'highlight'
   span: Span
-  translation: TranslationId
+  translation: ReadingId
   accent?: Accent
   tags: string[]
   at: number
@@ -95,6 +98,12 @@ export function mount(ctx: WidgetContext): WidgetHandle {
         .filter((v) => v.n >= a.verse && v.n <= (z.chapter === a.chapter ? z.verse : a.verse) && v.text)
         .map((v) => v.text)
         .join(' ')
+      // Online text names its translation with a link to the provider (or says it fell back).
+      if (c.attribution || c.fallback) {
+        const label = el.closest('.myv-open')?.querySelector('.myv-head .bv-trans')
+        if (label && r.kind === 'saved') label.replaceWith(transLabel(ctx, c))
+        else label?.after(' ', transLabel(ctx, c))
+      }
     } catch {
       el.textContent = ''
     }
@@ -174,7 +183,7 @@ export function mount(ctx: WidgetContext): WidgetHandle {
     const head = h(
       'span.myv-head',
       h('span.bv-ref', label),
-      h('span.bv-trans', r.kind === 'saved' ? TRANSLATIONS[r.translation].short : 'Highlight'),
+      h('span.bv-trans', r.kind === 'saved' ? nameOf(ctx, r.translation).short : 'Highlight'),
       ...r.tags.map((t) => h('span.myv-tag', t))
     )
     const main = canOpen
@@ -326,6 +335,8 @@ export function mount(ctx: WidgetContext): WidgetHandle {
   }
 
   const off: (() => void)[] = []
+  // A key saved or removed in Settings › Bible: read the text again.
+  off.push(onOnlineChange(ctx, () => draw()))
   ctx.state.loading()
   void (async () => {
     if (!ctx.preview) f = { ...NONE, ...((await ctx.data.get<D>().catch(() => null)) ?? {}) }
