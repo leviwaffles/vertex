@@ -67,6 +67,9 @@ export interface LensShape extends Box {
   boost?: number
   /** 0..1: the focus ring (the search bar's, drawn with its stretched glass). */
   ring?: number
+  /** 0..1: a layer of the scheme's background under the content, so its text reads; toward the dark one or the light one. */
+  dim?: number
+  dimDark?: boolean
   /** Shapes it flows together with (indexes into the list), and how far, px. */
   next?: number[]
   merge?: number
@@ -82,7 +85,7 @@ export function packShape(s: LensShape, out: Float32Array, at: number): void {
   out.set([s.refraction, s.hover ?? 0, s.boost ?? 0, s.next?.length ? (s.merge ?? 0) : 0], at + 16)
   const n = s.next ?? []
   out.set([0, 1, 2, 3].map((i) => n[i] ?? -1), at + 20)
-  out.set([s.ring ?? 0, 0, 0, 0], at + 24)
+  out.set([s.ring ?? 0, s.dim ?? 0, s.dimDark ? 1 : 0, 0], at + 24)
 }
 
 /** The gap between two boxes, px (0 when they touch or overlap). */

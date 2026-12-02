@@ -9,7 +9,7 @@ Read this first when resuming. The request is `LIQUID-GLASS.md`. One stage at a 
 | 3 CSS fallback glass | done (2026-12-01) |
 | 4 WebGL2 GlassCompositor | done (2026-12-01) |
 | 5 Liquid merging and motion | done (2026-12-01) |
-| 6 Adaptive legibility | not started |
+| 6 Adaptive legibility | done (2026-12-02) |
 | 7 System integration and polish | not started |
 
 ## Stage 1: done
@@ -99,6 +99,23 @@ Read this first when resuming. The request is `LIQUID-GLASS.md`. One stage at a 
 - While dragging, a widget's glass merges with neighbors, but their text shows through it where they overlap: the canvas is behind all text.
 - Text doesn't adapt yet (Stage 6).
 - The CSS rim light lags up to 3 px behind a widget springing back until the cursor moves.
+
+## Stage 6: done
+
+- Main merged in first (`b2ba9c7`: Fibonacci sizes, 0.2.2, smooth workspace switching). Clean merge; nothing of the grid changed here.
+- `src/shared/legibility.ts` (pure): luminance map, what's under a box (mean, darkest and brightest tenth), the glass over it (veil, tint, as the shader), `nextScheme` (switch at 0.55 up / 0.45 down, measured as perceived lightness L*/100), `dimFor`. `newtab/glass/legibility.ts` applies it; `Wallpaper.lumaMap()` is the 89 px copy (made when the wallpaper changes; an animated one at most every 377 ms).
+- Each glass widget in view (both paths, not Solid) reads the wallpaper under its glass with the parallax and scroll, on every scroll or layout frame (0.3 to 0.4 ms for the whole board).
+- **Text scheme:** dark text on light or light on dark. The other scheme's colors are the theme's own other mode (text, secondary text, accent ink, hover, border, surface, background), set on the widget's frame only when it differs from the theme. Text colors fade over 233 ms (`--text` and `--text-2` are now registered as colors on the new tab). The glass's veil stays the theme's surface, so the switch can't feed back into the measurement.
+- **Contrast safety:** where the wallpaper under it is busy, a layer of the scheme's background is laid under the content, in 5% steps, until text reads at 4.5:1 and secondary text at 3:1, at most 89%. Measured on black and white stripes in Clear: worst 2% of the glass is 10:1. **Choice:** the prompt asks for this in Clear; it's on for every see-through variant, because Regular fails the same way on a busy picture. It engages only when needed.
+- Fixed on the way (Stage 5): a widget already lifted kept its lift when reduced motion came on; and with reduced motion the search bar on the canvas would have lost its focus ring.
+- Checks: lint, typecheck, 359 unit tests (7 new), build, e2e 13 of 13 (with main's new ones). Off-screen `glass-s6.cjs` 20 of 20: light text over dark and dark text over bright in both modes, nothing set when the theme's own scheme fits, accent and secondary colors follow, the 233 ms fade, hysteresis at mid gray, dimming on both paths with the contrast checked in pixels, no dimming where text already reads, widgets following the wallpaper while scrolling (checked against the page's own pixels at three scroll positions), Regular / Tinted / Solid, the animated gradient's copy every 377 ms, 0 draws at rest, glass off exactly as before, no console errors. Stages 5 (35/35), 4 (32/32), 3 (46/46) and 2 (40/40) again on the merged branch.
+
+### Doesn't match the design intent yet
+
+- Only glass adapts. Text drawn straight on the wallpaper (Ghost and Outline widgets, pinned site names, board dots) doesn't: in dark mode over a bright picture, pinned site names are unreadable.
+- A widget half over a dark and half over a bright area gets one scheme and enough dimming for both; it can look grayer than you'd expect.
+- The board's own palette (a board can have its own accents) isn't used for the other scheme's accent ink.
+- Stage 7 still to do: Windows transparency, battery, the debug overlay, tuning on integrated graphics.
 
 ## Where the prompt and Vertex differ
 

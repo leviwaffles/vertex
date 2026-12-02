@@ -28,6 +28,8 @@ export interface View {
   text: string
   /** The focus ring's color (Accent 1). */
   ring: string
+  /** What dimming lays under content: the light and the dark scheme's backgrounds. */
+  tones: { light: string; dark: string }
 }
 
 export const rgb01 = (hex: string): [number, number, number] => {
@@ -219,6 +221,8 @@ export class GlassGL {
     gl.uniform3fv(u('uSurface'), rgb01(v.surface))
     gl.uniform3fv(u('uText'), rgb01(v.text))
     gl.uniform3fv(u('uRing'), rgb01(v.ring))
+    gl.uniform3fv(u('uDimLight'), rgb01(v.tones.light))
+    gl.uniform3fv(u('uDimDark'), rgb01(v.tones.dark))
     gl.uniform1f(u('uDpr'), v.dpr)
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.count)
   }

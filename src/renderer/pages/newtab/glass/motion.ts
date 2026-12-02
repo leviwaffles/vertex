@@ -123,10 +123,10 @@ export class Motion {
         continue
       }
       const glass = on && !!h.glassLook && h.glassLook.settings.variant !== 'solid'
-      const lifts = glass && !editing && h.inst.type !== 'search'
+      const lifts = glass && !quiet && !editing && h.inst.type !== 'search'
       m.scale.target = lifts && this.pressed === h ? SCALE.press : lifts && this.hovered === h ? SCALE.hover : 1
       m.hover.target = glass && !editing && this.hovered === h ? 1 : 0
-      m.stretch.target = glass && this.focused === h ? 1 : 0
+      m.stretch.target = glass && !quiet && this.focused === h ? 1 : 0
       for (const s of [m.scale, m.hover, m.stretch, m.boost, ...(m.grow ? [m.grow] : [])]) {
         if (quiet) settle(s)
         else if (stepSpring(s, dt)) moving = true
@@ -184,9 +184,10 @@ export class Motion {
         out = { ...out, ...d }
         moving = true
       }
-      out = { ...out, hover: m.hover.value, boost: m.boost.value, ring: this.ringShown(h) ? Math.min(1, m.stretch.value * 2) : 0 }
+      out = { ...out, hover: m.hover.value, boost: m.boost.value }
     }
-    return { ...out, moving }
+    // The focus ring shows with or without motion.
+    return { ...out, ring: this.ringShown(h) ? 1 : 0, moving }
   }
 
   /** The ring shows for keyboard focus as the page's would (the bar's :focus-visible input, or any focus for a text field). */

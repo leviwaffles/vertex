@@ -64,7 +64,7 @@ const ago = (t: number): string => {
 
 export class WidgetHost {
   readonly el: HTMLElement
-  private frame: HTMLElement
+  readonly frame: HTMLElement
   private dot = h('i.g-dot', { hidden: true, 'aria-hidden': 'true' })
   private varKeys: string[] = []
   /** The light on the glass: the rim and the glint. */
@@ -147,6 +147,11 @@ export class WidgetHost {
     this.el.setAttribute('aria-label', title || this.inst.type)
     for (const m of this.members.values()) m.applyStyle()
     this.rt.onGlass?.()
+  }
+
+  /** Its glass while it's glass and in view (or near). */
+  glassBox(): HTMLElement | null {
+    return this.glassLook && this.inView ? this.glassEl() : null
   }
 
   /** The glass itself: a Search widget's bar, any other widget's frame. */
