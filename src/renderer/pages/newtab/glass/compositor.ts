@@ -21,7 +21,7 @@ export class GlassCompositor {
   /** For the debug overlay and the checks. */
   readonly stats = { draws: 0, shapes: 0, path: 'css' as 'css' | 'webgl', why: '' }
   private canvas: HTMLCanvasElement | null = null
-  private gl: GlassGL | null = null
+  gl: GlassGL | null = null
   private losses = 0
   private dead = ''
   private frame = 0
@@ -193,6 +193,20 @@ export class GlassCompositor {
     for (const h of this.lensed) if (!this.next.has(h)) h.setLens(false)
     for (const h of this.next) h.setLens(true)
     this.lensed = this.next
+  }
+
+  /** For the checks: how long a new wallpaper's blur levels take, ms (picture, upload, blur, finished). */
+  timeBlur(): number | null {
+    const gl = this.gl
+    if (!gl) return null
+    const t = performance.now()
+    const pic = this.wallpaper.picture()
+    if (!pic) return null
+    const { w, h } = this.wallpaper.geometry()
+    gl.remake(pic, w, h)
+    this.wallKey = ''
+    this.request()
+    return performance.now() - t
   }
 
   /** Size and place of the canvas: around the window, never past the end of the page. */

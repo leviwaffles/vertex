@@ -70,7 +70,7 @@ export function glassGroup(): HTMLElement {
   return group(
     'Glass',
     'glass',
-    h('p.note', 'Glass is drawn the simple way for now: frost, tint and light. Refraction, the chromatic edge and merging come later. Right-click a widget for its own glass.'),
+    h('p.note', 'Glass bends the wallpaper at its edges (WebGL). Battery saver, and computers without WebGL2, get simpler frosted glass. Merging comes later. Right-click a widget for its own glass.'),
     named('Liquid Glass', toggle(`${P}.enabled`), { help: 'Off: widgets keep their own surface styles. Ghost and Outline widgets stay as they are, except search, clock and greeting.' }),
     named('Variant', variantPicker(g), { key: 'glass-variant', help: solid ? 'Solid turns the glass off: opaque cards in the theme’s surface color.' : 'Sets blur, refraction and tint strength. Change them below.' }),
     ...details
