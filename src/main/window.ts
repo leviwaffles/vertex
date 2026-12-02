@@ -15,6 +15,7 @@ import * as history from './history'
 import { wireDownloads } from './downloads'
 import { hooks } from './hooks'
 import { keepOffscreen, offscreen, showWindow } from './testmode'
+import { WorkspaceFx } from './wsfx'
 
 const chromePreload = () => path.join(__dirname, '../preload/chrome.js')
 /** The new tab page as a see-through board on top of a page. */
@@ -72,6 +73,8 @@ export class BrowserWin implements TabHost {
   private overlayOnScreen = false
   private overlayKind = ''
   private veil?: View
+  private wsFx: WorkspaceFx
+  private switching: Promise<void> = Promise.resolve()
   private veilTimer?: ReturnType<typeof setInterval>
   private overlayReady: Promise<void>
   private markOverlayReady!: () => void
@@ -126,6 +129,9 @@ export class BrowserWin implements TabHost {
     registerUi(this.overlay.webContents, 'overlay')
     this.win.contentView.addChildView(this.overlay)
     this.overlayReady = new Promise((r) => (this.markOverlayReady = r))
+    this.wsFx = new WorkspaceFx(this.win)
+    // Ready before the first switch, once the window has settled.
+    if (settings.value.workspaces.length > 1) setTimeout(() => !this.win.isDestroyed() && this.wsFx.warm(), 3000)
     this.overlay.webContents.loadURL('vertex://overlay/')
 
     for (const wc of [this.win.webContents, this.overlay.webContents]) {
@@ -650,7 +656,7 @@ export class BrowserWin implements TabHost {
    * background color covers the new page and fades away (~160ms). Nothing is captured, so it's instant.
    */
   private fadeInContent(): void {
-    if (this.htmlFull || this.win.isDestroyed() || this.theme().vars['--dur'] === '0ms') return
+    if (this.wsFx?.active || this.htmlFull || this.win.isDestroyed() || this.theme().vars['--dur'] === '0ms') return
     const r = this.contentRect
     if (!r || r.width <= 0 || r.height <= 0) return
     const rgb = this.backgroundColor().replace('#', '').slice(0, 6)
@@ -815,6 +821,42 @@ export class BrowserWin implements TabHost {
   }
 
   // ---------- workspaces / modes ----------
+/**
+   * Switch workspace with the animation (keyboard, menus, sidebar, palette): the page glides out toward
+   * where you're going. Falls back to switching at once when motion is reduced, the page can't be
+   * captured quickly, or something else is on screen (full screen, split view).
+   */
+  switchWorkspaceAnimated(id: string): void {
+    const list = settings.value.workspaces
+    const from = list.findIndex((w) => w.id === this.workspaceId)
+    const to = list.findIndex((w) => w.id === id)
+    const tab = this.active
+    if (to < 0 || id === this.workspaceId) return
+    const plain = this.theme().vars['--dur'] === '0ms' || this.htmlFull || this.split || !tab?.wc || tab.sleeping || this.win.isMinimized() || this.contentRect.width <= 0 || this.contentRect.height <= 0
+    if (plain) return this.switchWorkspace(id)
+    const r = this.contentRect
+    let done = false
+    const swap = () => {
+      if (done) return
+      done = true
+      this.switchWorkspace(id)
+    }
+    // Back-to-back switches run one after another, each from where the last one landed.
+    this.switching = this.switching.then(async () => {
+      if (this.win.isDestroyed()) return
+      const played = await this.wsFx.play({
+        capture: () => tab.wc!.capturePage(),
+        bounds: { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) },
+        radius: settings.value.layout.radius,
+        dir: to > from ? 1 : -1,
+        ms: 300,
+        above: this.overlayVisible ? this.overlay : null,
+        swap
+      })
+      if (!played) swap()
+    })
+  }
+
   switchWorkspace(id: string, openTab = true): void {
     if (!settings.value.workspaces.some((w) => w.id === id) || id === this.workspaceId) return
     this.dropBoard() // another workspace has other boards, and may have its own session
@@ -942,6 +984,7 @@ export class BrowserWin implements TabHost {
 
   private onClosed(): void {
     clearInterval(this.veilTimer)
+    this.wsFx.destroy()
     clearTimeout(this.overlayHideTimer)
     clearTimeout(this.overlayShowTimer)
     BrowserWin.all.delete(this)
