@@ -13,7 +13,8 @@
   padding: 1px var(--g-space-s, 8px);
   border-radius: var(--g-radius-chip, 8px);
   background: color-mix(in srgb, var(--w-accent) 13%, transparent);
-  color: var(--w-ink-s);
+  /* ink-s is readable on the card; on the tinted chip it needs a touch more. */
+  color: color-mix(in srgb, var(--w-ink-s) 80%, var(--text));
   font-size: var(--s-body);
   line-height: 1.6;
   white-space: nowrap;
