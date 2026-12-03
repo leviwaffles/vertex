@@ -33,7 +33,7 @@ describe('global glass settings', () => {
   it('starts off, as Regular, so existing boards look the same', () => {
     const g = defaultSettings().newTab.glass
     expect(g).toEqual(GLASS_DEFAULTS)
-    expect(g).toMatchObject({ enabled: false, variant: 'regular', blur: 5, refraction: 80, tintStrength: 8 })
+    expect(g).toMatchObject({ enabled: false, variant: 'regular', blur: 3, refraction: 89, tintStrength: 8 })
   })
 
   it('adds the defaults to settings saved before glass existed and keeps the rest', () => {
@@ -61,11 +61,16 @@ describe('global glass settings', () => {
     expect(normalizeSettings(setPath(s, 'newTab.glass.junk', 1)).newTab.glass).not.toHaveProperty('junk')
   })
 
+  it('moves settings still on the old Regular (5 px, 80%) to the new one', () => {
+    expect(cleanGlass({ variant: 'regular', blur: 5, refraction: 80 })).toMatchObject({ blur: 3, refraction: 89 })
+    expect(cleanGlass({ variant: 'regular', blur: 5, refraction: 70 })).toMatchObject({ blur: 5, refraction: 70 })
+  })
+
   it('never shares its defaults object', () => {
     defaultSettings().newTab.glass.blur = 0
-    expect(GLASS_DEFAULTS.blur).toBe(5)
+    expect(GLASS_DEFAULTS.blur).toBe(3)
     cleanGlass({}).blur = 0
-    expect(GLASS_DEFAULTS.blur).toBe(5)
+    expect(GLASS_DEFAULTS.blur).toBe(3)
   })
 
   it('can be found in Settings search', () => {
@@ -76,7 +81,8 @@ describe('global glass settings', () => {
 describe('variants', () => {
   it('set the numbers of the table', () => {
     expect(VARIANT_PRESETS.clear).toEqual({ blur: 2, refraction: 100, tintStrength: 0 })
-    expect(VARIANT_PRESETS.regular).toEqual({ blur: 5, refraction: 80, tintStrength: 8 })
+    // Regular is clearer than the original table (3 px, 89%): the wallpaper should show, and bend, through it (like Lanes).
+    expect(VARIANT_PRESETS.regular).toEqual({ blur: 3, refraction: 89, tintStrength: 8 })
     expect(VARIANT_PRESETS.tinted).toEqual({ blur: 8, refraction: 60, tintStrength: 21 })
   })
 
@@ -112,7 +118,7 @@ describe('per-widget overrides', () => {
 
   it('refraction is a step stronger on hero widgets unless they set their own', () => {
     expect(refractionFor('search', global)).toBe(100)
-    expect(refractionFor('notes', global)).toBe(80)
+    expect(refractionFor('notes', global)).toBe(89)
     expect(refractionFor('clock', { ...global, refraction: 60 })).toBe(80)
     expect(refractionFor('clock', { ...global, refraction: 0 })).toBe(0)
     expect(refractionFor('greeting', global, { refraction: 21 })).toBe(21)
@@ -173,7 +179,7 @@ describe('which widgets are glass, and how they look', () => {
   it('follows the variant, tint and overrides', () => {
     const v = (g: object, o?: object) => glassStyle(w('notes', {}, o), { ...on, ...g }, 'soft')!
     expect(v({}).cls).toEqual(['glass', 'glass-regular'])
-    expect(v({}).vars).toMatchObject({ '--gl-blur': '5px', '--gl-tint': 'color-mix(in srgb, var(--g-auto, transparent) 8%, transparent)', '--gl-lens': '0.8' })
+    expect(v({}).vars).toMatchObject({ '--gl-blur': '3px', '--gl-tint': 'color-mix(in srgb, var(--g-auto, transparent) 8%, transparent)', '--gl-lens': '0.89' })
     expect(v({}, { variant: 'tinted', tint: 'accent3', tintStrength: 21, blur: 8 }).cls).toEqual(['glass', 'glass-tinted', 'glass-custom'])
     expect(v({}, { tint: 'accent3', tintStrength: 21 }).vars['--gl-tint']).toBe('color-mix(in srgb, var(--accent-3) 21%, transparent)')
     expect(v({ tint: 'none' }).vars['--gl-tint']).toContain('transparent 8%')
