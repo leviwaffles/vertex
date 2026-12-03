@@ -368,6 +368,15 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, s: BackgroundS
     const maxD = s.connectDistance
     const maxD2 = maxD * maxD
     ctx.lineWidth = lw
+    // Lines and points are drawn in batches, one path per color and strength (in 1/64 steps, too fine to
+    // see): a few strokes a frame instead of hundreds.
+    const batches = new Map<string, number[]>()
+    const add = (color: string, a: number, ...xy: number[]) => {
+      const k = `${color}|${Math.round(Math.max(0, Math.min(1, a)) * 64)}`
+      const b = batches.get(k)
+      if (b) b.push(...xy)
+      else batches.set(k, xy)
+    }
     // Spatial hash so this stays fast with many points.
     const cell = maxD
     const buckets = new Map<number, number[]>()
@@ -391,19 +400,31 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene, s: BackgroundS
             const d2 = ddx * ddx + ddy * ddy
             if (d2 > maxD2) continue
             const fade = 1 - Math.sqrt(d2) / maxD
-            ctx.strokeStyle = hexA(p.color, ((p.alpha + q.alpha) / 2) * fade)
-            ctx.beginPath()
-            ctx.moveTo(p.x, p.y)
-            ctx.lineTo(q.x, q.y)
-            ctx.stroke()
+            add(p.color, ((p.alpha + q.alpha) / 2) * fade, p.x, p.y, q.x, q.y)
           }
         }
       }
     }
-    for (const p of pts) {
-      ctx.fillStyle = hexA(p.color, Math.min(1, p.alpha * 1.6))
+    for (const [k, xy] of batches) {
+      const [color, a] = k.split('|')
+      ctx.strokeStyle = hexA(color, Number(a) / 64)
       ctx.beginPath()
-      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2)
+      for (let i = 0; i < xy.length; i += 4) {
+        ctx.moveTo(xy[i], xy[i + 1])
+        ctx.lineTo(xy[i + 2], xy[i + 3])
+      }
+      ctx.stroke()
+    }
+    batches.clear()
+    for (const p of pts) add(p.color, p.alpha * 1.6, p.x, p.y, p.size)
+    for (const [k, xyr] of batches) {
+      const [color, a] = k.split('|')
+      ctx.fillStyle = hexA(color, Number(a) / 64)
+      ctx.beginPath()
+      for (let i = 0; i < xyr.length; i += 3) {
+        ctx.moveTo(xyr[i] + xyr[i + 2], xyr[i + 1])
+        ctx.arc(xyr[i], xyr[i + 1], xyr[i + 2], 0, Math.PI * 2)
+      }
       ctx.fill()
     }
     return
@@ -529,7 +550,14 @@ function drawGradient(ctx: CanvasRenderingContext2D, w: number, h: number, s: Ba
   ctx.putImageData(img, 0, 0)
 }
 
-/** Owns a canvas: sizes it, draws the scene, and runs the optional drift animation (30fps, paused when hidden). */
+/**
+ * Time between two frames of the drift, ms: up to 60 fps for shapes and lines (a few batched strokes), 30 for
+ * the dots and contour styles, which cost more to draw.
+ */
+const SHAPE_FRAME = 1000 / 60 - 3
+const HEAVY_FRAME = 33
+
+/** Owns a canvas: sizes it, draws the scene, and runs the optional drift animation (paused when hidden). */
 export class BackgroundRenderer {
   private ctx: CanvasRenderingContext2D
   private scene: Scene | null = null
@@ -543,8 +571,8 @@ export class BackgroundRenderer {
   private drift = 0
   private ro: ResizeObserver
   reduceMotion = false
-  /** Called after every draw. */
-  onDraw: (() => void) | null = null
+  /** Called after every draw; `moving` for a frame of the drift (nothing else changed). */
+  onDraw: ((moving: boolean) => void) | null = null
   /** Generate for this logical size and scale down (used by small previews). */
   virtualSize: { w: number; h: number } | null = null
 
@@ -600,14 +628,14 @@ export class BackgroundRenderer {
     this.maybeStart()
   }
 
-  private render(time: number): void {
+  private render(time: number, moving = false): void {
     const { width: w, height: h } = this.canvas
     if (this.settings.kind === 'gradient') drawGradient(this.ctx, w, h, this.settings, this.colors, this.drift)
     else if (this.settings.kind === 'solid') {
       this.ctx.fillStyle = solidFill(this.settings.solidColor, this.colors)
       this.ctx.fillRect(0, 0, w, h)
     } else if (this.scene) draw(this.ctx, this.scene, this.settings, time)
-    this.onDraw?.()
+    this.onDraw?.(moving)
   }
 
   private maybeStart(): void {
@@ -617,14 +645,19 @@ export class BackgroundRenderer {
       const loop = (now: number) => {
         this.raf = requestAnimationFrame(loop)
         const dt = now - this.last
-        if (dt < (this.settings.kind === 'gradient' ? GRADIENT_FRAME : 33)) return // ~30fps cap (18 for the gradient)
+        if (dt < this.frameMs()) return
         this.last = now
         this.drift += Math.min(dt, 100)
         if (this.scene) step(this.scene, Math.min(dt, 100) / 16)
-        this.render(now - this.t0)
+        this.render(now - this.t0, true)
       }
       this.raf = requestAnimationFrame(loop)
     } else if (!want) this.stop()
+  }
+
+  private frameMs(): number {
+    if (this.settings.kind === 'gradient') return GRADIENT_FRAME
+    return this.settings.style === 'dots' || this.settings.style === 'topo' ? HEAVY_FRAME : SHAPE_FRAME
   }
 
   stop(): void {

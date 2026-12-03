@@ -18,6 +18,8 @@ import { Legibility } from './legibility'
 
 /** More widgets than this added or removed at once (another board, clean mode) just appear. */
 const MAX_DROPLETS = 3
+/** An animated wallpaper is copied under the glass at most this often, ms (30 fps). */
+const WALL_FRAME = 33
 
 /** A context that keeps getting lost isn't worth fighting for. */
 const MAX_LOSSES = 3
@@ -37,6 +39,9 @@ export class GlassCompositor {
   private lensed = new Set<WidgetHost>()
   private watched = new Set<HTMLElement>()
   private wallKey = ''
+  /** When the wallpaper was last copied under the glass, and the wait for the next frame of an animated one. */
+  private wallAt = 0
+  private wallTimer = 0
   private cursor: { x: number; y: number } | null = null
   private lit = false
   private ro = new ResizeObserver(() => this.changed())
@@ -69,6 +74,17 @@ export class GlassCompositor {
       this.changed()
     })
     wallpaper.onChange.add(() => this.changed())
+    // A frame of an animated wallpaper: nothing to measure again, only the picture under the glass.
+    // It's copied under the glass at most every WALL_FRAME ms: blurred there, the difference doesn't show,
+    // and each copy is uploaded to the graphics card and blurred again.
+    wallpaper.onFrame.add(() => {
+      const wait = WALL_FRAME - (performance.now() - this.wallAt)
+      if (wait <= 0) this.request()
+      else this.wallTimer ||= window.setTimeout(() => {
+        this.wallTimer = 0
+        this.request()
+      }, wait)
+    })
     this.ro.observe(document.body)
     addEventListener('resize', () => this.changed())
     addEventListener('scroll', () => this.request(), { passive: true })
@@ -223,6 +239,7 @@ export class GlassCompositor {
     const wall = this.wallpaper.geometry()
     const key = `${this.wallpaper.version} ${wall.w} ${wall.h}`
     if (key !== this.wallKey) {
+      this.wallAt = performance.now()
       const pic = this.wallpaper.picture()
       // No picture yet: the last one until then, or the CSS glass.
       if (pic) {

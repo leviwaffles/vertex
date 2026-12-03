@@ -57,7 +57,8 @@ export class Legibility {
   /** Read every glass widget in view again. True when some dimming changed (the canvas redraws). */
   update(force = false): boolean {
     const map = this.wallpaper.lumaMap()
-    const key = `${scrollY} ${this.wallpaper.version} ${innerWidth} ${innerHeight}`
+    // The map, not every frame of an animated wallpaper: it's made again at most every 377 ms.
+    const key = `${scrollY} ${this.wallpaper.lumaVersion} ${innerWidth} ${innerHeight}`
     if (!force && key === this.last) return false
     this.last = key
     const g = this.rt.glass()
