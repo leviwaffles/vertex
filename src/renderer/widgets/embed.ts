@@ -7,9 +7,21 @@ import { icons } from '../common/icons'
 import { vx } from '../common/vx'
 import type { WidgetContext, WidgetHandle } from './api'
 import { host } from './lib-ui'
+import { MOBILE_FRAME } from '@shared/useragent'
 import './styles/custom.css'
 
-type S = { url: string; refresh: string; zoom: number; crop: boolean; cropX: number; cropY: number; scripts: boolean }
+type S = { url: string; version: 'desktop' | 'mobile'; refresh: string; zoom: number; crop: boolean; cropX: number; cropY: number; scripts: boolean }
+
+/** A phone's width in CSS px: mobile pages are laid out at this width and scaled to fit the widget. */
+export const PHONE_WIDTH = 390
+
+/** The frame's size for the mobile version: a phone-wide page, scaled to the widget's width. */
+export function mobileFrameStyle(boxW: number, boxH: number, crop: boolean, x: number, y: number): string {
+  const k = Math.max(0.2, boxW / PHONE_WIDTH)
+  const cx = crop ? Math.max(0, x) : 0
+  const cy = crop ? Math.max(0, y) : 0
+  return `width:${PHONE_WIDTH}px;height:calc(${Math.ceil(boxH / k)}px + ${cy}px);transform:scale(${k}) translate(${-cx}px, ${-cy}px);transform-origin:0 0`
+}
 
 /** The frame's size and offset for zoom and crop, as CSS. */
 export function frameStyle(zoom: number, crop: boolean, x: number, y: number): string {
@@ -43,6 +55,13 @@ export function mount(ctx: WidgetContext): WidgetHandle {
     ctx.state.ready()
   }
 
+  let box = { w: 0, h: 0 }
+  const place = () => {
+    const v = s()
+    if (!frame) return
+    frame.setAttribute('style', v.version === 'mobile' ? mobileFrameStyle(box.w || ctx.el.clientWidth, box.h || ctx.el.clientHeight, v.crop, v.cropX, v.cropY) : frameStyle(v.zoom, v.crop, v.cropX, v.cropY))
+  }
+
   const build = async () => {
     stopTimer()
     const v = s()
@@ -70,23 +89,30 @@ export function mount(ctx: WidgetContext): WidgetHandle {
         allow: '',
         referrerpolicy: 'strict-origin-when-cross-origin',
         loading: 'lazy',
-        title: host(v.url)
+        title: host(v.url),
+        // Main asks for the page as a phone would for frames with this name.
+        name: v.version === 'mobile' ? MOBILE_FRAME : undefined
       }) as HTMLIFrameElement
       frame.addEventListener('load', () => ctx.state.ready())
       frame.src = v.url
       loadedUrl = v.url
       root.replaceChildren(h('div.eclip', frame))
     }
-    frame.setAttribute('style', frameStyle(v.zoom, v.crop, v.cropX, v.cropY))
+    place()
     const min = Number(v.refresh)
     if (min) stopTimer = ctx.every(min * 60_000, () => frame && (frame.src = loadedUrl))
   }
   void build()
   return {
     update: () => {
-      // A change to scripts on/off needs a fresh frame.
+      // A change to scripts on/off, or desktop/mobile, needs a fresh frame (and a fresh page).
       if (frame && frame.getAttribute('sandbox')?.includes('allow-scripts') !== s().scripts) frame = null
+      if (frame && (frame.name === MOBILE_FRAME) !== (s().version === 'mobile')) frame = null
       void build()
+    },
+    resize: (_s, b) => {
+      box = { w: b.width, h: b.height }
+      place()
     }
   }
 }

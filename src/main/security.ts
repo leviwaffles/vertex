@@ -2,7 +2,7 @@
 import { app, session, shell, webContents, type Session, type WebContents } from 'electron'
 import { classifyUrl, hostOf } from '@shared/url'
 import { siteOfHost } from '@shared/safety'
-import { firefoxUserAgent, isGoogleSignIn } from '@shared/useragent'
+import { firefoxUserAgent, isGoogleSignIn, mobileUserAgent, MOBILE_FRAME } from '@shared/useragent'
 import { sameExtension } from '@shared/extensions'
 import type { PermissionKind } from '@shared/types'
 import { settings } from './settings'
@@ -70,6 +70,18 @@ function isThirdParty(details: { url: string; webContentsId?: number; resourceTy
   const wc = webContents.fromId(details.webContentsId)
   const top = wc && !wc.isDestroyed() ? wc.getURL() : ''
   return !!top && /^https?:/.test(top) && siteOf(top) !== siteOf(details.url)
+}
+
+/** Is this frame (or one it sits in) an Embed widget's frame set to Mobile, on a new tab? */
+function inMobileEmbed(frame: Electron.WebFrameMain | null | undefined): boolean {
+  try {
+    for (let f = frame, i = 0; f && i < 8; f = f.parent, i++) {
+      if (f.name === MOBILE_FRAME && f.parent?.url.startsWith('vertex://newtab')) return true
+    }
+  } catch {
+    /* the frame is gone */
+  }
+  return false
 }
 
 export function hardenSession(ses: Session): void {
@@ -144,6 +156,13 @@ export function hardenSession(ses: Session): void {
     if (p.blockThirdPartyCookies && isThirdParty(details)) {
       delete headers['Cookie']
       delete headers['cookie']
+    }
+    // Embed widgets set to "Mobile": the page (and everything it loads) is asked for as a phone would.
+    if (inMobileEmbed(details.frame)) {
+      for (const k of Object.keys(headers)) if (/^(user-agent|sec-ch-ua-mobile|sec-ch-ua-platform)$/i.test(k)) delete headers[k]
+      headers['User-Agent'] = mobileUserAgent(app.userAgentFallback)
+      headers['Sec-CH-UA-Mobile'] = '?1'
+      headers['Sec-CH-UA-Platform'] = '"Android"'
     }
     // Google's sign-in page only: present as Firefox without Chromium client hints (see useragent.ts).
     if (isGoogleSignIn(details.url)) {
