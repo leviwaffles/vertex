@@ -1,0 +1,88 @@
+# Checks that a Linux AppImage updates itself: builds Vertex 0.0.1 and 0.0.2 pointed at a local update
+# server and trusting a throwaway test key (made here, never the real release key), starts 0.0.1, lets it
+# find and download 0.0.2, quits it, and checks 0.0.2 replaced it. Also checks it refuses a badly signed one.
+# Runs on demand, and when the updater or this file changes.
+name: Linux update test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/linux-update-test.yml', 'src/main/updater.ts', 'src/main/updatesig.ts']
+
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libfuse2t64 >/dev/null
+      - name: Throwaway test key, built into both test versions
+        run: |
+          node -e "
+            const c = require('crypto'), fs = require('fs')
+            const { privateKey, publicKey } = c.generateKeyPairSync('ed25519')
+            fs.writeFileSync(process.env.RUNNER_TEMP + '/test-key.pem', privateKey.export({ format: 'pem', type: 'pkcs8' }))
+            const pub = publicKey.export({ format: 'der', type: 'spki' }).toString('base64')
+            const f = 'src/main/updatesig.ts'
+            fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(/UPDATE_PUBLIC_KEY = '[^']*'/, () => \"UPDATE_PUBLIC_KEY = '\" + pub + \"'\"))
+          "
+      - name: Build 0.0.1 and 0.0.2, both updating from http://127.0.0.1:8765
+        run: |
+          for v in 0.0.1 0.0.2; do
+            npm version --no-git-tag-version --allow-same-version $v >/dev/null
+            npm run build >/dev/null
+            npx electron-builder --linux AppImage --x64 --publish never -c.publish.provider=generic -c.publish.url=http://127.0.0.1:8765
+          done
+          ls -la release/*/
+      - name: Update server with 0.0.2, signed with the test key
+        run: |
+          mkdir -p server
+          cp release/0.0.2/Vertex-0.0.2-x86_64.AppImage server/
+          node -e "
+            const c = require('crypto'), fs = require('fs')
+            const name = 'Vertex-0.0.2-x86_64.AppImage', buf = fs.readFileSync('server/' + name)
+            const sha = c.createHash('sha512').update(buf).digest('base64')
+            const sig = c.sign(null, Buffer.from(['vertex-update-1', '0.0.2', name + ' ' + buf.length + ' ' + sha].join('\n')), fs.readFileSync(process.env.RUNNER_TEMP + '/test-key.pem', 'utf8')).toString('base64')
+            const yml = (s) => 'version: 0.0.2\nfiles:\n  - url: ' + name + '\n    sha512: ' + sha + '\n    size: ' + buf.length + '\npath: ' + name + '\nsha512: ' + sha + \"\nreleaseDate: '2026-01-01T00:00:00.000Z'\nvertexSignature: \" + s + '\n'
+            fs.writeFileSync('server/latest-linux.yml', yml(sig))
+            fs.writeFileSync('server/bad-latest-linux.yml', yml(Buffer.alloc(64).toString('base64')))
+          "
+      - name: A badly signed update is refused, nothing downloaded
+        run: |
+          cp server/latest-linux.yml good.yml && cp server/bad-latest-linux.yml server/latest-linux.yml
+          (cd server && python3 -m http.server 8765 > ../server-bad.log 2>&1 &) ; sleep 1
+          mkdir -p bad && cp release/0.0.1/Vertex-0.0.1-x86_64.AppImage bad/ && chmod +x bad/*.AppImage
+          Xvfb :98 -screen 0 1280x800x24 & sleep 1
+          HOME=$RUNNER_TEMP/home-bad DISPLAY=:98 bad/Vertex-0.0.1-x86_64.AppImage > bad.log 2>&1 &
+          sleep 40
+          for p in $(pgrep -f '/tmp/.mount_Vertex'); do tr '\0' ' ' < /proc/$p/cmdline | grep -q -- '--type=' || kill -TERM $p; done
+          sleep 5; pkill -f http.server || true
+          cat server-bad.log
+          grep -q 'latest-linux.yml' server-bad.log || { echo 'Vertex never asked for an update'; exit 1; }
+          if grep -q 'GET /Vertex-0.0.2' server-bad.log; then echo 'It downloaded a badly signed update!'; exit 1; fi
+          ls bad/ ; test -f bad/Vertex-0.0.1-x86_64.AppImage
+          cp good.yml server/latest-linux.yml
+      - name: 0.0.1 finds 0.0.2, downloads it, and replaces itself on quit
+        run: |
+          (cd server && python3 -m http.server 8765 > ../server.log 2>&1 &) ; sleep 1
+          mkdir -p app && cp release/0.0.1/Vertex-0.0.1-x86_64.AppImage app/ && chmod +x app/*.AppImage
+          Xvfb :99 -screen 0 1280x800x24 & sleep 1
+          HOME=$RUNNER_TEMP/home DISPLAY=:99 app/Vertex-0.0.1-x86_64.AppImage > app.log 2>&1 &
+          for i in $(seq 1 60); do grep -q 'GET /Vertex-0.0.2' server.log && break; sleep 2; done
+          sleep 20
+          # Quit Vertex's main process (not its helpers), as closing the window would.
+          for p in $(pgrep -f '/tmp/.mount_Vertex'); do tr '\0' ' ' < /proc/$p/cmdline | grep -q -- '--type=' || kill -TERM $p; done
+          for i in $(seq 1 30); do [ -f app/Vertex-0.0.2-x86_64.AppImage ] && break; sleep 2; done
+          sleep 3
+          cat server.log; ls -la app/
+          (grep -v dbus app.log | tail -30) || true
+          test -f app/Vertex-0.0.2-x86_64.AppImage || { echo 'It did not install 0.0.2'; exit 1; }
+          test ! -f app/Vertex-0.0.1-x86_64.AppImage || { echo '0.0.1 is still there'; exit 1; }
+          cmp app/Vertex-0.0.2-x86_64.AppImage server/Vertex-0.0.2-x86_64.AppImage
+          echo 'Updated 0.0.1 → 0.0.2'

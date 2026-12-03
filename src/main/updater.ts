@@ -14,10 +14,11 @@ import { checkUpdateSignature, UPDATE_PUBLIC_KEY } from './updatesig'
 const testUrl = !app.isPackaged ? process.env.VERTEX_UPDATE_URL : undefined
 const publicKey = (!app.isPackaged && process.env.VERTEX_UPDATE_KEY) || UPDATE_PUBLIC_KEY
 
-/** Updates are published for the Windows installer only; Linux AppImages are downloaded by hand for now. */
-const linux = process.platform === 'linux' && !testUrl
-let status: UpdateStatus = linux
-  ? { state: 'disabled', message: 'On Linux, get new versions by downloading the latest AppImage.' }
+/** Which installer to take. On Linux only the AppImage can replace itself (its launcher sets APPIMAGE). */
+const system = process.platform === 'linux' ? 'linux' : 'win32'
+const linuxOther = system === 'linux' && !process.env.APPIMAGE && !testUrl
+let status: UpdateStatus = linuxOther
+  ? { state: 'disabled', message: 'Updates work in the AppImage version of Vertex.' }
   : { state: app.isPackaged || testUrl ? 'idle' : 'disabled', message: app.isPackaged || testUrl ? undefined : 'Updates are off in development builds.' }
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let updater: any = null
@@ -33,7 +34,7 @@ function set(s: UpdateStatus): void {
 export const updateStatus = () => status
 
 export async function initUpdater(): Promise<void> {
-  if ((!app.isPackaged && !testUrl) || linux) return
+  if ((!app.isPackaged && !testUrl) || linuxOther) return
   const mod = await import('electron-updater')
   // A lazy getter on the CommonJS module: not among the named exports an ES import sees.
   updater = mod.autoUpdater ?? mod.default?.autoUpdater
@@ -75,7 +76,7 @@ export async function checkForUpdates(): Promise<void> {
   try {
     const r = await updater.checkForUpdates()
     if (!r?.isUpdateAvailable) return
-    const why = checkUpdateSignature(r.updateInfo, publicKey)
+    const why = checkUpdateSignature(r.updateInfo, publicKey, system)
     if (why) return set({ state: 'error', message: why })
     if (ready === r.updateInfo.version) return set(status)
     set({ state: 'downloading', version: r.updateInfo.version, progress: 0 })

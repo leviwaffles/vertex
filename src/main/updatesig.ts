@@ -18,8 +18,14 @@ export function signedText(u: SignedUpdate): string {
   return ['vertex-update-1', u.version, ...u.files.map((f) => `${f.url} ${f.size} ${f.sha512}`)].join('\n')
 }
 
+/** The installer each system takes: the Windows setup program, or the Linux AppImage. */
+export const UPDATE_FILE: Record<'win32' | 'linux', RegExp> = {
+  win32: /^[A-Za-z0-9._-]{1,120}\.exe$/,
+  linux: /^[A-Za-z0-9._-]{1,120}\.AppImage$/
+}
+
 /** Null when the update info is correctly signed; otherwise why not. */
-export function checkUpdateSignature(info: unknown, publicKey = UPDATE_PUBLIC_KEY): string | null {
+export function checkUpdateSignature(info: unknown, publicKey = UPDATE_PUBLIC_KEY, system: 'win32' | 'linux' = 'win32'): string | null {
   const i = (info ?? {}) as Record<string, unknown>
   const version = i.version
   const files = i.files
@@ -30,8 +36,8 @@ export function checkUpdateSignature(info: unknown, publicKey = UPDATE_PUBLIC_KE
   if (i.packages != null) return 'The update lists extra packages.'
   const clean: SignedUpdate['files'] = []
   for (const f of files as Record<string, unknown>[]) {
-    // A plain file name on the update server; never another address.
-    if (typeof f?.url !== 'string' || !/^[A-Za-z0-9._-]{1,120}\.exe$/.test(f.url)) return 'The update has an odd file name.'
+    // A plain file name on the update server, never another address, and this system's kind of installer.
+    if (typeof f?.url !== 'string' || !UPDATE_FILE[system].test(f.url)) return 'The update has an odd file name.'
     if (typeof f.sha512 !== 'string' || !/^[A-Za-z0-9+/]{86}==$/.test(f.sha512)) return 'The update has no valid checksum.'
     if (typeof f.size !== 'number' || !Number.isInteger(f.size) || f.size <= 0) return 'The update has no valid size.'
     clean.push({ url: f.url, sha512: f.sha512, size: f.size })
