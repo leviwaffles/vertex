@@ -104,8 +104,12 @@ async function linuxBuild(sha) {
   let runInfo = null
   for (;;) {
     if (Date.now() - t0 > 45 * 60_000) throw new Error('The Linux build took more than 45 minutes.')
-    const runs = (await (await gh.api(`/actions/runs?head_sha=${sha}&event=push&per_page=20`)).json()).workflow_runs ?? []
-    runInfo = runs.find((r) => r.name === WORKFLOW && r.head_branch === `v${version}`) ?? null
+    // A dropped connection while waiting is retried; only GitHub's answer ends the wait.
+    const runs = await gh
+      .api(`/actions/runs?head_sha=${sha}&event=push&per_page=20`)
+      .then(async (r) => (await r.json()).workflow_runs ?? [])
+      .catch((e) => (console.log(`   (GitHub didn’t answer: ${String(e?.message ?? e)}; trying again)`), null))
+    if (runs) runInfo = runs.find((r) => r.name === WORKFLOW && r.head_branch === `v${version}`) ?? null
     if (runInfo?.status === 'completed') break
     await sleep(15_000)
   }
