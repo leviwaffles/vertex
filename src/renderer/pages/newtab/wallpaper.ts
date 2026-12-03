@@ -40,6 +40,10 @@ export class Wallpaper {
   version = 0
   /** Called after that, and when its size or movement changes. */
   readonly onChange = new Set<() => void>()
+  /** Called on each frame of an animated wallpaper instead: only the picture moved. */
+  readonly onFrame = new Set<() => void>()
+  /** Goes up each time the luminance map is made again (see lumaMap). */
+  lumaVersion = 0
   /** Its average color (glass on only). */
   average: string | null = null
 
@@ -48,7 +52,12 @@ export class Wallpaper {
     private image: HTMLElement
   ) {
     this.renderer = new BackgroundRenderer(canvas)
-    this.renderer.onDraw = () => this.changed()
+    this.renderer.onDraw = (moving) => (moving ? this.frame() : this.changed())
+  }
+
+  private frame(): void {
+    this.version++
+    for (const fn of this.onFrame) fn()
   }
 
   private changed(): void {
@@ -143,6 +152,7 @@ export class Wallpaper {
     const ctx = c.getContext('2d', { willReadFrequently: true })!
     paint(ctx, cw, ch)
     this.luma = { map: lumaMap(ctx.getImageData(0, 0, cw, ch).data, cw, ch), version: this.version, key: this.key, at: now }
+    this.lumaVersion++
     return this.luma.map
   }
 

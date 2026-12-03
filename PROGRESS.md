@@ -354,3 +354,12 @@ Your choice: every width and height is a Fibonacci number of cells (not only the
 
 - Embed widget › Version of the page: Desktop (as before) or Mobile. Mobile lays the page out at a phone's width (390 px), scaled to fill the widget (crop still works; zoom is for Desktop), and main asks for the page and everything it loads as Chrome on Android (user-agent and client hints), for sites that choose their mobile version on the server. Only frames the Embed widget names this way on a new tab are affected (`MOBILE_FRAME`, security.ts). Not changed: the page's own JavaScript still reads a desktop `navigator.userAgent`, and there's no touch emulation.
 - Checked with `embedm.cjs` 6/6 (a local page that reports what it was asked with), 2 new unit tests, 590 unit and 21 end-to-end tests, board-s8.
+
+## New tab background: smoother, cheaper (2026-12-03)
+- The moving background (shapes and lines) animates at up to 60 fps instead of 30. Lines and points are drawn
+  in batches, one path per color and strength, instead of one stroke each. Dots and contours stay at 30 fps.
+- With glass on, a frame of the moving background no longer makes the glass measure every widget and re-check
+  text contrast (that follows the luminance map, made at most every 377 ms). The picture under the glass is
+  refreshed at most 30 times a second (WALL_FRAME); it's blurred there, so it doesn't show.
+- Measured off-screen at 1600×1000: glass on, page busy 23% → 14% and worst pause 3 s → 25 ms; glass off,
+  8% at 30 fps → 11% at 60 fps.
