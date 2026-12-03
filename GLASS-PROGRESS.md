@@ -175,5 +175,5 @@ Found, not fixed: **a workspace’s own background is dropped whenever settings 
 ## After Stage 7: more warp, like Lanes (2026-12-02)
 
 - The user asked for the glass to warp more of what's behind it, like Lanes (Haze Liquid Glass). Haze bends the whole surface as a shallow dome on top of the rim; Vertex bent only a 13–21 px rim. The shader now adds a dome (`LENS.dome` 0.382 of the shape's smaller half-size at full refraction): strongest halfway to each edge, nothing at the center, with the chromatic split following it.
-- Regular was too frosted for any of that to show (5 px blur and a 34% veil erased the wallpaper): Regular is now 3 px / 89% refraction / 8% tint with a 13% veil; Clear's veil is 5%. Settings still on exactly the old Regular (5 px, 80%) move to the new one. This departs from LIGHTS §4's table on purpose.
+- Regular was too frosted for any of that to show (5 px blur and a 34% veil erased the wallpaper): Regular is now 3 px / 89% refraction / 8% tint with a 13% veil; Clear's veil is 5%. Settings still on exactly the old Regular (5 px, 80%) move to the new one. This departs from LIQUID-GLASS.md §4's table on purpose.
 - Checked with before/after captures over a dense wallpaper, 588 unit tests, 21 end-to-end tests.
