@@ -40,7 +40,7 @@ jobs:
           sleep 25
           DISPLAY=:99 import -window root screenshot.png || true
           kill -0 $pid || { echo "Vertex quit early:"; cat vertex.log; exit 1; }
-          kill $pid || true; grep -v dbus vertex.log | tail -40
+          kill $pid || true; (grep -v dbus vertex.log | tail -40) || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
