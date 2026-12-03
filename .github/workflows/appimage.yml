@@ -30,6 +30,25 @@ jobs:
       - name: Find the AppImage
         id: out
         run: echo "file=$(ls release/*/Vertex-*.AppImage | head -1)" >> "$GITHUB_OUTPUT"
+      - name: Start it on a virtual screen (it must still be running after 25 s) and take a screenshot
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb imagemagick libfuse2t64 >/dev/null
+          f="${{ steps.out.outputs.file }}"
+          chmod +x "$f"
+          Xvfb :99 -screen 0 1280x800x24 & sleep 2
+          DISPLAY=:99 "$f" > vertex.log 2>&1 & pid=$!
+          sleep 25
+          DISPLAY=:99 import -window root screenshot.png || true
+          kill -0 $pid || { echo "Vertex quit early:"; cat vertex.log; exit 1 }
+          kill $pid; cat vertex.log | tail -40
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Linux-check
+          path: |
+            screenshot.png
+            vertex.log
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: Vertex-AppImage

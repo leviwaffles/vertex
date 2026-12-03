@@ -4,7 +4,8 @@
 // 2. Sets it in package.json, runs lint, typecheck and unit tests, builds the x64 installer.
 // 3. Signs the release (version + file name, size and SHA-512) with the release key on this PC.
 // 4. Splits the installer into 20 MB pieces in updates/public/ and deploys the vertex-updates Worker.
-// 5. Downloads the live copy and checks it, then commits the version and tags it (locally).
+// 5. Downloads the live copy and checks it, then commits the version and tags it.
+// 6. Pushes both to GitHub, where the tag builds the Linux AppImage (.github/workflows/appimage.yml).
 //
 //   --dry-run   everything but deploying and committing (package.json is put back)
 //   --new-key   make the release key (once). Refuses to replace one: installed copies trust only the old key.
@@ -123,6 +124,12 @@ try {
       git('commit', '-m', `Vertex ${version}`)
     }
     git('tag', '-f', `v${version}`)
+    try {
+      git('push', 'origin', 'HEAD', `v${version}`)
+      console.log('== Pushed to GitHub: the Linux AppImage builds there (Actions › Linux AppImage)')
+    } catch (e) {
+      console.log(`!! Not pushed to GitHub (${String(e?.message ?? e).split('\n')[0]}). Run: git push origin HEAD v${version}`)
+    }
     console.log(`== Done: Vertex ${version} is live at ${SITE}`)
   }
 } catch (e) {
