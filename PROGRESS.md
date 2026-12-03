@@ -343,3 +343,9 @@ Your choice: every width and height is a Fibonacci number of cells (not only the
 - **AI panel:** "Answers: Quick" (new default, Settings › AI) asks Gemini to think less before writing, so answers start sooner; Thorough leaves it to the model. Models that refuse a thinking level are asked without it. "Overloaded", busy and dropped connections before any text are retried twice (0.7 s, then 2 s apart); a used-up daily quota isn't. Text is revealed at an even pace (about a third of a second to catch up) instead of in bursts, and the final answer appears only once the reveal finishes.
 - Checks: `aiflow2.cjs` 7/7 and `aiflow.cjs` 11/11 against a stand-in for Gemini, `shrink.cjs`, glass captures, 587 unit and 21 end-to-end tests, board-s3/edit/s9/flicker. Not tried against real Gemini.
 - **Bible widgets** merged from their branch (all 8 stages; see BIBLE-PROGRESS.md); reference chips made a bit darker for contrast.
+
+## AI panel, faster still — done (2026-12-02)
+
+- Quick answers now ask for the least thinking (MINIMAL; models that refuse it get LOW, then none, remembered per model), send at most the first 21,000 characters of a long page (Thorough sends up to 60,000), and open the connection to Gemini as soon as the question box gets focus, so the first answer skips the handshake.
+- Each answer shows how long it took: to the first words, and to the end ("1.2 s · 3.4 s"), so slowness can be pinned on the model or the network.
+- Checks: `aiflow2.cjs` 9/9, `aiflow.cjs`, 588 unit and 21 end-to-end tests. Still not measured against real Gemini (no key here).

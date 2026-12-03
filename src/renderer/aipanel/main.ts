@@ -338,6 +338,7 @@ function renderMessage(m: AiMessage, last: boolean): HTMLElement {
       })
     )
     if (m.stopped) actions.append(h('span.note', 'Stopped'))
+    else if (m.timing?.first) actions.append(h('span.note.timing', { title: 'Time to the first words, and to the end of the answer' }, `${(m.timing.first / 1000).toFixed(1)} s · ${(m.timing.total / 1000).toFixed(1)} s`))
     el.append(actions)
   }
   msgEls.set(m.id, { el, body, text: m.text })
@@ -466,8 +467,10 @@ async function send(): Promise<void> {
       req.url = capture.url
       req.title = capture.title
       if (mode !== 'visual' && capture.text && !removed.text) {
-        req.text = capture.text.content
-        req.truncated = capture.text.truncated
+        // Quick answers send the first 21,000 characters of a long page: the model reads less before it starts.
+        const cap = st?.settings.ai.speed === 'thorough' ? Infinity : 21_000
+        req.text = capture.text.content.length > cap ? capture.text.content.slice(0, cap) : capture.text.content
+        req.truncated = capture.text.truncated || capture.text.content.length > cap
       }
       if (mode !== 'text' && capture.image && !removed.image) req.image = capture.image.data
     }
@@ -582,6 +585,7 @@ vx.on('ai', (ev: AiEvent) => {
     if (ev.type === 'done') {
       m.streaming = false
       m.stopped = ev.stopped
+      m.timing = ev.timing
     } else {
       m.streaming = false
       m.error = ev.error
@@ -645,5 +649,9 @@ async function main(): Promise<void> {
   applyContext(await vx.invoke('ai.context'))
   input.focus()
 }
+
+// Open the connection while the question is being typed.
+input.addEventListener('focus', () => void vx.invoke('ai.warm').catch(() => undefined))
+input.addEventListener('input', () => void vx.invoke('ai.warm').catch(() => undefined), { once: true })
 
 void main()

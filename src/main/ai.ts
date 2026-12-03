@@ -187,8 +187,17 @@ function buildContents(chat: Chat, uptoId: string): Content[] {
   return out
 }
 
-/** Models that refused a thinking level (older ones); asked without it from then on. */
-const noThinkingLevel = new Set<string>()
+/** The thinking level each model accepts for quick answers: MINIMAL, else LOW, else none (older models). */
+const quickLevel = new Map<string, ThinkingLevel | null>()
+
+/** Open the connection to Gemini ahead of the question (it saves the handshake on the first answer). */
+let warmUntil = 0
+export function warmAi(): void {
+  const key = readKey()
+  if (!key || Date.now() < warmUntil) return
+  warmUntil = Date.now() + 60_000
+  void client(key).models.get({ model: settings.value.ai.model }).catch(() => undefined)
+}
 
 /** Busy, overloaded, or the connection dropped before anything arrived: worth trying again. */
 function transient(err: unknown): boolean {
@@ -209,18 +218,20 @@ async function openStream(key: string, chat: Chat, replyId: string, signal: Abor
   const model = settings.value.ai.model
   const quick = settings.value.ai.speed !== 'thorough'
   for (let attempt = 0; ; attempt++) {
-    const level = quick && !noThinkingLevel.has(model)
+    const level = quick ? (quickLevel.has(model) ? quickLevel.get(model)! : ThinkingLevel.MINIMAL) : null
     try {
       return await client(key).models.generateContentStream({
         model,
         contents: buildContents(chat, replyId),
-        config: { systemInstruction: SYSTEM_INSTRUCTION, abortSignal: signal, ...(level ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : {}) }
+        config: { systemInstruction: SYSTEM_INSTRUCTION, abortSignal: signal, ...(level ? { thinkingConfig: { thinkingLevel: level } } : {}) }
       })
     } catch (err) {
       if (signal.aborted) throw err
       const msg = String((err as Error)?.message ?? '')
       if (level && (err as { status?: number })?.status === 400 && /thinking/i.test(msg)) {
-        noThinkingLevel.add(model)
+        // Not this level: try the next one down (MINIMAL, then LOW, then none) and remember it.
+        quickLevel.set(model, level === ThinkingLevel.MINIMAL ? ThinkingLevel.LOW : null)
+        attempt--
         continue
       }
       if (attempt >= 2 || !transient(err)) throw err
@@ -257,6 +268,8 @@ async function run(tabId: number, chat: Chat, reply: AiMessage): Promise<void> {
     }, ms)
   }
   wait(STALL_FIRST_MS)
+  const started = Date.now()
+  let first = 0
   try {
     const stream = await openStream(key, chat, reply.id, abort.signal)
     let blocked = false
@@ -268,6 +281,7 @@ async function run(tabId: number, chat: Chat, reply: AiMessage): Promise<void> {
       if ((fb && fb !== 'BLOCKED_REASON_UNSPECIFIED') || (finish && BLOCK_REASONS.has(String(finish)) && finish !== 'OTHER')) blocked = true
       const text = chunk.text
       if (text) {
+        if (!first) first = Date.now() - started
         reply.text += text
         send(panel(), 'ai', { type: 'delta', tabId, id: reply.id, text })
       }
@@ -281,8 +295,9 @@ async function run(tabId: number, chat: Chat, reply: AiMessage): Promise<void> {
       return fail(aiError('other', 'The answer was empty.'))
     }
     reply.streaming = false
+    reply.timing = { first, total: Date.now() - started }
     chat.busy = false
-    send(panel(), 'ai', { type: 'done', tabId, id: reply.id, stopped: reply.stopped })
+    send(panel(), 'ai', { type: 'done', tabId, id: reply.id, stopped: reply.stopped, timing: reply.timing })
     const w = BrowserWin.findTab(tabId)?.win
     if (w) pushContext(w, true)
   } catch (err) {
@@ -422,6 +437,7 @@ export function initAi(): void {
   })
 
   handle('ai.context', (c) => context(winFor(c.sender)))
+  handle('ai.warm', () => warmAi())
 
   handle('ai.capture', async (c, mode) => {
     const win = winFor(c.sender)

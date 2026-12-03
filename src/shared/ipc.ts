@@ -229,6 +229,8 @@ export interface Api {
 
   // AI panel (all Gemini calls happen in main; the key never leaves main)
   'ai.context': [[], AiContext]
+  /** Open the connection to Gemini ahead of a question (focus in the box). */
+  'ai.warm': [[], void]
   'ai.capture': [[mode: AiMode], AiCapture | { error: string }]
   'ai.send': [[req: AiSendRequest], { ok: true; id: string } | { ok: false; error: AiError }]
   'ai.stop': [[tabId: number], void]
@@ -503,6 +505,7 @@ export const PERMISSIONS: Record<ApiMethod, SenderKind[]> = {
   'passwords.save': ['overlay'],
   'passwords.generate': ['overlay'],
   'ai.context': ['aipanel'],
+  'ai.warm': ['aipanel'],
   'ai.capture': ['aipanel'],
   'ai.send': ['aipanel'],
   'ai.stop': ['aipanel'],
