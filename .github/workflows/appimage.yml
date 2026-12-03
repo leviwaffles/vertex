@@ -39,8 +39,8 @@ jobs:
           DISPLAY=:99 "$f" > vertex.log 2>&1 & pid=$!
           sleep 25
           DISPLAY=:99 import -window root screenshot.png || true
-          kill -0 $pid || { echo "Vertex quit early:"; cat vertex.log; exit 1 }
-          kill $pid; cat vertex.log | tail -40
+          kill -0 $pid || { echo "Vertex quit early:"; cat vertex.log; exit 1; }
+          kill $pid || true; grep -v dbus vertex.log | tail -40
       - uses: actions/upload-artifact@v4
         if: always()
         with:
