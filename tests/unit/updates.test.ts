@@ -28,5 +28,13 @@ describe('update signatures', () => {
     expect(checkUpdateSignature(make({ packages: { x64: {} } }), pub)).not.toBeNull()
     for (const url of ['https://evil.example/a.exe', '../a.exe', 'a b.exe', 'a.msi']) expect(checkUpdateSignature(make({ files: [{ url, sha512: sha, size: 1 }] }), pub)).not.toBeNull()
   })
+  it('Linux takes only a signed AppImage, Windows only a signed .exe', () => {
+    const base = { version: '1.2.3', files: [{ url: 'Vertex-1.2.3-x86_64.AppImage', sha512: sha, size: 1000 }] }
+    const linux = { ...base, vertexSignature: sign(null, Buffer.from(signedText(base)), privateKey).toString('base64') }
+    expect(checkUpdateSignature(linux, pub, 'linux')).toBeNull()
+    expect(checkUpdateSignature(linux, pub, 'win32')).toMatch(/odd file/)
+    expect(checkUpdateSignature(make(), pub, 'linux')).toMatch(/odd file/)
+    expect(checkUpdateSignature({ ...linux, version: '9.9.9' }, pub, 'linux')).toMatch(/signature/)
+  })
   it('has a real public key built in', () => expect(UPDATE_PUBLIC_KEY).toMatch(/^MCowBQYDK2VwAyEA[A-Za-z0-9+/]{43}=$/))
 })

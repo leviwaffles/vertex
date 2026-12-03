@@ -1,6 +1,7 @@
 # Builds the Linux AppImage on GitHub's Linux machines: for every version tag (vX.Y.Z, made by
 # scripts/release.mjs) and on demand (Actions › Linux AppImage › Run workflow).
-# Tags get a GitHub release with the AppImage attached; on-demand runs keep it as a download on the run's page.
+# Tags get a GitHub release with the AppImage attached (scripts/release.mjs then adds the Windows installer);
+# on-demand runs keep it as a download on the run's page.
 name: Linux AppImage
 
 on:
@@ -59,5 +60,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "Vertex ${GITHUB_REF_NAME#v}" --notes "Linux AppImage. Download it, make it runnable (chmod +x), and open it."
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "Vertex ${GITHUB_REF_NAME#v}" --notes "**Windows:** run Vertex-Setup-…-x64.exe. **Linux:** download the AppImage, allow it to run as a program (chmod +x), and open it. Both keep themselves up to date."
           gh release upload "$GITHUB_REF_NAME" "${{ steps.out.outputs.file }}" --clobber

@@ -23,6 +23,9 @@ linux:
   target: AppImage
 appImage:
   artifactName: Vertex-${version}-${arch}.${ext}
+  # Keep Chromium's sandbox on: electron-builder's default menu entry adds --no-sandbox. (Its launcher still
+  # drops the sandbox by itself on systems that block it, rather than not starting.)
+  executableArgs: []
 nsis:
   oneClick: false
   perMachine: false
