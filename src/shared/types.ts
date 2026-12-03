@@ -372,6 +372,8 @@ export interface AiMessage {
   streaming?: boolean
   stopped?: boolean
   error?: AiError
+  /** How long it took: to the first words and to the end, ms. */
+  timing?: { first: number; total: number }
 }
 
 export type AiErrorCode = 'nokey' | 'badkey' | 'ratelimit' | 'network' | 'blocked' | 'model' | 'toolarge' | 'slow' | 'other'
@@ -421,7 +423,7 @@ export interface AiCapture {
 export type AiEvent =
   | { type: 'context'; ctx: AiContext }
   | { type: 'delta'; tabId: number; id: string; text: string }
-  | { type: 'done'; tabId: number; id: string; stopped?: boolean }
+  | { type: 'done'; tabId: number; id: string; stopped?: boolean; timing?: { first: number; total: number } }
   | { type: 'error'; tabId: number; id: string; error: AiError }
   | { type: 'focus' }
   /** A question from the new tab's Ask widget: fill the box, don't send. */
