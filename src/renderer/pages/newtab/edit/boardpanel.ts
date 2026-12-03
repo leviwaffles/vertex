@@ -483,6 +483,9 @@ function boardTab(host: BoardPanelHost): HTMLElement {
         segmented(b.collision, [{ value: 'push', label: 'Push' }, { value: 'swap', label: 'Swap' }, ...(b.mode === 'freeform' ? [{ value: 'overlap' as const, label: 'Overlap' }] : [])], (v) => set({ collision: v }, 'collision'), 'When widgets meet'),
         { stack: true }
       ),
+      b.mode === 'grid'
+        ? fieldRow('When the window is narrow or wide', segmented(b.reflow ? 'reflow' : 'keep', [{ value: 'keep', label: 'Keep the layout' }, { value: 'reflow', label: 'Rearrange' }], (v) => set({ reflow: v === 'reflow' || undefined }, 'reflow'), 'When the window is narrow or wide'), { stack: true, help: 'Keep the layout: widgets stay where they are and only get narrower or wider. Rearrange: narrow windows use the narrow layout and very wide ones the wide layout.' })
+        : null,
       b.mode === 'grid' ? fieldRow('Auto-compact', switchEl(b.compact, (v) => set({ compact: v }, 'compact'), 'Auto-compact'), { help: 'Widgets float up to fill gaps.' }) : null,
       fieldRow('Align', segmented(b.align, [{ value: 'center', label: 'Center' }, { value: 'top', label: 'Top' }], (v) => set({ align: v }, 'align'), 'Align'), { help: 'Where a short board sits in the window.' }),
       fieldRow('Max width', sliderEl(b.maxWidth, 480, 4000, 20, (v) => (v >= 4000 ? 'Full' : `${v}px`), (v) => set({ maxWidth: v }, 'maxw'), 'Max width'), { stack: true }),

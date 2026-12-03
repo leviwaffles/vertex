@@ -401,6 +401,7 @@ export function defaultSettings(): Settings {
       enabled: true,
       model: DEFAULT_AI_MODEL,
       defaultMode: 'text',
+      speed: 'quick',
       allowPrivate: false,
       neverSend: [...DEFAULT_NEVER_SEND],
       panelOpen: false,

@@ -145,7 +145,8 @@ export class GlassCompositor {
     for (const el of this.watched) if (!els.has(el)) this.ro.unobserve(el)
     for (const el of els) if (!this.watched.has(el)) this.ro.observe(el)
     this.watched = els
-    const z = this.rt.zoom
+    // Boxes come in window pixels: the board's fit zoom and Vertex's UI scale both apply.
+    const z = this.rt.zoom * (document.documentElement.currentCSSZoom || 1)
     const accents = this.rt.theme().accents.accents
     const before = JSON.stringify(this.shapes)
     this.droplets()
@@ -265,7 +266,7 @@ export class GlassCompositor {
     const c = this.canvas
     if (!c) return null
     const dpr = Math.min(MAX_DPR, devicePixelRatio)
-    const { top, height } = canvasWindow(scrollY, innerHeight, Math.max(document.body.offsetHeight, innerHeight), dpr)
+    const { top, height } = canvasWindow(scrollY, innerHeight, Math.max(document.documentElement.scrollHeight, innerHeight), dpr)
     const w = Math.floor(document.documentElement.clientWidth * dpr) / dpr
     const cw = Math.round(w * dpr), ch = Math.round(height * dpr)
     if (c.width !== cw || c.height !== ch) {

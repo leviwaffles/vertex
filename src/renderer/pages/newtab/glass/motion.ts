@@ -173,7 +173,7 @@ export class Motion {
   /** The shape of a widget's glass this frame, and whether it's on the move (flows into others). */
   shape(h: WidgetHost, s: LensShape): LensShape & { moving: boolean } {
     const m = this.m.get(h)
-    const z = this.rt.zoom
+    const z = this.rt.zoom * (document.documentElement.currentCSSZoom || 1)
     let out: LensShape = s
     let moving = h.el.classList.contains('dragging')
     if (m) {

@@ -249,6 +249,8 @@ export interface Settings {
     enabled: boolean // master switch for every AI feature
     model: string
     defaultMode: AiMode
+    /** Quick: the model thinks less before it answers (faster); thorough: its own default. */
+    speed: 'quick' | 'thorough'
     allowPrivate: boolean // allow the panel in private windows
     neverSend: string[] // host or host/path patterns, `*` wildcard
     panelOpen: boolean

@@ -289,7 +289,10 @@ export class Runtime {
 
   breakpoint(): Breakpoint {
     // The window's page width, not what's left beside the AI panel: opening it must not rearrange widgets.
-    return this.forceBp ?? breakpointFor(Math.max(window.innerWidth, this.pageWidth))
+    // Boards keep their layout as the window changes size unless they ask to rearrange (Board settings).
+    // Then it's the window's page width, not what's left beside the AI panel.
+    if (this.forceBp) return this.forceBp
+    return this.board?.reflow ? breakpointFor(Math.max(window.innerWidth, this.pageWidth)) : 'normal'
   }
 
   /** Rectangles for the current width (hand-placed rects win; others are derived). Grid units, or px in freeform. */

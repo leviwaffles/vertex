@@ -1478,6 +1478,9 @@ export function ai(): HTMLElement {
       'Model and analysis',
       'model',
       row('Model', h('div.inline', modelSel, custom), { help: 'Flash is fast and capable for most pages. Any Gemini model id from Google’s model list works too.' }),
+      row('Answers', segmented('ai.speed', [{ value: 'quick', label: 'Quick' }, { value: 'thorough', label: 'Thorough' }]), {
+        help: 'Quick asks the model to think less before it writes, so answers start sooner (like Chrome’s quick replies). Thorough lets it take its time.'
+      }),
       row('Default analysis mode', segmented('ai.defaultMode', [{ value: 'text', label: 'Text' }, { value: 'visual', label: 'Visual' }, { value: 'both', label: 'Text + Visual' }]), {
         key: 'mode',
         help: 'What the panel prepares to send: the page’s readable text, a screenshot of what’s visible, or both. You can switch per message, and nothing is sent until you press send.'

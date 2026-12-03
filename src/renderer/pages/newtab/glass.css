@@ -74,7 +74,8 @@ section.w.glass.readable > .w-frame { text-shadow: 0 0 8px color-mix(in srgb, va
 }
 
 /* Drawn by the compositor, on the canvas behind the board. */
-#glass { position: absolute; left: 0; top: 0; pointer-events: none; transition: opacity var(--dur) var(--ease); }
+/* Vertex's UI scale zooms the page; the canvas is sized in window pixels like the boxes it reads, so it undoes that zoom. */
+#glass { zoom: calc(1 / var(--ui-scale, 1)); position: absolute; left: 0; top: 0; pointer-events: none; transition: opacity var(--dur) var(--ease); }
 #glass[hidden] { display: none; }
 html.peek #glass { opacity: 0; }
 body:has(> #board.switching) #glass { opacity: 0; transition: none; }

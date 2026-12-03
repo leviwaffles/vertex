@@ -9,7 +9,7 @@
 //  - Private windows can't use AI unless Settings → AI allows it.
 import { KeyStore } from './aikeys'
 import { app, clipboard, safeStorage } from 'electron'
-import { GoogleGenAI, type Content, type Part } from '@google/genai'
+import { GoogleGenAI, ThinkingLevel, type Content, type Part } from '@google/genai'
 import {
   BLOCK_REASONS,
   MAX_IMAGE_B64,
@@ -187,6 +187,49 @@ function buildContents(chat: Chat, uptoId: string): Content[] {
   return out
 }
 
+/** Models that refused a thinking level (older ones); asked without it from then on. */
+const noThinkingLevel = new Set<string>()
+
+/** Busy, overloaded, or the connection dropped before anything arrived: worth trying again. */
+function transient(err: unknown): boolean {
+  const e = err as { status?: number; message?: string; code?: string; cause?: { code?: string } }
+  const status = typeof e?.status === 'number' ? e.status : 0
+  // A used-up daily quota won't come back in a second; a busy server usually does.
+  if (status === 429) return !/exceeded your current quota|per day/i.test(String(e?.message ?? ''))
+  if ([500, 502, 503, 504].includes(status)) return true
+  return !status && /fetch failed|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket|network|UND_ERR/i.test(`${e?.message ?? ''} ${e?.code ?? ''} ${e?.cause?.code ?? ''}`)
+}
+
+/**
+ * Start the answer. Quick answers ask the model to think less first (most of the wait before the first
+ * word). Gemini sometimes answers "busy" or drops the connection: up to two more tries, a moment apart,
+ * all before any text has arrived, so nothing is ever shown twice.
+ */
+async function openStream(key: string, chat: Chat, replyId: string, signal: AbortSignal) {
+  const model = settings.value.ai.model
+  const quick = settings.value.ai.speed !== 'thorough'
+  for (let attempt = 0; ; attempt++) {
+    const level = quick && !noThinkingLevel.has(model)
+    try {
+      return await client(key).models.generateContentStream({
+        model,
+        contents: buildContents(chat, replyId),
+        config: { systemInstruction: SYSTEM_INSTRUCTION, abortSignal: signal, ...(level ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : {}) }
+      })
+    } catch (err) {
+      if (signal.aborted) throw err
+      const msg = String((err as Error)?.message ?? '')
+      if (level && (err as { status?: number })?.status === 400 && /thinking/i.test(msg)) {
+        noThinkingLevel.add(model)
+        continue
+      }
+      if (attempt >= 2 || !transient(err)) throw err
+      await new Promise((r) => setTimeout(r, attempt === 0 ? 700 : 2000))
+      if (signal.aborted) throw err
+    }
+  }
+}
+
 async function run(tabId: number, chat: Chat, reply: AiMessage): Promise<void> {
   const key = readKey()
   const panel = () => panelFor(tabId)
@@ -215,11 +258,7 @@ async function run(tabId: number, chat: Chat, reply: AiMessage): Promise<void> {
   }
   wait(STALL_FIRST_MS)
   try {
-    const stream = await client(key).models.generateContentStream({
-      model: settings.value.ai.model,
-      contents: buildContents(chat, reply.id),
-      config: { systemInstruction: SYSTEM_INSTRUCTION, abortSignal: abort.signal }
-    })
+    const stream = await openStream(key, chat, reply.id, abort.signal)
     let blocked = false
     for await (const chunk of stream) {
       if (abort.signal.aborted) break
