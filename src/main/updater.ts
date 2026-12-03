@@ -14,7 +14,11 @@ import { checkUpdateSignature, UPDATE_PUBLIC_KEY } from './updatesig'
 const testUrl = !app.isPackaged ? process.env.VERTEX_UPDATE_URL : undefined
 const publicKey = (!app.isPackaged && process.env.VERTEX_UPDATE_KEY) || UPDATE_PUBLIC_KEY
 
-let status: UpdateStatus = { state: app.isPackaged || testUrl ? 'idle' : 'disabled', message: app.isPackaged || testUrl ? undefined : 'Updates are off in development builds.' }
+/** Updates are published for the Windows installer only; Linux AppImages are downloaded by hand for now. */
+const linux = process.platform === 'linux' && !testUrl
+let status: UpdateStatus = linux
+  ? { state: 'disabled', message: 'On Linux, get new versions by downloading the latest AppImage.' }
+  : { state: app.isPackaged || testUrl ? 'idle' : 'disabled', message: app.isPackaged || testUrl ? undefined : 'Updates are off in development builds.' }
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let updater: any = null
 /** A downloaded update stays offered while later checks run (or fail, offline). */
@@ -29,7 +33,7 @@ function set(s: UpdateStatus): void {
 export const updateStatus = () => status
 
 export async function initUpdater(): Promise<void> {
-  if (!app.isPackaged && !testUrl) return
+  if ((!app.isPackaged && !testUrl) || linux) return
   const mod = await import('electron-updater')
   // A lazy getter on the CommonJS module: not among the named exports an ES import sees.
   updater = mod.autoUpdater ?? mod.default?.autoUpdater

@@ -1,0 +1,44 @@
+# Builds the Linux AppImage on GitHub's Linux machines: for every version tag (vX.Y.Z, made by
+# scripts/release.mjs) and on demand (Actions › Linux AppImage › Run workflow).
+# Tags get a GitHub release with the AppImage attached; on-demand runs keep it as a download on the run's page.
+name: Linux AppImage
+
+on:
+  push:
+    tags: ['v*']
+    # and when this file changes, to check the build itself
+    branches: [main]
+    paths: ['.github/workflows/appimage.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  appimage:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run dist:linux
+      - name: Find the AppImage
+        id: out
+        run: echo "file=$(ls release/*/Vertex-*.AppImage | head -1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Vertex-AppImage
+          path: ${{ steps.out.outputs.file }}
+          if-no-files-found: error
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "Vertex ${GITHUB_REF_NAME#v}" --notes "Linux AppImage. Download it, make it runnable (chmod +x), and open it."
+          gh release upload "$GITHUB_REF_NAME" "${{ steps.out.outputs.file }}" --clobber

@@ -15,6 +15,14 @@ win:
   executableName: Vertex
   target: nsis
   # Code signing: set CSC_LINK / CSC_KEY_PASSWORD (or Azure Trusted Signing) — see README.
+linux:
+  icon: build/icon.png
+  executableName: vertex
+  category: Network
+  synopsis: A calm browser with a widget new tab
+  target: AppImage
+appImage:
+  artifactName: Vertex-${version}-${arch}.${ext}
 nsis:
   oneClick: false
   perMachine: false
