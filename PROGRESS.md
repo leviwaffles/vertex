@@ -349,3 +349,8 @@ Your choice: every width and height is a Fibonacci number of cells (not only the
 - Quick answers now ask for the least thinking (MINIMAL; models that refuse it get LOW, then none, remembered per model), send at most the first 21,000 characters of a long page (Thorough sends up to 60,000), and open the connection to Gemini as soon as the question box gets focus, so the first answer skips the handshake.
 - Each answer shows how long it took: to the first words, and to the end ("1.2 s · 3.4 s"), so slowness can be pinned on the model or the network.
 - Checks: `aiflow2.cjs` 9/9, `aiflow.cjs`, 588 unit and 21 end-to-end tests. Still not measured against real Gemini (no key here).
+
+## Embed: desktop or mobile version — done (2026-12-03)
+
+- Embed widget › Version of the page: Desktop (as before) or Mobile. Mobile lays the page out at a phone's width (390 px), scaled to fill the widget (crop still works; zoom is for Desktop), and main asks for the page and everything it loads as Chrome on Android (user-agent and client hints), for sites that choose their mobile version on the server. Only frames the Embed widget names this way on a new tab are affected (`MOBILE_FRAME`, security.ts). Not changed: the page's own JavaScript still reads a desktop `navigator.userAgent`, and there's no touch emulation.
+- Checked with `embedm.cjs` 6/6 (a local page that reports what it was asked with), 2 new unit tests, 590 unit and 21 end-to-end tests, board-s8.

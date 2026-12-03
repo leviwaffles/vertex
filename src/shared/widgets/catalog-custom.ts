@@ -12,8 +12,9 @@ export const embed: WidgetDef = {
   size: { default: { w: 5, h: 5 }, min: { w: 2, h: 2 }, max: { w: 13, h: 13 } },
   settings: [
     { key: 'url', label: 'Address', type: 'url', default: '', placeholder: 'https://example.com' },
+    { key: 'version', label: 'Version of the page', type: 'select', default: 'desktop', options: [{ value: 'desktop', label: 'Desktop' }, { value: 'mobile', label: 'Mobile' }], help: 'Mobile shows the page as a phone gets it: laid out for a phone’s width and scaled to fit.' },
     { key: 'refresh', label: 'Reload every', type: 'select', default: '0', options: [{ value: '0', label: 'Never' }, { value: '1', label: 'Minute' }, { value: '5', label: '5 minutes' }, { value: '15', label: '15 minutes' }, { value: '60', label: 'Hour' }] },
-    { key: 'zoom', label: 'Zoom', type: 'slider', default: 100, min: 25, max: 200, step: 5, unit: '%' },
+    { key: 'zoom', label: 'Zoom', type: 'slider', showIf: { key: 'version', is: ['desktop'] }, default: 100, min: 25, max: 200, step: 5, unit: '%' },
     { key: 'crop', label: 'Show only part of the page', type: 'toggle', default: false },
     { key: 'cropX', label: 'From the left', type: 'number', default: 0, min: 0, max: 5000, step: 10, unit: 'px', showIf: { key: 'crop', is: [true] } },
     { key: 'cropY', label: 'From the top', type: 'number', default: 0, min: 0, max: 20000, step: 10, unit: 'px', showIf: { key: 'crop', is: [true] } },

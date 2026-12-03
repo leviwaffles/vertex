@@ -27,6 +27,18 @@ export function firefoxUserAgent(now = Date.now()): string {
   return `Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:${v}.0) Gecko/20100101 Firefox/${v}.0`
 }
 
+/**
+ * The same Chrome as a phone sees it (the reduced user-agent Chrome on Android sends), for embedded pages
+ * shown in their mobile version.
+ */
+export function mobileUserAgent(desktop: string): string {
+  const v = desktop.match(/Chrome\/(\d+)/)?.[1] ?? '130'
+  return `Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${v}.0.0.0 Mobile Safari/537.36`
+}
+
+/** The name the Embed widget gives a frame that should get a page's mobile version. */
+export const MOBILE_FRAME = 'vx-embed-mobile'
+
 export function cleanUserAgent(ua: string): string {
   return ua
     .replace(/\s(?!(?:Chrome|Safari|AppleWebKit|Mobile)\/)[A-Za-z][\w.-]*\/\S+/g, '')
