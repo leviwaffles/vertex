@@ -60,7 +60,7 @@ export type GlassOverrides = Partial<GlassLook>
 /** What each variant sets (§4). Solid turns the glass off and leaves the numbers for switching back. */
 export const VARIANT_PRESETS: Record<GlassVariant, Pick<GlassLook, 'blur' | 'refraction' | 'tintStrength'> | null> = {
   clear: { blur: 2, refraction: 100, tintStrength: 0 },
-  regular: { blur: 5, refraction: 80, tintStrength: 8 },
+  regular: { blur: 3, refraction: 89, tintStrength: 8 },
   tinted: { blur: 8, refraction: 60, tintStrength: 21 },
   solid: null
 }
@@ -111,11 +111,17 @@ export function cleanGlassOverrides(v: unknown): GlassOverrides | undefined {
 }
 
 /** The global settings from stored JSON: every key present and valid, nothing else. */
+/** Regular used to be frostier (5 px, 80%); settings still on exactly that preset move to the new one. */
+function updatePreset(o: GlassOverrides | undefined): GlassOverrides | undefined {
+  if (o?.variant === 'regular' && o.blur === 5 && o.refraction === 80) return { ...o, ...VARIANT_PRESETS.regular! }
+  return o
+}
+
 export function cleanGlass(v: unknown): GlassSettings {
   const src = isObj(v) ? v : {}
   return {
     ...GLASS_DEFAULTS,
-    ...cleanGlassOverrides(src),
+    ...updatePreset(cleanGlassOverrides(src)),
     enabled: typeof src.enabled === 'boolean' ? src.enabled : GLASS_DEFAULTS.enabled,
     ignoreTransparency: typeof src.ignoreTransparency === 'boolean' ? src.ignoreTransparency : GLASS_DEFAULTS.ignoreTransparency,
     performance: GLASS_PERFORMANCE.includes(src.performance as GlassPerformance) ? (src.performance as GlassPerformance) : GLASS_DEFAULTS.performance

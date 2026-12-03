@@ -112,11 +112,16 @@ void main() {
 
   // Lens: the edge shows what lies further in.
   float off = sLens.z > 0.0 ? bend(u, sLens.y, sLens.z * (1.0 + sMotion.z)) : 0.0;
+  // And the whole surface is a shallow dome: it magnifies what's behind it, most halfway to each edge and
+  // easing to nothing at the center, so the wallpaper visibly warps across the glass, not only at the rim.
+  vec2 q = clamp(vP / max(sBox.zw, vec2(1.0)), -1.0, 1.0);
+  vec2 dome = vec2(q.x * (1.0 - q.y * q.y), q.y * (1.0 - q.x * q.x)) * min(sBox.z, sBox.w) * ${f(LENS.dome)} * sMotion.x * (1.0 + sMotion.z) * step(0.001, sLens.z);
+  vec2 at = vWin - dome;
   vec3 c;
-  if (sLook.y > 0.5 && off > 0.1) {
-    float k = ${f(LENS.split / 100)} * u;
-    c = vec3(wall(vWin - n * off * (1.0 - k)).r, wall(vWin - n * off).g, wall(vWin - n * off * (1.0 + k)).b);
-  } else c = wall(vWin - n * off);
+  if (sLook.y > 0.5 && (off > 0.1 || length(dome) > 0.5)) {
+    float k = ${f(LENS.split / 100)} * max(u, 0.5 * length(q));
+    c = vec3(wall(at - n * off * (1.0 - k) - dome * k).r, wall(at - n * off).g, wall(at - n * off * (1.0 + k) + dome * k).b);
+  } else c = wall(at - n * off);
 
   // Richer colors, a thin veil of the theme's surface (thinnest at the rim, where the lens is), the tint.
   // Gentler than the CSS glass's: there, the frost had already taken some color away.

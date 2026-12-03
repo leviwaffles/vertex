@@ -39,14 +39,18 @@ export const SCALE = { hover: 1.02, press: 0.98 } as const
  * Lens shape. Shapes closer than `merge` px flow together. `depth`: how thick the glass is, px. `split`:
  * how much more blue bends than red, percent. `overscan`: how far past the window glass is drawn, px.
  */
-export const LENS = { bevelMin: 13, bevelMax: 21, merge: 21, index: 1.5, depth: 34, split: 8, overscan: 144 } as const
+/**
+ * dome: how far the whole surface bends what's behind it, as a share of the shape's smaller half-size
+ * at full refraction (a thick, slightly domed lens, as in Haze's glass); the rim bevel bends more on top.
+ */
+export const LENS = { bevelMin: 13, bevelMax: 21, merge: 21, index: 1.5, depth: 34, split: 8, overscan: 144, dome: 0.382 } as const
 
 /** How far the cursor's light reaches: the glint, and the rim, px. */
 export const LIGHT = { near: 89, glint: 233, far: 377 } as const
 /** Colors behind the glass come through a little richer. */
 export const SATURATE = PHI
 /** How much theme surface is in the glass, percent: just enough to read on. */
-export const VEIL = { clear: 8, regular: 34, tinted: 21 } as const
+export const VEIL = { clear: 5, regular: 13, tinted: 21 } as const
 
 /** Text scheme switching by the wallpaper's luminance under an element (hysteresis). */
 export const LUMA = { up: 0.55, down: 0.45, sampleWidth: 89, sampleMs: 377, minContrast: 4.5 } as const
