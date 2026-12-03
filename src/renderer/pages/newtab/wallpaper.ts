@@ -101,7 +101,8 @@ export class Wallpaper {
 
   scroll(): void {
     // On the two elements, not the root: a variable there would restyle the whole page on every frame.
-    const t = this.move.mode === 'parallax' ? `translate3d(0, ${-Math.round(scrollY * this.move.factor)}px, 0)` : ''
+    // scrollY is in window pixels; the elements sit under Vertex's UI scale (a CSS zoom), so divide it out.
+    const t = this.move.mode === 'parallax' ? `translate3d(0, ${-Math.round(scrollY * this.move.factor) / (document.documentElement.currentCSSZoom || 1)}px, 0)` : ''
     this.canvas.style.transform = t
     this.image.style.transform = t
   }

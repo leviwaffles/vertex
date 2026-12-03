@@ -70,6 +70,8 @@ export interface Board {
   grid: { cols: number; row: number; gap: number }
   /** Widget sizes: Fibonacci numbers of cells (the default), or any size. Boards from before this have none and are converted. */
   sizing: 'fib' | 'free'
+  /** Use the narrow and wide layouts as the window changes size. Off: the layout stays, widgets just get narrower or wider. */
+  reflow?: boolean
   collision: 'push' | 'swap' | 'overlap'
   compact: boolean
   align: 'top' | 'center'
@@ -301,6 +303,7 @@ export function cleanBoard(v: unknown): Board | null {
     sizing: v.sizing === 'free' ? 'free' : 'fib',
     collision: mode === 'grid' && v.collision === 'overlap' ? 'push' : oneOf(v.collision, ['push', 'swap', 'overlap'] as const, d.collision),
     compact: v.compact === true,
+    ...(v.reflow === true ? { reflow: true } : {}),
     align: oneOf(v.align, ['top', 'center'] as const, d.align),
     maxWidth: Math.round(num(v.maxWidth, d.maxWidth, 480, 4000)),
     margin: Math.round(num(v.margin, d.margin, 0, 200)),

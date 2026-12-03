@@ -232,6 +232,7 @@ export function normalizeSettings(raw: unknown): Settings {
   s.layout.elevation = Math.min(4, Math.max(0, Math.round(s.layout.elevation)))
   if (!MODEL_ID.test(s.ai.model)) s.ai.model = DEFAULT_AI_MODEL
   if (!['text', 'visual', 'both'].includes(s.ai.defaultMode)) s.ai.defaultMode = 'text'
+  if (s.ai.speed !== 'quick' && s.ai.speed !== 'thorough') s.ai.speed = 'quick'
   s.ai.neverSend = cleanPatterns(s.ai.neverSend)
   s.ai.panelWidth = Math.min(720, Math.max(300, Math.round(s.ai.panelWidth)))
   const g = s.widgetGlobals

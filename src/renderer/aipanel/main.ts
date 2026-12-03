@@ -576,32 +576,59 @@ vx.on('ai', (ev: AiEvent) => {
   if (ev.type === 'delta') {
     m.text += ev.text
     scheduleStream(m)
-  } else if (ev.type === 'done') {
-    m.streaming = false
-    m.stopped = ev.stopped
-  } else if (ev.type === 'error') {
-    m.streaming = false
-    m.error = ev.error
+    return
   }
-  if (ev.type !== 'delta') {
-    ctx.busy = false
+  const finish = () => {
+    if (ev.type === 'done') {
+      m.streaming = false
+      m.stopped = ev.stopped
+    } else {
+      m.streaming = false
+      m.error = ev.error
+    }
+    revealed.delete(m.id)
+    ctx!.busy = false
     drawMessages()
     drawComposer()
   }
+  // Let the text that's still being revealed finish smoothly first (an error shows at once).
+  if (ev.type === 'done' && revealing(m)) afterReveal.set(m.id, finish)
+  else finish()
 })
 
-// Re-render the streaming answer at most once per frame.
+// The answer arrives in bursts; it's revealed at an even pace instead, quicker when far behind (it
+// catches up in about a third of a second), on word boundaries. Reduced motion shows it at once.
+const revealed = new Map<string, number>()
+const afterReveal = new Map<string, () => void>()
 let streamFrame = 0
+const revealing = (m: AiMessage) => (revealed.get(m.id) ?? m.text.length) < m.text.length
 function scheduleStream(m: AiMessage): void {
   if (streamFrame) return
   streamFrame = requestAnimationFrame(() => {
     streamFrame = 0
     const ref = msgEls.get(m.id)
     if (!ref) return drawMessages()
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('reduce-motion')
+    let shown = revealed.get(m.id) ?? 0
+    const left = m.text.length - shown
+    if (reduce || left <= 0) shown = m.text.length
+    else {
+      // About 18 frames to catch up, 2 to 60 characters a frame (more only when very far behind).
+      shown += Math.min(left > 2000 ? left : 60, Math.max(2, Math.ceil(left / 18)))
+      const space = m.text.slice(shown, shown + 12).search(/\s/)
+      shown = Math.min(m.text.length, space >= 0 ? shown + space : shown)
+    }
+    revealed.set(m.id, shown)
     const stick = nearBottom()
-    ref.body.replaceChildren(renderMarkdown(m.text))
+    ref.body.replaceChildren(renderMarkdown(m.text.slice(0, shown)))
     ref.text = m.text
     if (stick) toBottom()
+    if (shown < m.text.length) scheduleStream(m)
+    else {
+      const then = afterReveal.get(m.id)
+      afterReveal.delete(m.id)
+      then?.()
+    }
   })
 }
 
