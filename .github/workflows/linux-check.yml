@@ -1,0 +1,39 @@
+# Vertex's Linux-only parts on a real Linux machine: keeping secrets (with and without a keyring), importing
+# from other browsers' Linux folders, and "Make default" (scripts/ci/linux-check.cjs).
+# Runs on demand, and when those parts change.
+name: Linux check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/linux-check.yml'
+      - 'scripts/ci/linux-check.cjs'
+      - 'src/main/securestore.ts'
+      - 'src/main/importer.ts'
+      - 'src/main/importfirefox.ts'
+      - 'src/main/linuxdesktop.ts'
+      - 'src/main/defaultBrowser.ts'
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb dbus-x11 gnome-keyring xdg-utils desktop-file-utils >/dev/null
+      - run: npm run build
+      - name: Without a keyring
+        run: xvfb-run -a node scripts/ci/linux-check.cjs no-keyring
+      - name: With GNOME Keyring
+        run: |
+          dbus-run-session -- bash -c '
+            echo -n test | gnome-keyring-daemon --unlock --components=secrets >/dev/null
+            XDG_CURRENT_DESKTOP=GNOME xvfb-run -a node scripts/ci/linux-check.cjs keyring
+          '

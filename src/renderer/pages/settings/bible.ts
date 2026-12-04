@@ -93,7 +93,7 @@ function online(): HTMLElement {
     const st = await vx.invoke('bible.onlineStatus')
     const b = ctx.settings.bible
     const rows: HTMLElement[] = []
-    if (!st.encryption) rows.push(h('p.note', 'Windows encryption isn’t available, so Vertex can’t keep keys.'))
+    if (!st.encryption) rows.push(h('p.note', 'Secure storage isn’t available, so Vertex can’t keep keys.'))
     rows.push(
       keyRow('esv', 'ESV (English Standard Version)', 'A free key from api.esv.org for non-commercial use. Vertex keeps at most 500 ESV verses on this computer, and shows “ESV”, the notice and a link to esv.org with the text.', st.esv, 'https://api.esv.org/')
     )

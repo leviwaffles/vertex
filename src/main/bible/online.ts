@@ -3,6 +3,7 @@
 // checked addresses), and the on-disk cache each provider's terms allow. Nothing is requested until you
 // save a key. Pure parts: src/shared/bible/online.ts.
 import { app, safeStorage } from 'electron'
+import { canEncrypt } from '../securestore'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -67,7 +68,7 @@ const keyFile = () => dataPath('bible-keys.bin')
 
 function readKeys(): Keys {
   try {
-    if (!safeStorage.isEncryptionAvailable() || !fs.existsSync(keyFile())) return {}
+    if (!canEncrypt() || !fs.existsSync(keyFile())) return {}
     const o = JSON.parse(safeStorage.decryptString(fs.readFileSync(keyFile()))) as Keys
     return {
       ...(typeof o.esv === 'string' ? { esv: o.esv } : {}),
@@ -99,7 +100,7 @@ export function onlineStatus(): OnlineStatus {
   return {
     esv: !!k.esv,
     api: !!k.api,
-    encryption: safeStorage.isEncryptionAvailable(),
+    encryption: canEncrypt(),
     apiCopyright: readMeta()?.copyright ?? ''
   }
 }
@@ -111,8 +112,8 @@ export async function saveKey(provider: OnlineId, raw: string): Promise<{ ok: bo
   const key = raw.trim()
   if (!plausible(key))
     return { ok: false, message: 'That doesn’t look like an API key. Copy it again from your account page.' }
-  if (!safeStorage.isEncryptionAvailable())
-    return { ok: false, message: 'Windows encryption isn’t available, so Vertex won’t store the key.' }
+  if (!canEncrypt())
+    return { ok: false, message: 'Secure storage isn’t available, so Vertex won’t store the key.' }
   try {
     if (provider === 'esv') {
       const r = await get(

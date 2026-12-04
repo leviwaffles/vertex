@@ -103,7 +103,7 @@ export class KeyStore {
 
   /** Save a key and use it. The same key saved again is just selected (and renamed if a name is given). */
   add(plain: string, name?: string): { ok: boolean; message: string; id?: string } {
-    if (!this.crypto.available()) return { ok: false, message: 'Windows encryption isn’t available, so Vertex won’t store the key.' }
+    if (!this.crypto.available()) return { ok: false, message: 'Secure storage isn’t available, so Vertex won’t store the key.' }
     const f = this.load()
     const same = f.keys.find((k) => this.plain(k) === plain)
     const label = (name ?? '').trim()

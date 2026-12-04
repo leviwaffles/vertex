@@ -108,7 +108,7 @@ export interface SystemInfo {
 }
 
 export interface ImportSource {
-  browser: 'chrome' | 'edge'
+  browser: 'chrome' | 'edge' | 'brave' | 'chromium' | 'firefox'
   profile: string
   label: string
   path: string
@@ -207,7 +207,8 @@ export interface Api {
   'background.pickImage': [[], string | null]
   'import.sources': [[], ImportSource[]]
   'import.run': [[source: ImportSource, what: { bookmarks: boolean; history: boolean }], { bookmarks: number; history: number }]
-  'defaultBrowser.open': [[], void]
+  /** Windows: opens Default Apps. Linux: makes Vertex the default, and says how it went. */
+  'defaultBrowser.open': [[], { ok: boolean; message: string } | void]
   'updates.status': [[], UpdateStatus]
   'updates.check': [[], void]
   'updates.install': [[], void]
@@ -396,7 +397,7 @@ export interface AiSendRequest {
 
 export interface AiKeyStatus {
   set: boolean
-  /** Windows encryption (DPAPI) is available, so a key can be stored. */
+  /** Secure storage is available (Windows encryption, or a keyring on Linux), so a key can be stored. */
   encryption: boolean
   /** The saved key in use. */
   active: string | null

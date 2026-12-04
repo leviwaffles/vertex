@@ -16,7 +16,7 @@ import { hardenDefaultSessions } from './security'
 import { initBrowser, restoreOrOpen } from './browser'
 import { initAdblock } from './adblock'
 import { initUpdater } from './updater'
-import { urlFromArgs } from './defaultBrowser'
+import { refreshDesktopEntry, urlFromArgs } from './defaultBrowser'
 import { cleanUserAgent } from '@shared/useragent'
 import { currentWindow, openUrl, runAction } from './actions'
 import { BrowserWin } from './window'
@@ -65,6 +65,7 @@ if (!app.requestSingleInstanceLock()) {
     restoreOrOpen(urlFromArgs(process.argv))
     void initAdblock()
     void initUpdater().catch((err) => console.error('updates failed to start', err))
+    refreshDesktopEntry()
   })
 
   app.on('window-all-closed', () => {

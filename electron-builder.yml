@@ -21,6 +21,10 @@ linux:
   category: Network
   synopsis: A calm browser with a widget new tab
   target: AppImage
+  # The icon Vertex gives its app-menu entry when it's made the default browser (linuxdesktop.ts).
+  extraResources:
+    - from: build/icon.png
+      to: icon.png
 appImage:
   artifactName: Vertex-${version}-${arch}.${ext}
   # Keep Chromium's sandbox on: electron-builder's default menu entry adds --no-sandbox. (Its launcher still

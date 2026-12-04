@@ -1,6 +1,7 @@
 // System monitor data, read in main (widgets never touch the OS): CPU load from os.cpus() deltas,
-// memory from os, the system drive's free space from fs.statfs, network throughput from `netstat -e`
-// byte counters, and the battery from one cached PowerShell CIM query per minute (none on desktops).
+// memory from os, the system drive's free space from fs.statfs, network throughput from byte counters
+// (Windows: `netstat -e`; Linux: /proc/net/dev), and the battery (Windows: one cached PowerShell CIM query
+// per minute; Linux: /sys/class/power_supply). None on desktops.
 // Everything is sampled only while a System monitor widget asks, and nothing is stored.
 import os from 'node:os'
 import fs from 'node:fs'
@@ -48,10 +49,50 @@ export function parseNetstat(out: string): { rx: number; tx: number } | null {
 const run = (file: string, args: string[], timeout = 4000) =>
   new Promise<string>((res) => execFile(file, args, { windowsHide: true, timeout }, (err, stdout) => res(err ? '' : String(stdout))))
 
+/** Received/sent byte totals from /proc/net/dev, every interface but loopback. */
+export function parseProcNetDev(text: string): { rx: number; tx: number } | null {
+  let rx = 0, tx = 0, seen = false
+  for (const line of text.split('\n')) {
+    const m = /^\s*([^:\s]+):\s*(.*)$/.exec(line)
+    if (!m || m[1] === 'lo') continue
+    const n = m[2].trim().split(/\s+/).map(Number)
+    if (n.length < 9 || n.some((x) => !Number.isFinite(x))) continue
+    rx += n[0]
+    tx += n[8]
+    seen = true
+  }
+  return seen ? { rx, tx } : null
+}
+
+/** A battery from /sys/class/power_supply/<name>/{type,capacity,status}; null for chargers and the like. */
+export function linuxBattery(type: string, capacity: string, status: string): SysStats['battery'] {
+  if (type.trim() !== 'Battery') return null
+  const percent = Number(capacity.trim())
+  if (!Number.isFinite(percent)) return null
+  return { percent: Math.max(0, Math.min(100, Math.round(percent))), charging: status.trim() !== 'Discharging' }
+}
+
+/** Memory in use on Linux: what isn't available (free memory alone leaves out the reclaimable cache). */
+function linuxMemUsed(): number | null {
+  try {
+    const kb = /^MemAvailable:\s+(\d+) kB/m.exec(fs.readFileSync('/proc/meminfo', 'utf8'))?.[1]
+    return kb ? os.totalmem() - Number(kb) * 1024 : null
+  } catch {
+    return null
+  }
+}
+
+const read = (p: string) => {
+  try {
+    return fs.readFileSync(p, 'utf8')
+  } catch {
+    return ''
+  }
+}
+
 let lastNet: { rx: number; tx: number; at: number } | null = null
 async function network(): Promise<SysStats['net']> {
-  if (process.platform !== 'win32') return null
-  const n = parseNetstat(await run('netstat', ['-e']))
+  const n = process.platform === 'win32' ? parseNetstat(await run('netstat', ['-e'])) : process.platform === 'linux' ? parseProcNetDev(read('/proc/net/dev')) : null
   if (!n) return null
   const now = Date.now()
   const prev = lastNet
@@ -63,8 +104,22 @@ async function network(): Promise<SysStats['net']> {
 
 let battery: { value: SysStats['battery']; at: number } | null = null
 async function batteryInfo(): Promise<SysStats['battery']> {
-  if (process.platform !== 'win32') return null
   if (battery && Date.now() - battery.at < 60_000) return battery.value
+  if (process.platform === 'linux') {
+    const dir = '/sys/class/power_supply'
+    let value: SysStats['battery'] = null
+    try {
+      for (const name of fs.readdirSync(dir)) {
+        value = linuxBattery(read(path.join(dir, name, 'type')), read(path.join(dir, name, 'capacity')), read(path.join(dir, name, 'status')))
+        if (value) break
+      }
+    } catch {
+      value = null
+    }
+    battery = { value, at: Date.now() }
+    return value
+  }
+  if (process.platform !== 'win32') return null
   const out = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Get-CimInstance Win32_Battery | Select-Object -First 1 EstimatedChargeRemaining,BatteryStatus | ConvertTo-Json -Compress'], 8000)
   let value: SysStats['battery'] = null
   try {
@@ -99,7 +154,7 @@ export async function sysStats(): Promise<SysStats> {
     cpu,
     cores: cpus.length,
     cpuName: (cpus[0]?.model ?? '').replace(/\s+/g, ' ').trim(),
-    mem: { used: os.totalmem() - os.freemem(), total: os.totalmem() },
+    mem: { used: (process.platform === 'linux' ? linuxMemUsed() : null) ?? os.totalmem() - os.freemem(), total: os.totalmem() },
     disk: disk(),
     net,
     battery: bat,

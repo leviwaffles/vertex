@@ -3,6 +3,7 @@
 // ask which keys are set, but can never read one back: main puts the key into the outgoing request
 // itself (see fetch.ts), and only toward that widget's allowed hosts.
 import { safeStorage } from 'electron'
+import { canEncrypt } from '../securestore'
 import fs from 'node:fs'
 import { dataPath, readJson, writeFileAtomic } from '../store'
 
@@ -38,7 +39,7 @@ function persist(): void {
   }
 }
 
-export const secretsAvailable = (): boolean => safeStorage.isEncryptionAvailable()
+export const secretsAvailable = (): boolean => canEncrypt()
 
 export function setSecret(instanceId: string, name: string, value: string | null): void {
   if (!KEY.test(name)) throw new Error('Bad key name')
@@ -50,7 +51,7 @@ export function setSecret(instanceId: string, name: string, value: string | null
     }
   } else {
     if (value.length > MAX) throw new Error('That key is too long')
-    if (!secretsAvailable()) throw new Error('Windows encryption isn’t available, so Vertex won’t store the key.')
+    if (!secretsAvailable()) throw new Error('Secure storage isn’t available, so Vertex won’t store the key.')
     all[instanceId] = { ...(all[instanceId] ?? {}), [name]: safeStorage.encryptString(value).toString('base64') }
   }
   persist()
