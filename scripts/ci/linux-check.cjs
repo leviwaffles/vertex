@@ -42,6 +42,15 @@ const check = (n, ok, info = '') => { ok ? pass++ : fail++; console.log(`${ok ? 
   while (!(c = app.windows().find((w) => w.url().startsWith('vertex://chrome')))) await sleep(50)
   await c.waitForSelector('.titlebar')
   const backend = await app.evaluate(({ safeStorage }) => safeStorage.getSelectedStorageBackend())
+  // Chromium marks what it encrypts: v10 = its built-in key (no keyring), v11 = the keyring.
+  const probe = await app.evaluate(async ({ safeStorage }) => {
+    const tag = (b) => (b ? Buffer.from(b).subarray(0, 3).toString() : null)
+    let sync = null, async = null, asyncOk = null
+    try { sync = tag(safeStorage.encryptString('probe')) } catch (e) { sync = 'error ' + e.message }
+    try { asyncOk = await safeStorage.isAsyncEncryptionAvailable(); async = tag(await safeStorage.encryptStringAsync('probe')) } catch (e) { async = 'error ' + e.message }
+    return { sync, asyncOk, async, after: safeStorage.getSelectedStorageBackend() }
+  })
+  console.log('   probe ' + JSON.stringify(probe))
   console.log(`   backend ${backend}; desktop ${await app.evaluate(() => process.env.XDG_CURRENT_DESKTOP)}; D-Bus ${await app.evaluate(() => !!process.env.DBUS_SESSION_BUS_ADDRESS)}; args ${process.env.VX_EXTRA_ARGS ?? ''}`)
   await c.evaluate(() => window.vertex.invoke('action.run', 'open.settings', 'advanced'))
   let s
