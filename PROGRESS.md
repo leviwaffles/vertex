@@ -363,3 +363,18 @@ Your choice: every width and height is a Fibonacci number of cells (not only the
   refreshed at most 30 times a second (WALL_FRAME); it's blurred there, so it doesn't show.
 - Measured off-screen at 1600×1000: glass on, page busy 23% → 14% and worst pause 3 s → 25 ms; glass off,
   8% at 30 fps → 11% at 60 fps.
+
+## Linux: finishing touches (2026-12-03)
+- Import finds Chrome, Edge, Brave and Chromium in their Linux folders (also Snap/Flatpak), and Firefox on
+  Linux and Windows (places.sqlite: bookmarks + history; importfirefox.ts, unit-tested).
+- Make default on Linux: writes ~/.local/share/applications/vertex.desktop (+ icon) pointing at $APPIMAGE,
+  then `xdg-settings set default-web-browser`. The entry is re-pointed on start after an update renames the
+  AppImage. Local .html/.pdf paths and file:// addresses from the file manager open.
+- System monitor on Linux: battery (/sys/class/power_supply), network (/proc/net/dev), memory (MemAvailable).
+- Secrets: canEncrypt() (securestore.ts) refuses Chromium's built-in "basic_text" key on Linux.
+  FOUND: with Electron 45 the sync safeStorage calls can't encrypt on Linux at all ("Encryption is not
+  available"), so Linux copies have never stored passwords or keys. The async calls work, but on GitHub's
+  bare runner they also give v10 (built-in key) even with GNOME Keyring unlocked. Next: move to
+  encryptStringAsync/decryptStringAsync and confirm v11 (keyring) on a real desktop (Kubuntu box).
+- Checked on GitHub's Linux machine (linux-check.yml): no-keyring refusal, profile discovery, Firefox import,
+  the app-menu entry. xdg-settings can't set a default there (no desktop); Vertex says so.
