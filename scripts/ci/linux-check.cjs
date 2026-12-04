@@ -37,11 +37,12 @@ const check = (n, ok, info = '') => { ok ? pass++ : fail++; console.log(`${ok ? 
   fs.writeFileSync(appImage, '')
 
   const env = { ...process.env, HOME: home, XDG_CONFIG_HOME: path.join(home, '.config'), XDG_DATA_HOME: path.join(home, '.local', 'share'), APPIMAGE: appImage, VERTEX_PROFILE: path.join(home, 'vertex-profile'), VERTEX_TEST_OFFSCREEN: '1' }
-  const app = await electron.launch({ args: [root, '--vxtest', '--no-sandbox'], cwd: root, env })
+  const app = await electron.launch({ args: [root, '--vxtest', '--no-sandbox', ...(process.env.VX_EXTRA_ARGS ? process.env.VX_EXTRA_ARGS.split(' ') : [])], cwd: root, env })
   let c
   while (!(c = app.windows().find((w) => w.url().startsWith('vertex://chrome')))) await sleep(50)
   await c.waitForSelector('.titlebar')
   const backend = await app.evaluate(({ safeStorage }) => safeStorage.getSelectedStorageBackend())
+  console.log(`   backend ${backend}; desktop ${await app.evaluate(() => process.env.XDG_CURRENT_DESKTOP)}; D-Bus ${await app.evaluate(() => !!process.env.DBUS_SESSION_BUS_ADDRESS)}; args ${process.env.VX_EXTRA_ARGS ?? ''}`)
   await c.evaluate(() => window.vertex.invoke('action.run', 'open.settings', 'advanced'))
   let s
   while (!(s = app.windows().find((w) => w.url().startsWith('vertex://settings')))) await sleep(50)

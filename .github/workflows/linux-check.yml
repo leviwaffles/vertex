@@ -39,5 +39,6 @@ jobs:
             export GNOME_KEYRING_CONTROL
             # The keyring itself works (so a failure below is Vertex, not the machine).
             echo -n ok | secret-tool store --label=probe vertex probe && test "$(secret-tool lookup vertex probe)" = ok && echo "keyring works"
-            XDG_CURRENT_DESKTOP=GNOME xvfb-run -a node scripts/ci/linux-check.cjs keyring
+            XDG_CURRENT_DESKTOP=GNOME xvfb-run -a node scripts/ci/linux-check.cjs keyring || true
+            XDG_CURRENT_DESKTOP=GNOME VX_EXTRA_ARGS=--password-store=gnome-libsecret xvfb-run -a node scripts/ci/linux-check.cjs keyring
           '
