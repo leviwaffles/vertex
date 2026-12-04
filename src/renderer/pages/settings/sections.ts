@@ -1344,7 +1344,7 @@ export function ai(): HTMLElement {
   }
   const drawKey = (k: AiKeyStatus) => {
     keyState.textContent = !k.encryption
-      ? 'Windows encryption isn’t available, so Vertex can’t store a key.'
+      ? 'Secure storage isn’t available, so Vertex can’t store a key.'
       : k.keys.length
         ? k.keys.length > 1
           ? 'Pick the key the AI panel uses here or in the panel itself. Each key is encrypted with your Windows account.'
@@ -1701,13 +1701,37 @@ function describeSite(s: SiteSettings): string {
   return parts.length ? ' · ' + parts.join(' · ') : ''
 }
 
+/** Windows sends you to Default Apps; on Linux Vertex makes itself the default and says how it went. */
+function defaultBrowserRow(info: SystemInfo): HTMLElement {
+  const linux = info.platform.startsWith('linux')
+  const title = (on: boolean) => (on ? 'Vertex is your default browser' : 'Vertex is not your default browser')
+  const out = h('span.muted.small')
+  const r = row(
+    title(info.isDefaultBrowser),
+    info.isDefaultBrowser
+      ? h('span.badge-on', 'Default')
+      : h(
+          'div.inline.wrap',
+          button(linux ? 'Make default' : 'Make default…', async () => {
+            const res = await vx.invoke('defaultBrowser.open')
+            if (!res) return
+            out.textContent = res.message
+            if (res.ok) r.replaceWith(row(title(true), h('span.badge-on', 'Default')))
+          }, 'primary'),
+          out
+        ),
+    { help: linux ? 'Adds Vertex to your app menu and asks your desktop to make it the web browser.' : 'Windows asks you to confirm this in Settings → Default apps. Pick Vertex for web browser there.' }
+  )
+  return r
+}
+
 export function advanced(info: SystemInfo): HTMLElement {
   const s = ctx.settings
   const hostIn = h('input.input', { placeholder: 'example.com', style: 'flex:1' }) as HTMLInputElement
   const importBox = h('div.pad')
   void vx.invoke('import.sources').then((sources: ImportSource[]) => {
     if (!sources.length) {
-      importBox.append(h('p.note', 'No Chrome or Edge profiles were found on this PC.'))
+      importBox.append(h('p.note', 'No other browsers were found on this computer (Chrome, Edge, Brave, Chromium or Firefox).'))
       return
     }
     const sel = h('select.input', ...sources.map((x, i) => h('option', { value: String(i) }, x.label))) as HTMLSelectElement
@@ -1741,8 +1765,8 @@ export function advanced(info: SystemInfo): HTMLElement {
         hostIn.value = ''
       })))
     ),
-    group('Import', 'import', h('p.note', 'Bring bookmarks and history over from Chrome or Edge. Passwords and cookies are not imported.'), importBox),
-    group('Default browser', 'default', row(info.isDefaultBrowser ? 'Vertex is your default browser' : 'Vertex is not your default browser', info.isDefaultBrowser ? h('span.badge-on', 'Default') : button('Make default…', () => vx.invoke('defaultBrowser.open'), 'primary'), { help: 'Windows asks you to confirm this in Settings → Default apps. Pick Vertex for web browser there.' })),
+    group('Import', 'import', h('p.note', 'Bring bookmarks and history over from Chrome, Edge, Brave, Chromium or Firefox. Passwords and cookies are not imported.'), importBox),
+    group('Default browser', 'default', defaultBrowserRow(info)),
     group(
       'Backup',
       'backup',

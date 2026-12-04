@@ -268,7 +268,7 @@ function secretEl(name: string, label: string, placeholder: string, id: string, 
     vx.invoke('wsecret.names', instanceId)
       .then((r) => {
         if (!r.encryption) {
-          show(false, 'Windows encryption isn’t available, so keys can’t be saved')
+          show(false, 'Secure storage isn’t available, so keys can’t be saved')
           input.disabled = true
         } else show(r.names.includes(name))
       })

@@ -9,6 +9,7 @@
 //  - Private windows can't use AI unless Settings → AI allows it.
 import { KeyStore } from './aikeys'
 import { app, clipboard, safeStorage } from 'electron'
+import { canEncrypt } from './securestore'
 import { GoogleGenAI, ThinkingLevel, type Content, type Part } from '@google/genai'
 import {
   BLOCK_REASONS,
@@ -45,12 +46,12 @@ const MAX_MESSAGES = 60
 
 // ---------- API keys (several can be saved; each encrypted at rest; one is in use) ----------
 const keys = new KeyStore(() => dataPath('ai-keys.json'), {
-  available: () => safeStorage.isEncryptionAvailable(),
+  available: () => canEncrypt(),
   encrypt: (s) => safeStorage.encryptString(s),
   decrypt: (b) => safeStorage.decryptString(b)
 }, () => dataPath('ai-key.bin'))
 
-const readKey = (id?: string): string | null => (safeStorage.isEncryptionAvailable() ? keys.get(id) : null)
+const readKey = (id?: string): string | null => (canEncrypt() ? keys.get(id) : null)
 const hasKey = () => keys.list().active !== null
 
 /** Something about the keys changed: Settings and every AI panel redraw. */
@@ -72,7 +73,7 @@ const CONNECT_WINDOW = 15 * 60_000
 let connectUntil = 0
 const keyStatus = (): AiKeyStatus => {
   const l = keys.list()
-  return { set: l.active !== null, encryption: safeStorage.isEncryptionAvailable(), active: l.active, keys: l.keys }
+  return { set: l.active !== null, encryption: canEncrypt(), active: l.active, keys: l.keys }
 }
 
 function client(apiKey: string): GoogleGenAI {

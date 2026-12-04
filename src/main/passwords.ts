@@ -3,6 +3,7 @@
 // origin exactly matches the saved one, and only over HTTPS (or localhost). Nothing fills on page load.
 // Page scripts run in an isolated world: the page can't see or change Vertex's code, only the field values.
 import { clipboard, safeStorage, type WebContents } from 'electron'
+import { canEncrypt } from './securestore'
 import type { LoginSummary } from '@shared/types'
 import { generatePassword } from '@shared/safety'
 import type { PageLogins } from '@shared/ipc'
@@ -130,7 +131,7 @@ function saveBlocked(isPrivate: boolean, origin: string | null): string | undefi
   if (!settings.value.privacy.passwords) return 'Saving passwords is turned off (Settings → Passwords).'
   if (!origin) return 'Passwords are only saved for secure (HTTPS) sites.'
   if (isPrivate) return 'Passwords aren’t saved in private windows.'
-  if (!safeStorage.isEncryptionAvailable()) return 'Windows encryption isn’t available, so Vertex won’t store passwords.'
+  if (!canEncrypt()) return process.platform === 'linux' ? 'No keyring is running (like GNOME Keyring or KWallet), so Vertex won’t store passwords.' : 'Secure storage isn’t available, so Vertex won’t store passwords.'
   return undefined
 }
 
