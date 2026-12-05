@@ -447,9 +447,10 @@ function wireTab(el: HTMLElement, id: number): void {
     if (wasId !== null && e.dataTransfer?.dropEffect === 'none' && outside && win.tabs.length > 1) void vx.invoke('tab.toNewWindow', wasId)
   })
   el.addEventListener('dragover', (e) => {
-    if (!e.dataTransfer?.types.includes('application/x-vertex-tab')) return
+    const outside = isOutsideDrag(e.dataTransfer)
+    if (!outside && !e.dataTransfer?.types.includes('application/x-vertex-tab')) return
     e.preventDefault()
-    e.dataTransfer.dropEffect = 'move'
+    e.dataTransfer!.dropEffect = outside ? 'copy' : 'move'
     document.querySelectorAll('.drop-before').forEach((x) => x !== el && x.classList.remove('drop-before'))
     el.classList.add('drop-before')
   })
@@ -457,11 +458,59 @@ function wireTab(el: HTMLElement, id: number): void {
   el.addEventListener('drop', (e) => {
     e.preventDefault()
     el.classList.remove('drop-before')
+    if (isOutsideDrag(e.dataTransfer)) {
+      e.stopPropagation()
+      void dropAsTabs(e.dataTransfer!, win.tabs.findIndex((t) => t.id === id))
+      return
+    }
     const from = Number(e.dataTransfer?.getData('application/x-vertex-tab'))
     if (!from) return
     const to = win.tabs.findIndex((t) => t.id === id)
     void vx.invoke('tab.move', from, to)
   })
+}
+
+/** A drag from outside the tab strip (a link from a page or another app, or files), not one of our tabs. */
+function isOutsideDrag(dt: DataTransfer | null): boolean {
+  if (!dt || dt.types.includes('application/x-vertex-tab')) return false
+  return ['text/uri-list', 'text/x-moz-url', 'Files', 'text/plain'].some((t) => dt.types.includes(t))
+}
+
+const asAddress = (s: string): string | null => {
+  const t = s.trim()
+  if (/^https?:\/\/\S+$/i.test(t)) return t
+  if (/^www\.[^\s/]+\.\S+$/i.test(t)) return 'https://' + t
+  return null
+}
+
+/** Dropped links and files become tabs at `index` (the first one in front). */
+async function dropAsTabs(dt: DataTransfer, index: number): Promise<void> {
+  // Everything has to be read now: the DataTransfer is emptied once this handler yields.
+  const uriList = dt.getData('text/uri-list')
+  const mozUrl = dt.getData('text/x-moz-url')
+  const plain = dt.getData('text/plain')
+  const files = [...dt.files]
+  const urls: string[] = []
+  const paths: string[] = []
+  for (const line of uriList.split(/\r?\n/)) if (line && !line.startsWith('#')) urls.push(line.trim())
+  if (!urls.length && mozUrl) urls.push(mozUrl.split(/\r?\n/)[0])
+  if (!urls.length && plain) for (const line of plain.split(/\r?\n/)) {
+    const u = asAddress(line)
+    if (u) urls.push(u)
+  }
+  const pathFor = (window as unknown as { vertexFiles?: { pathFor(f: File): string } }).vertexFiles?.pathFor
+  for (const f of files) {
+    // Internet shortcuts (.url, from the desktop or another browser): the address inside.
+    if (/\.url$/i.test(f.name)) {
+      const m = /^URL=(.+)$/im.exec(await f.text().catch(() => ''))
+      if (m) urls.push(m[1].trim())
+    } else if (pathFor) {
+      // Pages, PDFs and pictures open as tabs (the main side checks which); file: links in the list are left to it.
+      const p = pathFor(f)
+      if (p) paths.push(p)
+    }
+  }
+  if (urls.length || paths.length) await vx.invoke('tab.drop', [...new Set(urls)], paths, Math.max(0, index))
 }
 
 function closePreview(): void {
@@ -525,9 +574,17 @@ function renderTabs(): void {
   if (!host.dataset.wired) {
     host.dataset.wired = '1'
     host.addEventListener('dragover', (e) => {
-      if (e.dataTransfer?.types.includes('application/x-vertex-tab')) e.preventDefault()
+      if (isOutsideDrag(e.dataTransfer)) {
+        e.preventDefault()
+        e.dataTransfer!.dropEffect = 'copy'
+      } else if (e.dataTransfer?.types.includes('application/x-vertex-tab')) e.preventDefault()
     })
     host.addEventListener('drop', (e) => {
+      if (isOutsideDrag(e.dataTransfer)) {
+        e.preventDefault()
+        void dropAsTabs(e.dataTransfer!, win.tabs.length)
+        return
+      }
       const from = Number(e.dataTransfer?.getData('application/x-vertex-tab'))
       if (from && (e.target === host || (e.target as Element).classList?.contains('new-tab-btn'))) void vx.invoke('tab.move', from, win.tabs.length)
     })
