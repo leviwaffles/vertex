@@ -228,6 +228,7 @@ export function normalizeSettings(raw: unknown): Settings {
   if (!s.workspaces.some((w) => w.id === s.activeWorkspaceId)) s.activeWorkspaceId = s.workspaces[0].id
   s.appearance.uiScale = Math.min(1.5, Math.max(0.8, s.appearance.uiScale))
   if (![300, 400, 500].includes(s.appearance.fontWeight)) s.appearance.fontWeight = 400
+  if (s.appearance.font !== 'system' && s.appearance.font !== 'plex') s.appearance.font = 'system'
   s.layout.radius = Math.min(20, Math.max(0, Math.round(s.layout.radius)))
   s.layout.elevation = Math.min(4, Math.max(0, Math.round(s.layout.elevation)))
   if (!MODEL_ID.test(s.ai.model)) s.ai.model = DEFAULT_AI_MODEL

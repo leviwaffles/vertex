@@ -179,6 +179,8 @@ export interface Settings {
     themeId: string
     uiScale: number // 0.8..1.5
     fontWeight: 300 | 400 | 500
+    /** The interface typeface: the system's (Segoe UI on Windows) or IBM Plex Mono. Clocks and code stay Plex Mono. */
+    font: 'system' | 'plex'
     reduceMotion: 'system' | 'on' | 'off'
     titleBarButtons: 'native' | 'custom'
     customCss: string

@@ -336,6 +336,7 @@ export function defaultSettings(): Settings {
       themeId: 'paper',
       uiScale: 1,
       fontWeight: 400,
+      font: 'system',
       reduceMotion: 'system',
       titleBarButtons: 'native',
       customCss: ''

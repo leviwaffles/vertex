@@ -22,7 +22,7 @@
 html { zoom: var(--ui-scale); }
 html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); }
 body {
-  font-family: 'IBM Plex Mono', monospace;
+  font-family: var(--font-ui, 'IBM Plex Mono', monospace);
   font-weight: var(--font-weight);
   font-size: 13px;
   line-height: 1.45;

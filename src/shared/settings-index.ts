@@ -31,7 +31,7 @@ export const SETTINGS_INDEX: SettingRef[] = [
   { section: 'appearance', key: 'tokens', label: 'Edit theme colors', keywords: 'background surface text border tokens' },
   { section: 'appearance', key: 'themecode', label: 'Theme code (share / paste)', keywords: 'import export share code' },
   { section: 'appearance', key: 'surprise', label: 'Surprise me', keywords: 'random theme generate' },
-  { section: 'appearance', key: 'font', label: 'UI scale and font weight', keywords: 'size zoom text font weight light regular medium' },
+  { section: 'appearance', key: 'font', label: 'Font, UI scale and font weight', keywords: 'size zoom text font typeface segoe system plex mono weight light regular medium' },
   { section: 'appearance', key: 'motion', label: 'Reduce motion', keywords: 'animation accessibility' },
   { section: 'appearance', key: 'titlebar', label: 'Title bar buttons', keywords: 'window controls minimize maximize close snap layouts' },
   { section: 'appearance', key: 'customcss', label: 'Custom CSS for browser UI', keywords: 'css style code' },

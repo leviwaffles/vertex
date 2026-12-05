@@ -214,7 +214,8 @@ export function appearance(): HTMLElement {
       'Text',
       'font',
       row('UI scale', slider('appearance.uiScale', 0.8, 1.5, 0.05, (v) => `${Math.round(v * 100)}%`, { onRelease: true }), { help: 'Scales tabs, toolbars, menus and Vertex pages. Applies when you let go.' }),
-      row('Font weight', segmented('appearance.fontWeight', [{ value: 300, label: 'Light' }, { value: 400, label: 'Regular' }, { value: 500, label: 'Medium' }]), { help: 'IBM Plex Mono is used everywhere in the browser interface.' })
+      row('Font', segmented('appearance.font', [{ value: 'system', label: 'System (Segoe UI)' }, { value: 'plex', label: 'IBM Plex Mono' }]), { help: 'Used for tabs, menus, settings and the AI panel. The new tab clock and code always use IBM Plex Mono.' }),
+      row('Font weight', segmented('appearance.fontWeight', [{ value: 300, label: 'Light' }, { value: 400, label: 'Regular' }, { value: 500, label: 'Medium' }]))
     ),
     group('Motion', 'motion', row('Reduce motion', segmented('appearance.reduceMotion', [{ value: 'system', label: 'Follow Windows' }, { value: 'on', label: 'On' }, { value: 'off', label: 'Off' }]))),
     group(

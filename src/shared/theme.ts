@@ -70,6 +70,10 @@ export interface ResolvedTheme {
   frame: string
 }
 
+/** The interface typefaces (appearance.font). The system one is Segoe UI on Windows, the desktop's sans on Linux. */
+export const FONT_SYSTEM = "'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, 'Cantarell', 'Noto Sans', 'Ubuntu', sans-serif"
+export const FONT_PLEX = "'IBM Plex Mono', ui-monospace, monospace"
+
 const DENSITY = {
   compact: { tabH: 30, barH: 34, pad: 6, gap: 4 },
   comfortable: { tabH: 36, barH: 40, pad: 10, gap: 6 },
@@ -116,6 +120,8 @@ export function resolveTheme(s: Settings, systemDark: boolean, workspaceId?: str
     '--bar-h': `${d.barH}px`,
     '--pad': `${d.pad}px`,
     '--gap': `${d.gap}px`,
+    '--font-ui': s.appearance.font === 'plex' ? FONT_PLEX : FONT_SYSTEM,
+    '--font-mono': FONT_PLEX,
     '--font-weight': String(s.appearance.fontWeight),
     '--font-weight-strong': String(Math.min(600, s.appearance.fontWeight + 100)),
     '--ui-scale': String(s.appearance.uiScale),
