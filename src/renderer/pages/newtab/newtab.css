@@ -64,7 +64,7 @@ section.w > .w-frame {
 
 /* ---------- clock ---------- */
 .clock { text-align: center; color: var(--w-ink); display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; min-height: 0; }
-.clock .time { font-size: clamp(14px, min(48cqh, 22cqw), 104px); font-weight: 300; letter-spacing: -.03em; line-height: 1; white-space: nowrap; }
+.clock .time { font-family: var(--font-mono, 'IBM Plex Mono', monospace); font-size: clamp(14px, min(48cqh, 22cqw), 104px); font-weight: 300; letter-spacing: -.03em; line-height: 1; white-space: nowrap; }
 .clock .ampm { font-size: .3em; letter-spacing: 0; margin-left: .2em; color: var(--text-2); }
 .clock .date { margin-top: clamp(2px, 4cqh, 10px); color: var(--text-2); font-size: clamp(10px, min(9cqh, 5cqw), 14px); letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .clock.stacked .time { display: flex; flex-direction: column; font-size: clamp(14px, min(36cqh, 30cqw), 84px); line-height: .95; }
@@ -74,7 +74,7 @@ section.w > .w-frame {
 @container w (max-height: 70px) { .clock .date { display: none; } }
 
 /* ---------- search ---------- */
-.search { display: flex; align-items: center; gap: 12px; height: min(54px, 100cqh); padding: 0 10px 0 20px; border-radius: 27px; background: var(--surface); border: 1px solid transparent; box-shadow: var(--card-shadow, var(--shadow)); transition: border-color var(--dur), box-shadow var(--dur), transform var(--dur); text-shadow: none; }
+.search { display: flex; align-items: center; gap: 12px; height: min(50px, 100cqh); padding: 0 10px 0 16px; border-radius: 14px; background: var(--surface); border: 1px solid transparent; box-shadow: var(--card-shadow, var(--shadow)); transition: border-color var(--dur), box-shadow var(--dur), transform var(--dur); text-shadow: none; }
 .search:hover { transform: translateY(-1px); }
 .search:focus-within { border-color: var(--w-accent); box-shadow: var(--card-shadow, var(--shadow)), 0 0 0 4px color-mix(in srgb, var(--w-accent) 16%, transparent); transform: none; }
 .search .ic { display: grid; place-items: center; }
@@ -89,7 +89,7 @@ section.w > .w-frame {
 .tile { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 12px 6px 10px; border-radius: var(--radius); color: var(--text); text-decoration: none !important; transition: transform var(--dur); position: relative; text-shadow: none; }
 .tile:hover { transform: translateY(-2px); }
 .tile:active { transform: translateY(0); }
-.tile .ic { width: 56px; height: 56px; border-radius: 18px; display: grid; place-items: center; background: var(--surface); box-shadow: var(--card-shadow, var(--shadow)); transition: box-shadow var(--dur); }
+.tile .ic { width: 60px; height: 60px; border-radius: 14px; display: grid; place-items: center; background: var(--surface); box-shadow: var(--card-shadow, var(--shadow)); transition: box-shadow var(--dur); }
 .tile:hover .ic { box-shadow: var(--card-shadow, var(--shadow)), 0 6px 18px rgba(0,0,0,.08); }
 /* Monogram tiles for sites without an icon yet, tinted with one of the three accents. */
 .tile .ic.mono { font-size: 21px; font-weight: var(--font-weight-strong); letter-spacing: -.02em; }
@@ -102,7 +102,7 @@ section.w > .w-frame {
 .tile .ic .favicon { width: 24px !important; height: 24px !important; }
 .tile .ic .favicon img { width: 24px !important; height: 24px !important; }
 .tile .ic .favicon.letter { background: transparent; color: var(--w-ink-s); font-size: 16px; }
-.tile .name { font-size: 11.5px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); opacity: .8; }
+.tile .name { font-size: 12px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); opacity: .85; }
 .pinned.no-labels .tile .name { display: none; }
 .pinned.no-labels .tile { padding-bottom: 6px; }
 .tile.add .ic { border: 1.5px dashed color-mix(in srgb, var(--text) 22%, transparent); color: var(--text-2); box-shadow: none; background: color-mix(in srgb, var(--surface) 40%, transparent); }

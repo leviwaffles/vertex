@@ -43,12 +43,12 @@ html, body { height: 100%; overflow: hidden; user-select: none; background: var(
 .titlebar:hover .tabs.hidden-mode, .tabs.hidden-mode.peek { max-width: 100%; opacity: 1; }
 .tab {
   position: relative; display: flex; align-items: center; gap: 8px; min-width: 44px; width: 210px; flex: 0 1 210px;
-  padding: 0 6px 0 10px; border-radius: var(--radius-sm); cursor: default; color: var(--text-2);
+  padding: 0 6px 0 10px; border-radius: 8px; cursor: default; color: var(--text-2);
   transition: background var(--dur), color var(--dur), box-shadow var(--dur), flex-basis var(--dur), width var(--dur);
 }
 .tab:hover { background: var(--frame-hover); color: var(--text); }
 /* The active tab floats like the page card. */
-.tab.active { background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 6%, transparent), 0 1px 3px rgba(0,0,0,.08); z-index: 1; }
+.tab.active { background: var(--surface); color: var(--text); font-weight: var(--font-weight-strong); box-shadow: 0 0 0 .5px color-mix(in srgb, var(--text) 12%, transparent), 0 1px 2px rgba(0,0,0,.07); z-index: 1; }
 :root[data-dark] .tab.active { box-shadow: 0 0 0 1px rgba(255,255,255,.06), 0 1px 3px rgba(0,0,0,.4); }
 .tab.active::after {
   content: ''; position: absolute; left: 10px; right: 10px; top: 0; height: 2px; border-radius: 0 0 2px 2px; background: var(--a-activeTab);
@@ -102,7 +102,8 @@ html, body { height: 100%; overflow: hidden; user-select: none; background: var(
 
 /* ---- toolbar ---- */
 .toolbar { height: var(--bar-h); display: flex; align-items: center; gap: 2px; padding: 0 8px; background: transparent; position: relative; }
-.toolbar .icon-btn { color: var(--text-2); border-radius: var(--radius-sm); }
+.toolbar .icon-btn { color: color-mix(in srgb, var(--text) 78%, transparent); width: 32px; height: 28px; border-radius: 7px; }
+.toolbar .icon-btn svg { width: 17px; height: 17px; }
 .toolbar .icon-btn:hover { background: var(--frame-hover); color: var(--text); }
 .toolbar .icon-btn:active { background: var(--frame-active); }
 .toolbar .icon-btn:disabled { opacity: .3; }
@@ -116,13 +117,12 @@ html, body { height: 100%; overflow: hidden; user-select: none; background: var(
 
 .address {
   flex: 1; min-width: 120px; height: calc(var(--bar-h) - 8px); display: flex; align-items: center; gap: 4px; margin: 0 8px;
-  padding: 0 6px; border-radius: 999px; background: var(--surface); border: 1px solid transparent;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 7%, transparent), 0 1px 2px rgba(0,0,0,.04);
+  padding: 0 6px; border-radius: 10px; background: color-mix(in srgb, var(--text) 7%, transparent); border: 1px solid transparent;
+  box-shadow: none;
   transition: border-color var(--dur), box-shadow var(--dur), background var(--dur);
 }
-:root[data-dark] .address:not(.focused) { box-shadow: 0 0 0 1px rgba(255,255,255,.07); }
-.toolbar.merged .address { height: calc(var(--tab-h) - 10px); align-self: center; background: var(--surface); }
-.address:hover { box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent), 0 1px 2px rgba(0,0,0,.05); }
+.toolbar.merged .address { height: calc(var(--tab-h) - 10px); align-self: center; }
+.address:hover { background: color-mix(in srgb, var(--text) 10%, transparent); }
 .address.focused { border-color: var(--a-focus); background: var(--surface); box-shadow: 0 0 0 3px color-mix(in srgb, var(--a-focus) 20%, transparent); }
 .address .icon-btn { width: 26px; height: 26px; border-radius: 999px; }
 .address input { flex: 1; min-width: 0; border: 0; background: transparent; height: 100%; padding: 0 4px; font-size: 13px; user-select: text; }

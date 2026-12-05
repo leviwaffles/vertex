@@ -18,16 +18,16 @@ nav.side { display: flex; flex-direction: column; gap: 2px; }
 
 .main-col { min-width: 0; }
 .sec-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
-.sec-head h2 { font-size: 22px; }
+.sec-head h2 { font-size: 22px; font-weight: 700; }
 .group { margin-bottom: 22px; scroll-margin-top: 24px; }
-.group > h3 { font-size: 11.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--text-2); font-weight: var(--font-weight-strong); margin: 0 0 8px 4px; }
-.rows { padding: 2px 0; }
-.row { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 12px 16px; border-top: 1px solid var(--border); min-height: 52px; scroll-margin-top: 40px; }
+.group > h3 { font-size: 13px; color: var(--text); font-weight: 600; margin: 0 0 7px 14px; }
+.rows { padding: 0; border-radius: 10px; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 9px 14px; border-top: 1px solid color-mix(in srgb, var(--text) 9%, transparent); min-height: 44px; scroll-margin-top: 40px; }
 .rows > .row:first-child, .rows > .note:first-child + .row, .rows > .pad + .row { border-top: 0; }
 .rows > .pad + .row { border-top: 1px solid var(--border); }
 .row.stack { flex-direction: column; align-items: stretch; }
 .row .label { min-width: 0; flex: 1; }
-.row .label .help { color: var(--text-2); font-size: 11.5px; margin-top: 3px; line-height: 1.5; max-width: 520px; }
+.row .label .help { color: var(--text-2); font-size: 12px; margin-top: 2px; line-height: 1.5; max-width: 520px; }
 .row > :last-child:not(.label) { flex: none; }
 .row.stack > :last-child { flex: 1; }
 .row.dim { opacity: .45; }
@@ -41,10 +41,11 @@ nav.side { display: flex; flex-direction: column; gap: 2px; }
 .inline.wrap { flex-wrap: wrap; }
 .small { font-size: 11.5px; }
 
-.seg { display: inline-flex; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 2px; gap: 2px; flex-wrap: wrap; }
-.seg button { border: 0; background: transparent; padding: 5px 11px; border-radius: calc(var(--radius-sm) - 1px); cursor: pointer; color: var(--text-2); font-size: 12px; transition: background var(--dur), color var(--dur); white-space: nowrap; }
-.seg button:hover { color: var(--text); }
-.seg button.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.08), inset 0 -2px 0 var(--a-controls); }
+/* Segmented control, Apple style: a grey track with the chosen segment raised in white. */
+.seg { display: inline-flex; background: color-mix(in srgb, var(--text) 8%, transparent); border: 0; border-radius: 8px; padding: 2px; gap: 2px; flex-wrap: wrap; }
+.seg button { border: 0; background: transparent; padding: 4px 12px; border-radius: 6px; cursor: pointer; color: var(--text); font-size: 12px; transition: background var(--dur), color var(--dur), box-shadow var(--dur); white-space: nowrap; }
+.seg button:hover:not(.on) { background: color-mix(in srgb, var(--text) 5%, transparent); }
+.seg button.on { background: var(--surface); color: var(--text); box-shadow: 0 0 0 .5px rgba(0,0,0,.08), 0 1px 3px rgba(0,0,0,.12); }
 
 .slider { display: flex; align-items: center; gap: 10px; width: 280px; }
 .slider .val { min-width: 56px; text-align: right; font-size: 12px; color: var(--text-2); }
