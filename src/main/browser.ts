@@ -2,6 +2,7 @@
 import { app, dialog, nativeImage, nativeTheme, session, systemPreferences, webContents, type NativeImage } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { isDark } from '@shared/theme'
 import { NEWTAB_URL, hostOf, resolveInput } from '@shared/url'
 import { uid } from '@shared/random'
@@ -126,6 +127,9 @@ function winFor(sender: Electron.WebContents): BrowserWin {
   if (!w) throw new Error('No window')
   return w
 }
+
+/** Local files that open in a tab when dropped on the tab strip. */
+const DROPPABLE = /\.(html?|xhtml|pdf|svg|png|jpe?g|gif|webp|avif|txt|json)$/i
 
 export function initBrowser(): void {
   // ---- hooks ----
@@ -356,6 +360,25 @@ function registerHandlers(): void {
     const tab = w.tabs.find((t) => t.wc === c.sender)
     if (!o.background && tab && tab.url === NEWTAB_URL) tab.load(u)
     else w.newTab(u, { background: !!o.background })
+  })
+  handle('tab.drop', (c, urls, paths, index) => {
+    const w = winFor(c.sender)
+    const list: string[] = []
+    // Web addresses only, and local pages, PDFs and pictures (that exist); at most 20 at once.
+    for (const raw of Array.isArray(urls) ? urls.slice(0, 20) : []) {
+      try {
+        const u = new URL(v.str(raw, 8192).trim())
+        if (u.protocol === 'http:' || u.protocol === 'https:') list.push(u.href)
+      } catch {
+        /* not an address */
+      }
+    }
+    for (const raw of Array.isArray(paths) ? paths.slice(0, 20) : []) {
+      const p = v.str(raw, 4096)
+      if (path.isAbsolute(p) && DROPPABLE.test(p) && fs.existsSync(p)) list.push(pathToFileURL(p).href)
+    }
+    const at = Math.max(0, Math.min(w.tabs.length, Math.round(Number(index) || 0)))
+    list.slice(0, 20).forEach((u, i) => w.newTab(u, { index: at + i, background: i > 0 }))
   })
   handle('site.set', (_c, host, value) => {
     const h = v.str(host, 300).toLowerCase()

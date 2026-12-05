@@ -14,7 +14,8 @@
 //    open vertex://, file:// or other non-web pages.
 //  - Extensions can never touch Vertex's own pages (vertex://), the browser UI or the AI panel:
 //    Chrome match patterns don't cover the vertex: scheme, and the policy refuses those tabs.
-import { app, ipcMain, session as electronSession, webContents as allWebContents, type WebContents } from 'electron'
+import { app, ipcMain, screen, session as electronSession, webContents as allWebContents, type BaseWindow, type WebContents } from 'electron'
+import { onScreenOf, insideArea, type Rect } from './screens'
 import fs from 'node:fs'
 import path from 'node:path'
 import { ElectronChromeExtensions } from 'electron-chrome-extensions'
@@ -237,6 +238,21 @@ function track(tab: Tab): void {
   ext.addTab(wc, found.win.win)
   // A tab that moved to another window: keep the library's window record in step.
   ;(ext as unknown as { ctx: { store: { tabToWindow: WeakMap<WebContents, Electron.BaseWindow> } } }).ctx.store.tabToWindow.set(wc, found.win.win)
+}
+
+/** Every screen's work area (the desktop without the taskbar). */
+const displayRects = (): Rect[] => screen.getAllDisplays().map((d) => d.workArea)
+
+/** A popup stays inside the work area of its browser window's screen. */
+function keepPopupOnScreen(bw: Electron.BrowserWindow, parent: BaseWindow): void {
+  if (bw.isDestroyed()) return
+  const area = screen.getDisplayMatching(parent.getBounds()).workArea
+  const b = bw.getBounds()
+  const want = insideArea(b, area)
+  if (want.x === b.x && want.y === b.y && screen.getDisplayMatching(b).id === screen.getDisplayMatching(parent.getBounds()).id) return
+  // Twice: when it crosses to a screen with other scaling, Windows changes its size on the first move.
+  bw.setBounds(want)
+  bw.setBounds(want)
 }
 
 function windowFor(id: number | undefined): BrowserWin | null {
@@ -498,7 +514,11 @@ export async function initExtensions(): Promise<void> {
     },
     async createWindow(details) {
       const url = Array.isArray(details.url) ? details.url[0] : details.url
-      const w = new BrowserWin({ url: url && webUrl(url) ? url : NEWTAB_URL })
+      // On the screen of the window the extension is working in (an exact spot if it asks for one).
+      const from = windowFor(undefined)
+      const asked = { x: details.left, y: details.top, width: details.width, height: details.height }
+      const bounds = from ? onScreenOf(displayRects(), from.win.getBounds(), asked) : undefined
+      const w = new BrowserWin({ url: url && webUrl(url) ? url : NEWTAB_URL, bounds })
       return w.win
     },
     removeWindow(win) {
@@ -529,8 +549,17 @@ export async function initExtensions(): Promise<void> {
   // Toolbar popups: the library shows a popup once Chromium reports the page's preferred size, but
   // under Electron 45 that event doesn't arrive for the (still hidden) popup window, so it stayed
   // invisible. If it's still hidden shortly after loading, measure the page and show it ourselves.
-  type Popup = { extensionId: string; hidden: boolean; isDestroyed(): boolean; whenReady(): Promise<void>; setSize(s: { width: number; height: number }): void; updatePosition(): void; show(): void; browserWindow?: Electron.BrowserWindow }
+  type Popup = { extensionId: string; hidden: boolean; parent?: BaseWindow; on(e: 'moved', f: () => void): void; isDestroyed(): boolean; whenReady(): Promise<void>; setSize(s: { width: number; height: number }): void; updatePosition(): void; show(): void; browserWindow?: Electron.BrowserWindow }
   ext.on('browser-action-popup-created', (popup: Popup) => {
+    // Windows would first put the (hidden) popup on the main monitor, and moving it to another monitor
+    // with different scaling can leave it the wrong size or on the wrong screen: start it on the browser
+    // window's screen, and keep it inside that screen once it's placed under its button.
+    const bw = popup.browserWindow
+    if (bw && popup.parent && !offscreen) {
+      const pb = popup.parent.getBounds()
+      bw.setPosition(pb.x + 40, pb.y + 40)
+      popup.on('moved', () => keepPopupOnScreen(bw, popup.parent!))
+    }
     if (offscreen) popup.show = () => ((popup.hidden = false), popup.browserWindow?.showInactive())
     // A popup stays on its own extension's pages; web links open as normal Vertex tabs.
     const pwc = popup.browserWindow?.webContents

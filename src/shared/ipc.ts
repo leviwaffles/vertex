@@ -165,6 +165,8 @@ export interface Api {
   'tab.activate': [[id: number], void]
   'tab.close': [[id: number], void]
   'tab.move': [[id: number, toIndex: number], void]
+  /** Links (and local pages) dropped on the tab strip from anywhere: new tabs at `index`. */
+  'tab.drop': [[urls: string[], paths: string[], index: number], void]
   'tab.toNewWindow': [[id: number], void]
   'tab.navigate': [[id: number, input: string], void]
   'tab.nav': [[id: number, op: 'back' | 'forward' | 'reload' | 'stop' | 'hardReload'], void]
@@ -449,6 +451,7 @@ export const PERMISSIONS: Record<ApiMethod, SenderKind[]> = {
   'tab.activate': UI,
   'tab.close': UI,
   'tab.move': ['chrome'],
+  'tab.drop': ['chrome'],
   'tab.toNewWindow': UI,
   'tab.navigate': UI,
   'tab.nav': UI,
