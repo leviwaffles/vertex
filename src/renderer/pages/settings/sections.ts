@@ -1031,7 +1031,7 @@ function widgetStyleDefaults(): HTMLElement {
     }
     return box
   }
-  const range = (cur: D, key: 'radius' | 'padding' | 'border' | 'elevation' | 'opacity' | 'textScale', min: number, max: number, step: number, fmt: (v: number) => string) => {
+  const range = (cur: D, key: 'radius' | 'padding' | 'border' | 'elevation' | 'shadowStrength' | 'opacity' | 'textScale', min: number, max: number, step: number, fmt: (v: number) => string) => {
     const input = h('input', { type: 'range', min: String(min), max: String(max), step: String(step), 'aria-label': key }) as HTMLInputElement
     input.value = String(cur[key])
     const out = h('span.val', fmt(cur[key]))
@@ -1054,7 +1054,10 @@ function widgetStyleDefaults(): HTMLElement {
       row('Corner radius', range(d, 'radius', 0, 40, 1, (v) => `${v}px`)),
       row('Padding', range(d, 'padding', 0, 48, 1, (v) => `${v}px`)),
       row('Border', range(d, 'border', 0, 4, 1, (v) => `${v}px`)),
-      row('Elevation', range(d, 'elevation', 0, 4, 1, (v) => ['None', 'Low', 'Medium', 'High', 'Highest'][v] ?? String(v))),
+      row('Shadow size', range(d, 'elevation', 0, 6, 1, (v) => ['None', 'Low', 'Medium', 'High', 'Very high', 'Huge', 'Floating'][v] ?? String(v))),
+      row('Shadow darkness', range(d, 'shadowStrength', 0, 3, 0.1, (v) => `${Math.round(v * 100)}%`)),
+      row('Shadow color', seg(d, 'shadowColor', [{ value: 'black', label: 'Black' }, { value: 'accent', label: 'Accent' }]), { help: 'Accent tints the shadow with each widget’s accent color.' }),
+      row('Shadow direction', seg(d, 'shadowDir', [{ value: 'below', label: 'Below' }, { value: 'around', label: 'All around' }, { value: 'left', label: 'Left' }, { value: 'right', label: 'Right' }])),
       row('Opacity', range(d, 'opacity', 0.2, 1, 0.05, (v) => `${Math.round(v * 100)}%`)),
       row('Text size', range(d, 'textScale', 0.6, 2, 0.05, (v) => `${Math.round(v * 100)}%`)),
       row('Keep text readable', h('label.toggle', ro, h('span')), { help: 'A soft shadow behind text on Ghost and Glass widgets over a busy background.' })
