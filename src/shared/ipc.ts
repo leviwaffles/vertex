@@ -622,3 +622,5 @@ export type EventName = keyof Events
 
 export const INVOKE_CHANNEL = 'vx:invoke'
 export const EVENT_CHANNEL = 'vx:event'
+/** A link dropped on a web page (sent by the tab preload): open it as a new tab. */
+export const DROP_LINKS_CHANNEL = 'vx:drop-links'

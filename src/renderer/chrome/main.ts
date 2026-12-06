@@ -513,6 +513,20 @@ async function dropAsTabs(dt: DataTransfer, index: number): Promise<void> {
   if (urls.length || paths.length) await vx.invoke('tab.drop', [...new Set(urls)], paths, Math.max(0, index))
 }
 
+// Anywhere else on the browser bar (toolbar, title bar, sidebar), a dropped link opens at the end of the tabs.
+// Text boxes such as the address bar keep their own drop (the text goes in).
+const typesInto = (t: EventTarget | null) => t instanceof Element && !!t.closest('input, textarea, [contenteditable]')
+document.addEventListener('dragover', (e) => {
+  if (e.defaultPrevented || typesInto(e.target) || !isOutsideDrag(e.dataTransfer)) return
+  e.preventDefault()
+  e.dataTransfer!.dropEffect = 'copy'
+})
+document.addEventListener('drop', (e) => {
+  if (e.defaultPrevented || typesInto(e.target) || !isOutsideDrag(e.dataTransfer)) return
+  e.preventDefault()
+  void dropAsTabs(e.dataTransfer!, win.tabs.length)
+})
+
 function closePreview(): void {
   if (previewOpen) {
     previewOpen = false
