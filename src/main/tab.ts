@@ -8,6 +8,7 @@ import { guardNavigation, webPrefs } from './security'
 import { settings } from './settings'
 import { isFocusBlocked } from './widgets/focusblock'
 import { hooks } from './hooks'
+import { DROP_LINKS_CHANNEL } from '@shared/ipc'
 
 let nextId = 1
 
@@ -263,6 +264,23 @@ export class Tab {
     }
     wc.on('will-navigate', guard)
     wc.on('will-frame-navigate', guardSubframe)
+    // Links dropped on the page open as new tabs next to this one, the first in front (web addresses only).
+    wc.ipc.on(DROP_LINKS_CHANNEL, (e, urls: unknown) => {
+      if (e.senderFrame !== wc.mainFrame || !Array.isArray(urls)) return
+      const list = urls
+        .slice(0, 20)
+        .filter((u): u is string => typeof u === 'string' && u.length <= 8192)
+        .flatMap((u) => {
+          try {
+            const p = new URL(u.trim())
+            return p.protocol === 'http:' || p.protocol === 'https:' ? [p.href] : []
+          } catch {
+            return []
+          }
+        })
+      // Each opens right after this tab, so go last to first to keep their order.
+      for (let i = list.length - 1; i >= 0; i--) this.host.onTabOpenRequest(list[i], { background: i > 0, opener: this })
+    })
     wc.on('will-redirect', (e) => {
       const target = classifyUrl(e.url)
       if (target === 'internal' || target === 'file' || target === 'blocked') e.preventDefault()
