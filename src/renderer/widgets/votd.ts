@@ -105,7 +105,7 @@ export function mount(ctx: WidgetContext): WidgetHandle {
     quote.className = scriptureClass(b)
     fillVerses(quote, verses, b)
     const full = refText(span)
-    chip.textContent = size === 'tiny' || size === 'small' ? refText(span, 'short') : full
+    chip.textContent = size === 'tiny' ? refText(span, 'short') : full
     chip.title = full
     // Online: a link to the provider with its notice; fallen back: the bundled one and why.
     const label = shownChapter ? transLabel(ctx, shownChapter) : h('span.bv-trans', nameOf(ctx, b.translation).short)
@@ -168,6 +168,11 @@ export function mount(ctx: WidgetContext): WidgetHandle {
     quote.style.lineHeight = ''
     root.classList.remove('tiny-full')
     inlineRef(false)
+    // The full book name when it fits on the footer line, else the short one ("Jas" for James).
+    if (size !== 'tiny' && span) {
+      chip.textContent = refText(span)
+      if (chip.scrollWidth > chip.clientWidth + 1) chip.textContent = refText(span, 'short')
+    }
     if (size === 'tiny') {
       root.classList.add('tiny-full')
       inlineRef(true)
