@@ -75,7 +75,67 @@ export function mount(ctx: WidgetContext): WidgetHandle {
     }
     ctx.state.ready()
     root.replaceChildren(...apps.map(tile))
+    fit()
   }
+
+  // Even layout at any widget shape: pick the number of columns that gives the biggest tiles, then
+  // size every cell the same (the last row is centered). Cramped tiles drop their names before they scroll.
+  const fit = () => {
+    const n = root.childElementCount
+    // Layout size including any scrollbar (not shrunk by a scrollbar, nor by the board's zoom animation).
+    const cs = getComputedStyle(root)
+    const W = parseFloat(cs.width) - 0.5, H = parseFloat(cs.height) - 0.5
+    if (!n || !W || !H) return
+    const look = s().look
+    // Columns that give the biggest cells; among equal sizes, the one with the fullest last row.
+    const best = (aspect: number) => {
+      let cols = 1, size = 0, empty = Infinity
+      for (let c = 1; c <= n; c++) {
+        const r = Math.ceil(n / c)
+        const sz = Math.min(W / c, H / r / aspect)
+        const e = c * r - n
+        if (sz > size + 1 || (sz > size - 1 && e < empty)) {
+          cols = c
+          size = Math.max(size, sz)
+          empty = e
+        }
+      }
+      return { cols, size }
+    }
+    let cols: number, ch: number, compact = false, unit: number
+    if (look === 'list') {
+      const most = Math.max(1, Math.min(n, Math.floor(W / 110)))
+      cols = most
+      for (let c = 1; c <= most; c++) if (Math.ceil(n / c) * 28 <= H) {
+        cols = c
+        break
+      }
+      ch = Math.max(28, H / Math.ceil(n / cols))
+      unit = ch
+    } else {
+      let b = look === 'tiles' ? best(1.2) : best(1)
+      // Too cramped for names: show icons only rather than scroll.
+      if (look === 'tiles' && b.size < 58) {
+        b = best(1)
+        compact = true
+      }
+      const aspect = look === 'tiles' && !compact ? 1.2 : 1
+      const min = aspect > 1 ? 58 : 32
+      cols = b.size < min ? Math.max(1, Math.min(n, Math.floor(W / min))) : b.cols
+      unit = Math.max(min, b.size)
+      ch = Math.max(min * aspect, H / Math.ceil(n / cols))
+    }
+    root.classList.toggle('compact', compact)
+    // Scroll only when the cells really do not fit; then leave room for the scrollbar.
+    const scrolls = Math.ceil(n / cols) * ch > H + 0.5
+    root.classList.toggle('scrolls', scrolls)
+    const cw = (scrolls ? root.clientWidth - 0.5 || W - 10 : W) / cols
+    root.style.setProperty('--cw', `${Math.floor(cw * 100) / 100}px`)
+    root.style.setProperty('--ch', `${Math.floor(ch * 100) / 100}px`)
+    root.style.setProperty('--ic', `${Math.round(Math.max(22, Math.min(64, unit * (look === 'tiles' && !compact ? 0.56 : 0.7))))}px`)
+  }
+  const ro = new ResizeObserver(() => fit())
+  ro.observe(root)
   draw()
-  return { update: draw }
+  return { update: draw, unmount: () => ro.disconnect() }
 }
