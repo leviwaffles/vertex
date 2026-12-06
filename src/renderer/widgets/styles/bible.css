@@ -530,3 +530,15 @@ button.bv-trans, .bv-attr button { border: 0; background: transparent; font: inh
 /* Words of Jesus follow a widget whose text flipped to suit the wallpaper under its glass (legibility.ts sets data-ink). */
 [data-ink='light-text'] { --s-red: #F2A09A; }
 [data-ink='dark-text'] { --s-red: #A3262A; }
+
+/* No room for the footer line: the reference ends the verse, and the buttons float over the corner on hover. */
+.bvotd { position: relative; }
+.bvotd.inline-ref > .bv-foot .bv-cite,
+.bvotd.inline-ref > .bv-foot .bv-note { display: none; }
+.bvotd.inline-ref > .bv-foot { position: absolute; right: 0; bottom: 0; pointer-events: none; }
+.bvotd.inline-ref > .bv-foot .bv-acts { pointer-events: auto; background: var(--surface); border-radius: var(--g-radius-chip, 8px); box-shadow: 0 0 0 1px var(--border); }
+.bvotd .bv-inref { margin-left: 0.5em; padding: 0 0.4em; border-radius: var(--g-radius-chip, 8px); background: color-mix(in srgb, var(--w-accent) 13%, transparent); color: color-mix(in srgb, var(--w-ink-s) 80%, var(--text)); font-size: 0.9em; white-space: nowrap; }
+/* 1×1 with room for it: the whole verse, the reference at its end (the box still opens the popover). */
+.bvotd[data-size='tiny'].tiny-full { justify-content: stretch; }
+.bvotd[data-size='tiny'].tiny-full .bv-box { flex: 1; min-height: 0; display: flex; }
+.bvotd[data-size='tiny'].tiny-full .bv-box .scripture { white-space: normal; overflow: visible; }
