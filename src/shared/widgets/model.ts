@@ -20,6 +20,8 @@ export interface Rect {
 
 export type Breakpoint = 'narrow' | 'normal' | 'wide'
 export type Surface = 'solid' | 'soft' | 'glass' | 'outline' | 'ghost'
+export type ShadowColor = 'black' | 'accent'
+export type ShadowDir = 'below' | 'around' | 'left' | 'right'
 
 /** Per-widget look. Every field is optional: unset means "inherit the global default". */
 export interface WidgetStyle {
@@ -28,7 +30,12 @@ export interface WidgetStyle {
   radius?: number
   padding?: number
   border?: number
+  /** Shadow size, 0 (none) to 6. */
   elevation?: number
+  /** Shadow darkness: 1 is normal, 0 invisible, 3 three times as dark. */
+  shadowStrength?: number
+  shadowColor?: ShadowColor
+  shadowDir?: ShadowDir
   opacity?: number
   showTitle?: boolean
   title?: string
@@ -98,7 +105,7 @@ export interface BoardsDoc {
   openOn: { mode: 'last' | 'fixed' | 'schedule'; boardId?: string; schedule?: { from: string; boardId: string }[] }
   /** Last board used per workspace id. */
   lastBoard: Record<string, string>
-  styleDefaults: Required<Pick<WidgetStyle, 'surface' | 'radius' | 'padding' | 'border' | 'elevation' | 'opacity' | 'textScale' | 'readability'>>
+  styleDefaults: Required<Pick<WidgetStyle, 'surface' | 'radius' | 'padding' | 'border' | 'elevation' | 'shadowStrength' | 'shadowColor' | 'shadowDir' | 'opacity' | 'textScale' | 'readability'>>
   stylePresets: StylePreset[]
 }
 
@@ -108,6 +115,9 @@ export const GLOBAL_STYLE_DEFAULTS: BoardsDoc['styleDefaults'] = {
   padding: 12,
   border: 0,
   elevation: 1,
+  shadowStrength: 1,
+  shadowColor: 'black',
+  shadowDir: 'below',
   opacity: 1,
   textScale: 1,
   readability: true
@@ -178,7 +188,10 @@ export function cleanStyle(v: unknown): WidgetStyle {
   if (typeof v.radius === 'number') s.radius = num(v.radius, 8, 0, 40)
   if (typeof v.padding === 'number') s.padding = num(v.padding, 12, 0, 48)
   if (typeof v.border === 'number') s.border = num(v.border, 0, 0, 4)
-  if (typeof v.elevation === 'number') s.elevation = num(v.elevation, 1, 0, 4)
+  if (typeof v.elevation === 'number') s.elevation = num(v.elevation, 1, 0, 6)
+  if (typeof v.shadowStrength === 'number') s.shadowStrength = num(v.shadowStrength, 1, 0, 3)
+  if (v.shadowColor !== undefined) s.shadowColor = oneOf(v.shadowColor, ['black', 'accent'] as const, 'black')
+  if (v.shadowDir !== undefined) s.shadowDir = oneOf(v.shadowDir, ['below', 'around', 'left', 'right'] as const, 'below')
   if (typeof v.opacity === 'number') s.opacity = num(v.opacity, 1, 0.2, 1)
   if (typeof v.showTitle === 'boolean') s.showTitle = v.showTitle
   if (typeof v.title === 'string') s.title = v.title.slice(0, 80)

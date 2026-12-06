@@ -8,6 +8,7 @@ import { vx } from '../../../common/vx'
 import { widgetDef, type WidgetDef } from '@shared/widgets/catalog'
 import { settingsUrls, validateSettings } from '@shared/widgets/schema'
 import type { BoardsDoc, WidgetInstance, WidgetStyle } from '@shared/widgets/model'
+import { shadowCss } from '@shared/widgets/shadow'
 import type { MemberInfo, SizeClass, WidgetContext, WidgetHandle } from '../../../widgets/api'
 import { isContainer } from '@shared/widgets/groups'
 import { glassStyle, isHero, type GlassLookStyle } from '@shared/glass'
@@ -16,7 +17,7 @@ import { loadWidget } from './registry'
 import { refreshLoop, widgetFetch } from './net'
 import type { Runtime } from './runtime'
 
-const SHADOWS = ['none', '0 1px 2px rgba(0,0,0,.04), 0 1px 6px rgba(0,0,0,.04)', '0 1px 3px rgba(0,0,0,.06), 0 4px 14px rgba(0,0,0,.06)', '0 2px 6px rgba(0,0,0,.08), 0 8px 24px rgba(0,0,0,.09)', '0 4px 10px rgba(0,0,0,.12), 0 14px 40px rgba(0,0,0,.14)']
+
 
 export function sizeClassFor(width: number, height: number): SizeClass {
   if (width < 150 || height < 64) return 'tiny'
@@ -42,7 +43,7 @@ export function styleOf(style: WidgetStyle, defaults: BoardsDoc['styleDefaults']
     '--w-radius': `${style.radius ?? defaults.radius}px`,
     '--w-pad': `${style.padding ?? defaults.padding}px`,
     '--w-border': `${border}px`,
-    '--w-shadow': SHADOWS[Math.round(elevation)] ?? SHADOWS[1],
+    '--w-shadow': shadowCss(elevation, style.shadowStrength ?? defaults.shadowStrength ?? 1, style.shadowColor ?? defaults.shadowColor ?? 'black', style.shadowDir ?? defaults.shadowDir ?? 'below'),
     '--w-opacity': String(style.opacity ?? defaults.opacity),
     '--w-scale': String(style.textScale ?? defaults.textScale),
     '--w-align': style.align ?? 'start'

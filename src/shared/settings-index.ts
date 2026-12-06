@@ -56,6 +56,7 @@ export const SETTINGS_INDEX: SettingRef[] = [
   { section: 'layout', key: 'icons', label: 'Themed site icons', keywords: 'favicon monochrome icons' },
   { section: 'workspaces', key: 'list', label: 'Workspaces', keywords: 'workspace school personal projects isolated' },
   { section: 'newtab', key: 'widgets', label: 'New tab widgets', keywords: 'clock search pinned notes recent greeting logo' },
+  { section: 'newtab', key: 'widget-style', label: 'Widget style defaults: shadows, corners, surface', keywords: 'shadow shadows elevation darkness dark color colour direction drop radius corners padding border opacity card' },
   { section: 'newtab', key: 'glass', label: 'Liquid Glass', keywords: 'glass new tab liquid lens transparent apple on off' },
   { section: 'newtab', key: 'glass-variant', label: 'Glass variant', keywords: 'clear regular tinted solid liquid' },
   { section: 'newtab', key: 'glass-blur', label: 'Glass blur', keywords: 'frost frosted blur liquid' },

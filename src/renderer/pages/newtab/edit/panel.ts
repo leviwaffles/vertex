@@ -178,7 +178,7 @@ function styleTab(host: PanelHost, list: WidgetInstance[]): HTMLElement {
   }
 
   /** A slider that either follows the global default or overrides it. */
-  const inheritable = (label: string, key: 'radius' | 'padding' | 'border' | 'elevation' | 'opacity' | 'textScale', min: number, max: number, step: number, fmt: (v: number) => string) => {
+  const inheritable = (label: string, key: 'radius' | 'padding' | 'border' | 'elevation' | 'shadowStrength' | 'opacity' | 'textScale', min: number, max: number, step: number, fmt: (v: number) => string) => {
     const own = s[key]
     const def = defaults[key]
     const box = h('div.inh')
@@ -209,7 +209,10 @@ function styleTab(host: PanelHost, list: WidgetInstance[]): HTMLElement {
     inheritable('Corner radius', 'radius', 0, 40, 1, (v) => `${v}px`),
     inheritable('Padding', 'padding', 0, 48, 1, (v) => `${v}px`),
     inheritable('Border', 'border', 0, 4, 1, (v) => `${v}px`),
-    inheritable('Elevation', 'elevation', 0, 4, 1, (v) => ['None', 'Low', 'Medium', 'High', 'Highest'][v] ?? String(v)),
+    inheritable('Shadow size', 'elevation', 0, 6, 1, (v) => ['None', 'Low', 'Medium', 'High', 'Very high', 'Huge', 'Floating'][v] ?? String(v)),
+    inheritable('Shadow darkness', 'shadowStrength', 0, 3, 0.1, (v) => `${Math.round(v * 100)}%`),
+    fieldRow('Shadow color', segmented(s.shadowColor ?? '', [{ value: '', label: 'Default' }, { value: 'black', label: 'Black' }, { value: 'accent', label: 'Accent' }], (v) => put('shadowColor', v || undefined), 'Shadow color'), { stack: true }),
+    fieldRow('Shadow direction', segmented(s.shadowDir ?? '', [{ value: '', label: 'Default' }, { value: 'below', label: 'Below' }, { value: 'around', label: 'All around' }, { value: 'left', label: 'Left' }, { value: 'right', label: 'Right' }], (v) => put('shadowDir', v || undefined), 'Shadow direction'), { stack: true }),
     inheritable('Opacity', 'opacity', 0.2, 1, 0.05, (v) => `${Math.round(v * 100)}%`),
     fieldRow('Show title', switchEl(s.showTitle === true, (v) => put('showTitle', v || undefined), 'Show title')),
     fieldRow('Title text', titleInput, { stack: true }),
