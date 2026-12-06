@@ -38,7 +38,7 @@ export const votd: WidgetDef = {
   description: 'One verse a day from a list of 377, the same all day. Copy it, save it, or see another.',
   category: 'bible',
   icon: 'book',
-  size: { default: { w: 3, h: 2 }, min: { w: 1, h: 1 }, max: { w: 5, h: 3 } },
+  size: { default: { w: 3, h: 2 }, min: { w: 1, h: 1 }, max: { w: 8, h: 5 } },
   settings: [
     {
       key: 'source',

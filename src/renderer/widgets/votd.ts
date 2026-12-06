@@ -15,7 +15,6 @@ import {
   onOnlineChange,
   chapterOf,
   crossfade,
-  fitScale,
   transLabel,
   onReaders,
   timer,
@@ -35,9 +34,6 @@ import './styles/bible.css'
 type S = { source: 'list' | 'saved'; translation: string; font: string }
 /** Saved per widget, so every tab shows the same alternate. */
 type D = { day: number; next: number }
-
-/** The golden type scale, largest first: the verse takes the biggest that fits (the hero size gets 34). */
-const STEPS = [SCRIPTURE.hero, SCRIPTURE.verse, SCRIPTURE.body] as const
 
 export function mount(ctx: WidgetContext): WidgetHandle {
   const firstPaint = timer('votd:first-paint')
@@ -142,10 +138,52 @@ export function mount(ctx: WidgetContext): WidgetHandle {
     fit()
   }
 
+  // The whole verse always shows, as large as it fits: up to the hero size, down to 10px, then with
+  // tighter lines, then with the reference moved to the end of the verse so the text gets the footer's
+  // height too. Only then does it scroll. A 1×1 shows the whole verse when it fits at 9px or more,
+  // else its first line (the rest opens over the widget).
+  const fits = () => box.scrollHeight <= box.clientHeight + 1 && box.scrollWidth <= box.clientWidth + 1
+  /** The largest size in [lo, hi] that fits (to a quarter pixel); false if not even lo fits. */
+  const search = (lo: number, hi: number): boolean => {
+    quote.style.fontSize = `${hi}px`
+    if (fits()) return true
+    quote.style.fontSize = `${lo}px`
+    if (!fits()) return false
+    while (hi - lo > 0.25) {
+      const mid = (lo + hi) / 2
+      quote.style.fontSize = `${mid}px`
+      if (fits()) lo = mid
+      else hi = mid
+    }
+    quote.style.fontSize = `${Math.floor(lo * 4) / 4}px`
+    return true
+  }
+  const inlineRef = (on: boolean) => {
+    root.classList.toggle('inline-ref', on)
+    quote.querySelector('.bv-inref')?.remove()
+    if (on) quote.append(h('span.bv-inref', { 'aria-hidden': 'true' }, chip.textContent ?? ''))
+  }
   const fit = () => {
     quote.style.fontSize = ''
-    if (size === 'tiny') return
-    fitScale(quote, box, STEPS)
+    quote.style.lineHeight = ''
+    root.classList.remove('tiny-full')
+    inlineRef(false)
+    if (size === 'tiny') {
+      root.classList.add('tiny-full')
+      inlineRef(true)
+      quote.style.lineHeight = '1.35'
+      if (search(9, SCRIPTURE.verse)) return
+      root.classList.remove('tiny-full')
+      inlineRef(false)
+      quote.style.fontSize = ''
+      quote.style.lineHeight = ''
+      return
+    }
+    if (search(SCRIPTURE.body, SCRIPTURE.hero) || search(10, SCRIPTURE.body)) return
+    quote.style.lineHeight = '1.35'
+    if (search(10, SCRIPTURE.body)) return
+    inlineRef(true)
+    search(10, SCRIPTURE.verse)
   }
 
   const load = async () => {
