@@ -1,5 +1,6 @@
 // Ambient sound: rain, wind and white / pink / brown noise, all generated live with Web Audio (no
-// sound files). Each has its own level; one Play button; an optional fade-out timer. Levels are saved.
+// sound files). Each has its own level, plus one overall volume next to Play; an optional fade-out timer.
+// Levels and volume are saved.
 import { h, syncRange } from '../common/dom'
 import { icons } from '../common/icons'
 import type { WidgetContext, WidgetHandle } from './api'
@@ -7,14 +8,14 @@ import './styles/tools.css'
 
 type S = { timer: '0' | '15' | '30' | '60' }
 type Kind = 'rain' | 'wind' | 'white' | 'pink' | 'brown'
-type Data = { levels: Record<Kind, number> }
+type Data = { levels: Record<Kind, number>; volume: number }
 
-const KINDS: { id: Kind; label: string }[] = [
-  { id: 'rain', label: 'Rain' },
-  { id: 'wind', label: 'Wind' },
-  { id: 'white', label: 'White noise' },
-  { id: 'pink', label: 'Pink noise' },
-  { id: 'brown', label: 'Brown noise' }
+const KINDS: { id: Kind; label: string; short: string }[] = [
+  { id: 'rain', label: 'Rain', short: 'Rain' },
+  { id: 'wind', label: 'Wind', short: 'Wind' },
+  { id: 'white', label: 'White noise', short: 'White' },
+  { id: 'pink', label: 'Pink noise', short: 'Pink' },
+  { id: 'brown', label: 'Brown noise', short: 'Brown' }
 ]
 
 /** Fill a buffer with noise of a color (white, pink via Paul Kellet's filter, brown by integration). */
@@ -49,7 +50,7 @@ export function mount(ctx: WidgetContext): WidgetHandle {
   const stops: (() => void)[] = []
   let playing = false
   let fadeTimer: ReturnType<typeof setTimeout> | null = null
-  let d: Data = { levels: { rain: 0.6, wind: 0.3, white: 0, pink: 0, brown: 0 } }
+  let d: Data = { levels: { rain: 0.6, wind: 0.3, white: 0, pink: 0, brown: 0 }, volume: 0.8 }
   const s = () => ctx.settings as S
 
   const loop = (color: 'white' | 'pink' | 'brown') => {
@@ -143,7 +144,7 @@ export function mount(ctx: WidgetContext): WidgetHandle {
       build()
     }
     await audio.resume()
-    master!.gain.setTargetAtTime(1, audio.currentTime, 0.4)
+    master!.gain.setTargetAtTime(d.volume ** 2, audio.currentTime, 0.4)
     playing = true
     const min = Number(s().timer)
     if (fadeTimer) clearTimeout(fadeTimer)
@@ -160,23 +161,42 @@ export function mount(ctx: WidgetContext): WidgetHandle {
     draw()
   }
 
+  const slider = (value: number, label: string, onInput: (v: number) => void) => {
+    const r = h('input', { type: 'range', min: '0', max: '1', step: '0.01', value: String(value), 'aria-label': label }) as HTMLInputElement
+    syncRange(r)
+    r.addEventListener('input', () => {
+      syncRange(r)
+      onInput(Number(r.value))
+      if (!ctx.preview) ctx.data.set(d)
+    })
+    return r
+  }
+
   const draw = () => {
+    const vol = slider(d.volume, 'Volume', (v) => {
+      d.volume = v
+      if (master && audio && playing) master.gain.setTargetAtTime(v ** 2, audio.currentTime, 0.05)
+    })
     root.replaceChildren(
-      h('button.wk-btn.primary.aplay', { type: 'button', onclick: () => (playing ? pause() : void play()) }, h('span', { html: playing ? icons.pause : icons.play }), playing ? 'Pause' : 'Play'),
+      h(
+        'div.atop',
+        h('button.wk-btn.primary.aplay', { type: 'button', title: playing ? 'Pause' : 'Play', onclick: () => (playing ? pause() : void play()) }, h('span', { html: playing ? icons.pause : icons.play }), h('span.alab', playing ? 'Pause' : 'Play')),
+        h('label.avol', { title: 'Volume' }, h('span.vic', { html: d.volume > 0 ? icons.volume : icons.mute }), vol)
+      ),
       h(
         'div.amix',
-        ...KINDS.map((k) => {
-          const r = h('input', { type: 'range', min: '0', max: '1', step: '0.01', value: String(d.levels[k.id]), 'aria-label': `${k.label} level` }) as HTMLInputElement
-          syncRange(r)
-          r.addEventListener('input', () => {
-            syncRange(r)
-            d.levels[k.id] = Number(r.value)
-            const g = gains.get(k.id)
-            if (g && audio) g.gain.setTargetAtTime(d.levels[k.id] ** 2, audio.currentTime, 0.05)
-            if (!ctx.preview) ctx.data.set(d)
-          })
-          return h('label.arow', h('span', k.label), r)
-        })
+        ...KINDS.map((k) =>
+          h(
+            'label.arow',
+            { title: k.label },
+            h('span', k.short),
+            slider(d.levels[k.id], `${k.label} level`, (v) => {
+              d.levels[k.id] = v
+              const g = gains.get(k.id)
+              if (g && audio) g.gain.setTargetAtTime(v ** 2, audio.currentTime, 0.05)
+            })
+          )
+        )
       )
     )
   }
@@ -184,7 +204,7 @@ export function mount(ctx: WidgetContext): WidgetHandle {
   if (!ctx.preview)
     void ctx.data.get<Data>().then((v) => {
       if (v?.levels) {
-        d = { levels: { ...d.levels, ...v.levels } }
+        d = { levels: { ...d.levels, ...v.levels }, volume: typeof v.volume === 'number' ? Math.max(0, Math.min(1, v.volume)) : d.volume }
         draw()
       }
     })

@@ -171,28 +171,27 @@ section.w:has(.sdrop:not([hidden])), section.w:has(.smenu) { z-index: 60 !import
 .wbg .fav:hover { background: var(--hover); color: var(--text); }
 .wbg .fav.on { border-color: var(--w-accent); color: var(--w-ink-s); }
 
-/* Google apps: line icons on accent chips. "mix" gives each app one of the three accents in turn. */
-.wgapps { --g: var(--w-accent); --on-g: var(--w-on-accent, #fff); --g-ink: var(--w-ink-s); display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 4px; align-content: start; height: 100%; min-height: 0; overflow: auto; scrollbar-width: thin; }
-.wgapps.look-icons { grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); }
-.wgapps.look-list { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 2px 8px; }
-.wgapps .gcell { position: relative; min-width: 0; }
-.wgapps .gapp { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 4px 6px; border-radius: max(6px, calc(var(--w-radius) - 2px)); color: var(--text); text-decoration: none !important; transition: background var(--dur) var(--ease); }
+/* Google apps: line icons on accent chips. "mix" gives each app one of the three accents in turn.
+   The widget sets --cw/--ch (cell size) and --ic (icon size) from its shape, so the grid is even at any size. */
+.wgapps { --g: var(--w-accent); --on-g: var(--w-on-accent, #fff); --g-ink: var(--w-ink-s); --cw: 76px; --ch: 84px; --ic: 44px; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; height: 100%; min-height: 0; overflow: hidden; scrollbar-width: thin; }
+.wgapps.scrolls { overflow-y: auto; align-content: flex-start; }
+.wgapps .gcell { position: relative; flex: 0 0 var(--cw); width: var(--cw); height: var(--ch); min-width: 0; padding: 2px; box-sizing: border-box; }
+.wgapps .gapp { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--ic) * 0.14); width: 100%; height: 100%; padding: 2px; box-sizing: border-box; border-radius: max(6px, calc(var(--w-radius) - 2px)); color: var(--text); text-decoration: none !important; transition: background var(--dur) var(--ease); }
 .wgapps .gapp:hover { background: var(--hover); }
-.wgapps .gapp:focus-visible { outline: 2px solid var(--a-focus); outline-offset: 1px; }
-.wgapps .gic { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--g); color: var(--on-g); flex: none; transition: transform var(--dur) var(--ease); }
+.wgapps .gapp:focus-visible { outline: 2px solid var(--a-focus); outline-offset: -2px; }
+.wgapps .gic { display: grid; place-items: center; width: var(--ic); height: var(--ic); border-radius: calc(var(--ic) * 0.27); background: var(--g); color: var(--on-g); flex: none; transition: transform var(--dur) var(--ease); }
 .wgapps .gapp:hover .gic { transform: translateY(-1px); }
-.wgapps .gic svg { width: 24px; height: 24px; display: block; }
-.wgapps .gname { font-size: 12px; line-height: 1.2; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wgapps .gic svg { width: 55%; height: 55%; display: block; }
+.wgapps .gname { font-size: clamp(11px, calc(var(--ic) * 0.26), 14px); line-height: 1.2; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wgapps.col-soft .gic { background: color-mix(in srgb, var(--g) 16%, transparent); color: var(--g-ink); }
 .wgapps.col-plain .gic { background: transparent; color: var(--text); box-shadow: inset 0 0 0 1.5px var(--border); }
-.wgapps.look-icons .gapp { padding: 5px 2px; }
-.wgapps.look-icons .gic { width: 40px; height: 40px; border-radius: 11px; }
-.wgapps.look-list .gapp { flex-direction: row; gap: 10px; padding: 5px 8px; }
-.wgapps.look-list .gic { width: 30px; height: 30px; border-radius: 8px; }
-.wgapps.look-list .gic svg { width: 18px; height: 18px; }
+.wgapps.look-list { justify-content: flex-start; }
+.wgapps.look-list .gapp { flex-direction: row; justify-content: flex-start; gap: 10px; padding: 0 8px; }
+.wgapps.look-list .gic { width: min(30px, calc(var(--ch) - 8px)); height: min(30px, calc(var(--ch) - 8px)); border-radius: 8px; }
 .wgapps.look-list .gname { font-size: 13px; }
-.wgapps .gnew { position: absolute; top: 2px; right: 2px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--surface, var(--bg)); color: var(--g-ink); box-shadow: 0 0 0 1px var(--border), 0 1px 3px rgba(0, 0, 0, 0.15); opacity: 0; transition: opacity var(--dur) var(--ease); }
+.wgapps .gnew { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--surface, var(--bg)); color: var(--g-ink); box-shadow: 0 0 0 1px var(--border), 0 1px 3px rgba(0, 0, 0, 0.15); opacity: 0; transition: opacity var(--dur) var(--ease); }
 .wgapps .gnew svg { width: 13px; height: 13px; display: block; }
 .wgapps .gcell:hover .gnew, .wgapps .gnew:focus-visible { opacity: 1; }
 .wgapps.look-list .gnew { top: 50%; right: 6px; transform: translateY(-50%); }
 @media (prefers-reduced-motion: reduce) { .wgapps .gapp:hover .gic { transform: none; } }
+.wgapps.compact .gname { display: none; }
