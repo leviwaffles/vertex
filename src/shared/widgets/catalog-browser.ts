@@ -1,6 +1,8 @@
 // Catalog entries for the Browser widgets (stage 5). Search, Pinned sites and Recently closed live in
 // catalog.ts (they came over from the old new tab).
 import type { WidgetDef } from './catalog'
+import type { Field } from './schema'
+import { GOOGLE_APPS } from './google-apps'
 
 export const bookmarks: WidgetDef = {
   type: 'bookmarks',
@@ -146,4 +148,25 @@ export const bgcontrols: WidgetDef = {
   multi: true
 }
 
-export const BROWSER_WIDGETS = [bookmarks, jumpback, opentabs, workspaces, downloads, privacy, receipt, usage, themeswitch, bgcontrols]
+export const googleapps: WidgetDef = {
+  type: 'googleapps',
+  name: 'Google apps',
+  description: 'Docs, Sheets, Slides, Forms, Drive, Gmail and the rest of Google in your theme colors, with a + to start a new one.',
+  category: 'browser',
+  icon: 'grid',
+  size: { default: { w: 8, h: 5 }, min: { w: 1, h: 1 }, max: { w: 13, h: 13 } },
+  settings: [
+    { key: 'set', label: 'Apps', type: 'select', default: 'all', options: [{ value: 'all', label: 'All of them' }, { value: 'work', label: 'Workspace (mail, Drive and office apps)' }, { value: 'pick', label: 'Pick them' }] },
+    ...GOOGLE_APPS.map((a): Field => ({ key: `app_${a.id}`, label: a.name, type: 'toggle', default: true, showIf: { key: 'set', is: ['pick'] } })),
+    { key: 'look', label: 'Look', type: 'select', default: 'tiles', options: [{ value: 'tiles', label: 'Tiles with names' }, { value: 'icons', label: 'Icons only' }, { value: 'list', label: 'List' }] },
+    { key: 'color', label: 'Colors', type: 'select', default: 'mix', options: [{ value: 'mix', label: 'All three accents' }, { value: 'one', label: 'Widget accent' }, { value: 'soft', label: 'Soft (tinted)' }, { value: 'plain', label: 'Plain' }] },
+    { key: 'account', label: 'Google account', type: 'slider', default: 0, min: 0, max: 9, step: 1, help: 'If you are signed in to several: 0 is the first, 1 the second, and so on (the /u/ number in Google addresses).' },
+    { key: 'quickNew', label: 'Show + to start a new doc, sheet, form…', type: 'toggle', default: true },
+    { key: 'newTab', label: 'Open in a new tab', type: 'toggle', default: false }
+  ],
+  permissions: [],
+  refresh: 0,
+  multi: true
+}
+
+export const BROWSER_WIDGETS = [bookmarks, googleapps, jumpback, opentabs, workspaces, downloads, privacy, receipt, usage, themeswitch, bgcontrols]
